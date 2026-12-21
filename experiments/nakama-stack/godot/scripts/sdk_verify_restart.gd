@@ -54,5 +54,6 @@ func _run() -> void:
         _fail("Godot SDK active content version did not survive Nakama restart.")
         return
 
+    DirAccess.remove_absolute(save_path)
     print("PASS: Godot Nakama SDK re-authenticated after restart and verified durable character, quest and active content state.")
     quit(0)
