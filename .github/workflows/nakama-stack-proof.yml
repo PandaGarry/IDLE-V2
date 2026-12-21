@@ -94,6 +94,33 @@ jobs:
           done
           docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cms
           exit 1
+      - name: Run CMS-to-Nakama gameplay smoke
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms node /app/scripts/stack-smoke.cjs
+
+      - name: Stop CMS to prove runtime independence
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml stop cms
+
+      - name: Restart Nakama
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml restart nakama
+
+      - name: Wait for Nakama after restart
+        run: |
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:7350/healthcheck >/dev/null; then
+              echo "Nakama recovered after restart."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama cockroach
+          exit 1
+
+      - name: Verify player and world persistence with CMS offline
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml run --rm --no-deps cms node /app/scripts/stack-smoke.cjs --verify-restart
 
       - name: Capture Nakama startup logs
         if: always()
