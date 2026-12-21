@@ -33,7 +33,6 @@ test("composed game server authenticates real Better Auth sessions and enforces 
         trustedOrigins: ["http://localhost:3000"],
         schemaName,
         useSecureCookies: false,
-        resolvePlayerId: async (accountId) => `character-${accountId}`,
       },
     });
     closeRuntime = runtime.close;
