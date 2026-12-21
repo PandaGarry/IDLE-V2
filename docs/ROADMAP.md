@@ -348,3 +348,35 @@ The proof passes only when the game discovers a capability from validated regist
 ### Immediate next task
 
 Consolidate the conflicting legacy client-first stack introduction with the persistent-world architecture, then build the smallest executable proof around the capability lifecycle above. Keep stack decisions provisional until clean-install, compatibility, security and runtime tests pass.
+
+## First executable architecture proof — 2026-12-21
+
+**Status: IMPLEMENTING / TESTS WRITTEN / RUNTIME NOT YET VERIFIED.**
+
+### Delivered to the working branch
+
+- Added the initial pnpm workspace and strict TypeScript configuration.
+- Added a typed capability registry with versioned descriptors and immutable registration.
+- Added a content compiler that checks interaction IDs, capability registration and capability versions, then creates an immutable versioned fixture bundle.
+- Added a World domain resource transition and a repository port with atomic state/receipt commit semantics.
+- Added a server application boundary that discovers valid player interactions, derives the capability from published content and injects authenticated actor identity.
+- Added two capabilities (wood and berries) through the same execution path.
+- Added focused tests for discovery, authoritative state transition, player-owned inventory, idempotency, player-scoped idempotency, stale/forged/unsupported requests, second-capability extension and unknown capability rejection.
+- Added README and a GitHub Actions workflow for typecheck and tests.
+
+### Verification state and blockers
+
+- **Written:** source files and focused tests are committed.
+- **Not yet verified:** TypeScript compilation, test execution, CI, clean install and runtime behavior. No terminal/Codespaces execution was available while authoring this slice.
+- No pnpm lockfile has been generated yet; the first CI bootstrap currently uses `--no-frozen-lockfile`. Generate and commit the lockfile in a real environment before treating dependency installation as reproducible.
+- The repository adapter is in-memory only; PostgreSQL implementation and crash/concurrency tests remain pending.
+- HTTP/auth adapter and Payload publishing/consumer pipeline remain pending.
+- The branch remains isolated; do not merge PR #1 or modify `main` without the owner's approval.
+
+### Acceptance gate for this proof
+
+The proof is accepted only after a clean install, typecheck and focused tests pass on one exact commit in CI or Codespaces. A passing test suite will verify the current in-memory adapter contract only; it will not verify PostgreSQL durability, production authentication, CMS integration or MMO scale.
+
+### Next concrete step
+
+Run the new GitHub Actions workflow on the updated PR branch. Fix only concrete compiler/test failures, generate and commit the pnpm lockfile from the successful environment, then add a PostgreSQL repository adapter and integration test as the next separate slice. Do not expand into the full map editor, CMS admin UI or broad gameplay systems until this gate is green.
