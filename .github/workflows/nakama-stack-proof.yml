@@ -65,7 +65,7 @@ jobs:
       - name: Capture Nakama startup logs
         if: always()
         run: |
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
 
       - name: Stop and remove isolated test volume
         if: always()
