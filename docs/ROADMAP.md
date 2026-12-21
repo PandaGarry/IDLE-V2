@@ -511,6 +511,14 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 - **Benchmark evidence:** runs [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293) and [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750). Across these shared-runner runs, targeted node-read p50 was 0.129–0.176 ms, node+inventory projection p50 0.476–0.695 ms, and gather transaction p50 4.696–4.744 ms at eight workers. These are diagnostic observations, not production capacity, SLOs or acceptance thresholds.
 - **Limit:** same-node contention at representative scale, mixed production workloads, network distance, sustained load and production hardware remain unmeasured. Production-like performance acceptance is NOT VERIFIED.
 
+**Expanded contention benchmark — VERIFIED as a diagnostic run.** Workflow [50869241671](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869241671), code/harness commit `d31290d522e53c9dcf51b81b32338ae3de1e8a70`, PostgreSQL 19 / Node 22.24.0, 5,000 nodes, 500 inventories, 10,000 items, eight workers and 800 operations per write scenario:
+- Independent node/player writes: p50 5.595 ms, p95 12.356 ms, p99 14.970 ms; 1,185.71 operations/s.
+- Same-node optimistic retries without backoff: p50 22.632 ms, p95 97.011 ms, p99 155.613 ms; 244.80 operations/s; 7.40 attempts per successful operation on average (5,122 conflict retries).
+- Same-node retries with benchmark-only exponential backoff (2–20 ms plus small worker jitter): p50 2.213 ms, p95 85.044 ms, p99 191.927 ms; 429.84 operations/s; 2.03 attempts per success (825 conflict retries). The median/throughput improved, but p99 and max latency worsened; this is a trade-off, not an automatic production-policy approval.
+- Different nodes writing to one shared player inventory: p50 5.502 ms, p95 18.868 ms, p99 30.603 ms; 996.78 operations/s.
+
+These contention loops are benchmark harnesses, not a production retry policy. The results identify two next investigation points: bounded/jittered retry behavior under target contention and serialization pressure on a shared player inventory. Do not move retry loops into the domain or introduce queues/partitioning from this single shared-runner measurement. Repeat on controlled hardware and define retry/time budgets before adopting a policy.
+
 ### T3.5 — Authenticated HTTP boundary — IMPLEMENTING
 
 - [x] Fastify 5 transport adapter with Zod runtime schemas and a bounded request body.
