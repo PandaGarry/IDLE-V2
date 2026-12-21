@@ -1334,3 +1334,20 @@ This decision refines the previously open durable account-to-character mapping i
 The one-character rule is a **current policy limit**, not a permanent one-to-one schema assumption. The persistence model must retain stable slot capacity for three positions and enforce the current limit through an authoritative per-account character_limit (default 1, bounded by the three designed slots). Characters are unique by (owner_account_id, slot_index), not by owner_account_id alone. A database trigger/transactional account-row lock enforces the configured limit and prevents concurrent creation from exceeding it. Slots above the current limit project as empty/locked; they are not persisted characters.
 
 Do not add a permanent UNIQUE(owner_account_id) constraint to player_character: that would make a future, explicitly approved multi-character policy require an avoidable schema redesign. Conversely, do not raise the current limit or expose additional creation routes without a separate owner decision. Creation must be atomic, account-scoped and concurrency-safe; retries while the current limit is one resolve to the already-created character. Future multi-character creation must introduce request-level idempotency before enabling additional slots.
+
+
+## T3.6 — Authenticated account and character boundary (implementation in progress)
+
+The game PostgreSQL runtime now composes `PostgresCharacterRepository` alongside `PostgresWorldRepository`. The authenticated HTTP runtime includes the game-owned `0002_account_characters` migration and injects the same repository into the account routes. Better Auth remains isolated in its own schema and only authenticates the account; it does not own character records.
+
+The authenticated principal is now an account with an optional server-resolved character:
+- `accountId` comes from the Better Auth session and is retained even before character creation.
+- `playerId` is resolved server-side from `player_character.owner_account_id`; it is optional until the account creates its character.
+- `GET /v1/account/characters` returns the three-slot projection.
+- `POST /v1/account/characters` accepts only `displayName`; strict request validation rejects client-selected account/character/player IDs.
+- Gameplay routes reject an authenticated account without a character using `409 CHARACTER_REQUIRED`. Account-only authentication does not grant gameplay access.
+- The account repository and gameplay application share the game runtime's PostgreSQL pool; no second character-data pool is created.
+
+The current schema policy remains one character by default, with three projected positions and two locked empty positions. The database row lock and trigger remain authoritative. Additional slots are not enabled.
+
+**Verification boundary:** code and integration tests are implemented but must not be called VERIFIED until CI passes on the final integration commit. Production auth hardening, email verification/delivery, rate limits, deployment/proxy policy and offline progression are still separate work.
