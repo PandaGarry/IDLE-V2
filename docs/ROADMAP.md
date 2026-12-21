@@ -134,7 +134,7 @@ Implemented in repository:
 Not yet verified:
 - Successful Nakama + PostgreSQL startup/migrations and runtime RPC calls.
 - Successful Payload runtime startup, first-admin flow and CMS publish endpoint against a live Nakama server.
-- Godot SDK import, headless scene launch, client login/RPC, actual scene rendering/input and reconnect.
+- Godot SDK import, headless scene launch, a real SDK authentication/character/quest-command smoke after CMS publication, SDK re-authentication and durable-state verification after Nakama restart; actual scene rendering/input and reconnect still require local desktop QA.
 - End-to-end persistence, idempotency, concurrency and forged-payload tests.
 - Gameplay feature modules and a broad automated smoke scenario are now implemented in the repository; they still require a successful live-stack CI/E2E run and Godot headless import to be considered verified.
 - Strapi 5 comparator is not yet wired into Compose.
