@@ -1,10 +1,11 @@
+import type { IncomingHttpHeaders } from "node:http";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { createGameApplication } from "./game-application.js";
 
 export type AuthenticatedGameActor = Readonly<{ playerId: string }>;
 export type AuthenticateGameRequest = (
-  authorizationHeader: string | undefined,
+  headers: IncomingHttpHeaders,
 ) => Promise<AuthenticatedGameActor | undefined>;
 
 type GameApplication = Pick<
@@ -104,7 +105,7 @@ export function createGameHttpServer(options: {
 
   server.addHook("onRequest", async (request, reply) => {
     if (request.url.split("?")[0] === "/healthz") return;
-    const actor = await authenticate(request.headers.authorization);
+    const actor = await authenticate(request.headers);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     actors.set(request, actor);
   });
