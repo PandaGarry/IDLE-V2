@@ -121,7 +121,9 @@ Branch: `experiment/nakama-godot-cms`. Existing core, audit branch, Draft PR and
 Implemented in repository:
 - Docker Compose for Nakama + CockroachDB + Payload + separate PostgreSQL.
 - Pinned Nakama runtime base image and TypeScript runtime build; official Nakama common definitions.
-- Runtime RPCs: content publication (server-to-server only), bootstrap/content projection, character creation and content-driven resource gathering.
+- Runtime RPCs: content publication (server-to-server only), bootstrap/content projection, character creation, generic authoritative command dispatch and legacy gather alias.
+- Feature registry/modules: travel, gathering, crafting, quest accept/progress/claim, deterministic PvE combat, consumable healing, rest and XP/level progression. All use shared state-transition helpers and durable per-command receipts.
+- Godot dynamically generates resource, travel, recipe, quest, enemy and consumable actions from the active content bundle; no hardcoded per-item/per-node UI buttons.
 - Immutable content bundle storage by SHA-256 and active-version pointer; world state keyed by content hash.
 - Shared JSON Schema for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
 - Shared content compiler for schema/reference checks, stable canonicalization and SHA-256.
@@ -133,9 +135,9 @@ Implemented in repository:
 Not yet verified:
 - Successful Nakama + CockroachDB startup/migrations and runtime RPC calls.
 - Successful Payload runtime startup, first-admin flow and CMS publish endpoint against a live Nakama server.
-- Godot SDK import, client login/RPC, scene rendering and reconnect.
+- Godot SDK import, headless scene launch, client login/RPC, actual scene rendering/input and reconnect.
 - End-to-end persistence, idempotency, concurrency and forged-payload tests.
-- Travel, crafting, quests, combat and consumable gameplay handlers are defined in the shared content model but are not yet implemented as complete playable features.
+- Gameplay feature modules and a broad automated smoke scenario are now implemented in the repository; they still require a successful live-stack CI/E2E run and Godot headless import to be considered verified.
 - Strapi 5 comparator is not yet wired into Compose.
 
 ### Current CI evidence and next gates
