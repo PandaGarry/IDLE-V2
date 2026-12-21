@@ -29,9 +29,22 @@ jobs:
         run: |
           docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml config --quiet
 
-      - name: Build pinned Nakama runtime image
+      - name: Compile Nakama TypeScript runtime
         run: |
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml build nakama
+          docker build --target runtime-builder -f experiments/nakama-stack/nakama/Dockerfile experiments/nakama-stack/nakama
+
+      - name: Build pinned Nakama runtime image (retry registry throttling)
+        run: |
+          for attempt in 1 2 3; do
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml build nakama; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Image registry did not respond successfully; retrying in 20 seconds."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Start isolated services
         run: |
