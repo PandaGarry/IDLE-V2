@@ -94,6 +94,7 @@
     {
       "id": "enemy.forest-wolf",
       "nameKey": "enemy.forest-wolf.name",
+      "locationId": "location.forest-edge",
       "maxHp": 18,
       "attack": 3,
       "defense": 1,
