@@ -47,8 +47,10 @@
 - [x] Предварительный технологический стек и стратегия selective rebuild.
 - [x] Сравнительная матрица систем IDLE-Test и IDLE-RPG-V2.
 - [x] CMS research: Payload 4 beta / Payload 3 stable / Strapi 5 stable / Directus.
-- [ ] Одинаковый POC Payload и Strapi: content model, relationships, validation, publish bundle, rollback.
-- [ ] Финальный выбор CMS после POC и проверки лицензии/стабильности.
+- [x] Архитектурный выбор CMS: Payload 3.x stable + PostgreSQL; решение и причины — docs/architecture/CMS_DECISION.md.
+- [ ] Runtime POC Payload 3: CMS-01..18, включая install, RBAC, validation, immutable export, deterministic hash, offline bundle и rollback.
+- [ ] Контрольный Strapi 5 POC — только если Payload 3 провалит hard gate либо выявится существенный operational blocker.
+- [ ] Отдельный upgrade spike Payload 4 после stable release; beta не использовать в production.
 - [ ] Уточнить матрицу REUSE / ADAPT / REWRITE / ARCHIVE / REJECT / INVESTIGATE.
 - [ ] Целевая архитектура IDLE-V2 и границы модулей.
 - [ ] Модель данных, сохранений и миграций с acceptance tests.
@@ -67,7 +69,7 @@
 - Стратегия: selective rebuild, не копирование старого приложения целиком.
 - Предварительный стек: TypeScript strict + React + Vite + pnpm workspaces + pure domain/runtime + Zustand adapter + IndexedDB/Dexie + Vitest + Playwright + GitHub Actions.
 - CMS — только authoring/publishing; игра получает immutable validated bundles.
-- Payload 4 beta — приоритетный эксперимент из-за опыта владельца, но не production baseline до stable release; Strapi 5 stable — обязательный конкурент в POC.
+- CMS decision: Payload 3.x stable + PostgreSQL — выбранный production baseline при условии успешного runtime/security POC; Payload 4 beta — future upgrade track, Strapi 5 — fallback comparator.
 - Codespaces — среда владельца для запуска/QA; ссылка не даёт ChatGPT доступ к терминалу.
 - Исходные репозитории не изменять; не переносить массово код/ассеты до аудита.
 - Документальное заявление не считать подтверждением работающего кода.
@@ -90,6 +92,6 @@
 - [x] Зафиксировать расширенные системные находки по «Сбору», каталогу, прогрессии, offline/save и multi-tab — docs/audit/DEEP_DIVE_FINDINGS.md (STATIC REVIEW).
 - [x] Подготовить единый сравнительный CMS POC plan с 18 acceptance tests — docs/testing/CMS_POC_PLAN.md (TEST PLAN READY).
 - [x] Извлечь дополнительную выборку lore leads из предметных описаний — docs/lore/CONTENT_TEXT_INVENTORY.md и LORE_BIBLE.md.
-- [ ] Выполнить CMS install/boot/RBAC/export tests в доступном терминале; текущая среда не предоставляет shell/Codespace session.
+- [ ] Выполнить CMS install/boot/RBAC/export tests в Codespaces/CI; архитектурный выбор Payload 3 зафиксирован, runtime acceptance остаётся BLOCKED до появления терминальной среды.
 - [ ] Полный semantic extraction всего каталога, NPC/dialogue/quest search и сверка с asset refs.
 
