@@ -219,3 +219,188 @@ A settlement's authored definition, starting services, NPC templates, resource-n
 We are explicitly choosing **maximum practical administrative control** over all supported game content and mechanic configuration. We are not choosing arbitrary database-driven execution of unreviewed code. The codebase must be designed so new runtime capabilities are reusable, discoverable and configurable in Payload after they are implemented once.
 
 This section supersedes any narrower interpretation of Payload as only a content editor. It does not change the existing Payload 4 beta/stable production gate: beta remains isolated POC-only; production authoring/publishing waits for stable release and acceptance/security gates.
+
+
+## Modular game blocks and CMS administration model — 2026-12-21
+
+**Design direction: APPROVED for architecture planning.** This section defines the preferred way to structure the game and its administrative surface. It is not an implementation claim.
+
+### 1. The block is the unit of ownership
+
+The game should be organized as a set of cohesive **game blocks** (bounded functional modules). A block owns a recognizable domain capability, its data model, rules/configuration surface, validation, dependencies and operational lifecycle. It exposes stable contracts to other blocks.
+
+Examples of candidate blocks:
+- World & Geography
+- Settlements & Infrastructure
+- Environment & Objects
+- Characters & Societies
+- NPCs & Dialogue
+- Items & Equipment
+- Resources & Gathering
+- Crafting & Production
+- Economy & Trade
+- Skills & Progression
+- Combat & Encounters
+- Quests & Narrative
+- Dungeons & Exploration
+- Events & World Operations
+- Social & Guild Systems
+- Presentation & Localization
+- Game Rules & Global Settings
+- Administration & Publishing
+
+These are domain candidates, not a final mandatory list. During implementation, closely related domains may be combined or split when real cohesion, ownership and workflow justify it. Avoid creating a module for every individual collection or entity.
+
+A game block is not automatically a microservice. Start with a modular monolith/workspace package boundaries and explicit interfaces. Extract services only when scale, isolation, team ownership or operational requirements demonstrate a real need.
+
+### 2. Every block follows one reusable contract
+
+Each block should have a consistent definition, even if its internal complexity differs:
+
+1. **Identity and purpose:** stable block ID, name, owner/domain, description and lifecycle status.
+2. **Data model:** entities, fields, IDs, relationships, localization and media references; typed schemas and validation.
+3. **Domain contract:** supported commands, queries, state transitions, invariants and emitted events.
+4. **Admin experience:** navigation entry, list/detail/editor views, filters, bulk operations where appropriate, relationship pickers, previews and contextual help.
+5. **Configuration surface:** every supported parameter, formula input, condition, trigger, effect, schedule, limit and feature switch that should be adjustable without code.
+6. **Permissions:** read/create/update/archive/publish/operate actions, field-level restrictions where necessary, environment scope and high-risk capabilities.
+7. **Validation and diagnostics:** required fields, ranges, unique constraints, reference integrity, compatibility, warnings and actionable errors.
+8. **Publication contract:** what is included in a content bundle, dependency closure, schema/content version, compatibility requirements and activation policy.
+9. **Dependencies and events:** declared dependencies on other blocks, consumed contracts and emitted domain events; no hidden cross-module database coupling.
+10. **Lifecycle and recovery:** draft/review/published/deprecated states, change history, rollback behavior and data migration policy.
+11. **Tests and fixtures:** schema tests, domain tests, integration contract tests, representative fixtures and publication tests.
+12. **Observability:** structured diagnostics, validation reports, publication history and runtime health signals relevant to the block.
+
+A block may initially implement only the subset it needs, but its ownership and contracts must be explicit. Shared platform capabilities (auth, audit, media, localization, publishing) should be reused rather than reimplemented per block.
+
+### 3. Separate entities, blocks and capabilities
+
+These concepts must not be conflated:
+
+- **Entity/record:** an individual editable thing, such as a stone prop, sword, NPC, recipe or settlement.
+- **Block/module:** the functional domain that owns and manages a family of entities and behavior, such as Environment, Items or Economy.
+- **Runtime capability:** executable behavior implemented in the game engine, such as applying a status effect, calculating a trade quote, resolving a gathering action or advancing a production queue.
+- **Admin tool:** the interface that allows authorized staff to compose and operate entities/configuration using those capabilities.
+
+A record must not become an isolated code module. A block must not duplicate another block's ownership. An admin tool must not become the source of game rules: it edits validated definitions; the domain/runtime interprets them.
+
+### 4. Proposed logical platform structure
+
+The initial code organization should support clear ownership without prematurely distributing the application:
+
+- `apps/admin`: Payload application, admin navigation and domain-specific admin components.
+- `apps/game`: player-facing game client.
+- `apps/server`: authoritative API, command handling and world-state orchestration.
+- `packages/game-domain`: pure domain rules and shared invariants.
+- `packages/game-runtime`: deterministic simulation and execution of registered capabilities.
+- `packages/content-contracts`: schemas, IDs, references and content compatibility contracts.
+- `packages/content-compiler`: validation, dependency resolution, compilation and manifest generation.
+- `packages/content-sdk`: typed runtime access to published content.
+- `packages/world-state`: shared mutable world state contracts and services.
+- `packages/platform-auth`, `platform-audit`, `platform-media`, `platform-localization`: reusable cross-cutting capabilities.
+- `packages/test-fixtures`: canonical fixtures and contract test helpers.
+
+This is a target logical map, not a demand to create all packages immediately. Keep the first implementation small and extract packages when real ownership boundaries appear. Payload's own application and collection structure should follow the same domain boundaries.
+
+### 5. Cross-block references and dependency rules
+
+- Every entity has a stable immutable ID independent of its display name, slug or location.
+- Relationships use validated IDs/references, not copied display text or fragile array positions.
+- The content compiler resolves the dependency closure for a release and reports missing, cyclic or incompatible references.
+- A block declares which other block contracts it consumes. Circular dependencies are rejected or redesigned.
+- Shared primitives (IDs, localization, asset references, units, time conventions) belong to shared contracts, not duplicated local definitions.
+- Cross-block changes are coordinated as a publication set when partial publication would produce invalid content.
+- Deletion of referenced or historically significant entities is normally replaced by archive/deprecation and explicit migration; hard deletion is restricted.
+- Content must declare required runtime capability IDs and minimum compatible runtime/content schema versions.
+
+### 6. Admin navigation and user experience
+
+The admin panel should be organized by staff tasks and game domains, not by raw database tables. A domain landing page should show its key entities, health/validation status, recent changes and common actions. Editors should be able to navigate relationships in context — for example, from a settlement to its districts, locations, NPCs, services, resource nodes and local events — without losing their place.
+
+Provide reusable admin patterns:
+- searchable indexes with filters, saved views and safe bulk editing;
+- structured detail editors with grouped sections and contextual descriptions;
+- relationship pickers and reverse-reference views;
+- visual/world placement tools when spatial authoring is needed;
+- formula/rule builders with typed operands and live validation;
+- preview using representative runtime fixtures;
+- comparison of draft vs published values;
+- validation diagnostics linked directly to offending records;
+- change history, reason-for-change and rollback controls.
+
+Do not build every specialized visual editor at the beginning. First establish consistent schemas, navigation, reusable form patterns and the content pipeline; then add dedicated tools where generic forms are inadequate (for example, map/placement editor, dialogue graph, quest flow, production-chain graph or encounter composer).
+
+### 7. Configuration coverage: make "editable in CMS" measurable
+
+For each block, maintain a **configuration coverage matrix**. Every property/rule is classified as:
+- **Content:** editable record/definition.
+- **Balance:** tunable numeric or categorical parameter.
+- **Composition:** configurable combination of registered conditions, actions, effects or transitions.
+- **Operation:** activation, schedule, rollout, pause or emergency control.
+- **Code-owned invariant:** deliberately not editable because changing it could violate correctness, security, economy integrity or protocol compatibility.
+
+The first four categories should be administered through Payload or its integrated admin tools. Code-owned invariants must be few, documented, justified and protected by tests. A block is not considered administration-ready until its matrix is reviewed and the supported changes are actually reachable in the admin UI.
+
+This matrix prevents two failure modes: hiding important settings in source code, and exposing dangerous internals as arbitrary editable values.
+
+### 8. Change lifecycle and safe publishing
+
+A normal change follows:
+
+`Edit draft → schema validation → cross-reference/dependency validation → preview/simulation → review/approval (when required) → compile → immutable release → staged activation → monitoring → retain rollback target`
+
+Content changes should not silently rewrite live state. The publication system must identify whether a change affects only future actions, active sessions, existing entities, player-owned state or shared world state. Any required state migration must be explicit, versioned, tested and separately authorized.
+
+Support impact previews where possible:
+- number and type of affected entities;
+- dependent blocks and references;
+- changed balance values and percentage deltas;
+- runtime capability compatibility;
+- active event/session impact;
+- migration requirement and rollback feasibility.
+
+For high-risk changes, support staged rollout, time scheduling, second-person approval and automatic rollback thresholds where technically appropriate.
+
+### 9. Block acceptance criteria
+
+A block is ready for production use only when:
+- its ownership and interfaces are documented;
+- all intended editable fields and supported mechanic settings are available in admin;
+- permissions are enforced server-side;
+- references and dependencies validate;
+- publication produces a reproducible immutable bundle;
+- runtime compatibility is checked;
+- changes are auditable and rollback/migration behavior is defined;
+- representative domain and integration tests pass;
+- operational failure modes and diagnostics are understood.
+
+A block may be marked **DESIGNED**, **IMPLEMENTING**, **VERIFIED** or **DEPRECATED**. Never infer VERIFIED from a design document or a successful admin save alone.
+
+### 10. First implementation slice
+
+Do not build all domain blocks at once. The first technical proof should exercise the complete pattern with a small connected slice:
+
+**World & Geography → Settlement → Location → Environment Object**, plus one **NPC** and one **Item/Resource** reference.
+
+The slice must demonstrate:
+- creation/editing in Payload;
+- stable IDs and cross-block relationships;
+- granular permissions and audit history at least at the foundational level;
+- validation of references and required fields;
+- compilation to a versioned immutable bundle;
+- manifest/runtime compatibility check;
+- consumption by a minimal runtime viewer;
+- publishing a second version and safely selecting/rolling back the active version.
+
+Use neutral fixture content, not a prematurely finalized canon settlement. This validates the platform before the full design of Voroniy Brod.
+
+### 11. Non-goals and safeguards
+
+- Do not create a microservice for each block.
+- Do not create a separate code package for each individual entity type by default.
+- Do not allow arbitrary unreviewed executable code in CMS fields.
+- Do not let CMS documents become the transactional source of truth for player inventory, currency, market settlement or mutable shared-world state.
+- Do not require CMS availability during gameplay.
+- Do not expose every low-level internal variable merely because it exists; expose deliberate, documented controls with safe ranges and clear consequences.
+- Do not make the admin interface a substitute for tests, code review, runtime observability or database migrations.
+
+The desired result is a game whose content and supported behavior can be assembled and operated through cohesive, independently manageable blocks, while the underlying runtime remains typed, testable, deterministic where required and secure.
