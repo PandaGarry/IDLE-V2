@@ -107,6 +107,10 @@ export function createGameHttpServer(options: {
   server.post("/v1/interactions/:interactionId/execute", async (request, reply) => {
     const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    const contentType = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") {
+      return reply.code(415).send({ error: { code: "UNSUPPORTED_MEDIA_TYPE" } });
+    }
     const params = interactionParamsSchema.safeParse(request.params);
     const body = executeBodySchema.safeParse(request.body);
     if (!params.success || !body.success) {
