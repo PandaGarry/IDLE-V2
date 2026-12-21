@@ -986,3 +986,39 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 - No microservice/plugin process per game block.
 - No promise that every future feature can be added without code; new code capabilities must be isolated, registered, reusable and then configurable.
 - No implementation or verification claim until code and tests exist.
+
+## Executable Game Core proof — 2026-12-21
+
+**Status: IMPLEMENTING; focused tests written; runtime/CI verification pending.** Code lives in the existing repository under `packages/game-core`, `packages/game-content`, `packages/world-domain` and `apps/server`. This is the first implementation slice of the approved adaptive-core direction.
+
+### Implemented contract
+
+- **Capability registry:** stable capability ID, integer version, owning domain, title, runtime input guard, player interaction metadata and an executable handler. Duplicate/invalid IDs and invalid metadata are rejected. Registered descriptors are frozen.
+- **Content compiler:** validates schema version, unique interaction IDs, capability existence and exact capability version; emits an immutable versioned bundle with a deterministic FNV-1a fingerprint. The fingerprint is for stable fixture identity, not a cryptographic signature or security boundary.
+- **Discovery:** the application surface returns only published interactions whose target kind matches the current world object.
+- **Command boundary:** the submitted interaction ID selects a published definition. The client does not submit a capability ID or player ID. The server-side application receives an authenticated actor context, derives the capability from the published definition and passes the actor identity to the handler.
+- **Domain ownership:** capability handlers call the world domain. The domain does not import or interpret registry IDs; it receives a typed resource kind and enforces target compatibility, availability and expected world version.
+- **Persistence port:** the repository contract commits shared-node depletion, the authenticated player's inventory update and the idempotency receipt as one atomic operation. Idempotency keys are scoped to the authenticated player.
+- **Extension proof:** wood and berry gathering use the same registry, compiler, discovery and command path. Adding the second registered capability does not require changing Game Core or the content compiler.
+
+### Deliberate limits of this proof
+
+- The only repository adapter is in-memory. Atomicity is a required adapter contract, not yet proven against PostgreSQL or process crashes.
+- The actor is supplied by the trusted application boundary; HTTP transport, session authentication and authorization middleware are not connected.
+- Content is a typed fixture standing in for validated CMS output. Payload authoring, publishing, immutable bundle distribution and CMS-offline runtime are not yet integrated.
+- The registry does not yet implement dependency graphs, permission policies, budgets, migrations or general workflow composition.
+- The domain example omits spatial range, tool/skill requirements, resource regeneration, inventory capacity and concurrent multi-process conflict handling.
+- No production claim is made. The fingerprint is not a signature. The current bootstrap does not yet include a committed pnpm lockfile.
+
+### Focused verification cases authored
+
+1. Discovery returns only the interaction matching the selected object's kind.
+2. A registered interaction executes through its capability handler and owning domain.
+3. The resource node and the authenticated player's inventory change together.
+4. Repeating the same request replays its receipt without duplicating the reward.
+5. Reusing a client idempotency key under another authenticated player does not collide.
+6. Stale world versions, unpublished interactions, unsupported targets and missing actor identity are rejected.
+7. The second capability works through registration/content without a Game Core change.
+8. The compiler rejects an unregistered capability.
+
+The tests are authored but must not be labelled passed until CI or a real Node/pnpm environment executes them on the recorded commit. The GitHub Actions workflow is configured to install dependencies and run typecheck/tests; its result is the next verification gate.
