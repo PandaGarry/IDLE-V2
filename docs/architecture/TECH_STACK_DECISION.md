@@ -404,3 +404,178 @@ Use neutral fixture content, not a prematurely finalized canon settlement. This 
 - Do not make the admin interface a substitute for tests, code review, runtime observability or database migrations.
 
 The desired result is a game whose content and supported behavior can be assembled and operated through cohesive, independently manageable blocks, while the underlying runtime remains typed, testable, deterministic where required and secure.
+
+
+## Spatial world model, adaptive blocks and map authoring — 2026-12-21
+
+**Design direction: APPROVED for architecture planning; implementation status: NOT IMPLEMENTED.**
+
+The game is designed around one coherent world model shared by Idle and active Online RPG play. The world is spatial, addressable and editable. Coordinates are first-class domain data, not presentation-only offsets. Any entity that occupies, affects, traverses or observes a physical place must be able to declare an appropriate spatial relationship.
+
+### 1. Separate four concepts that must never be conflated
+
+1. **Domain block:** a functional ownership and administration boundary (for example Environment & Objects, NPCs, Resources, Settlements). It groups schemas, rules, permissions, tools and responsibilities. It is not a fixed container of particular objects.
+2. **Spatial area / region:** a geographic or logical area of the world, such as a region, forest, settlement, district, location or sub-area. It describes where something is.
+3. **Runtime partition / chunk:** an implementation-level unit for loading, simulation, persistence batching or spatial indexing. It may be generated or resized and must not define editorial ownership.
+4. **Entity / instance:** one independently identified object or actor, such as a particular tree, berry bush, rock, NPC, monster, building or dropped item.
+
+A tree can be owned by the Environment & Objects domain, placed in a forest area, loaded through a runtime chunk, and exist as one entity instance. Moving it must not change its identity or force a change to its domain block. A block is therefore an adaptive management boundary, not a rigid box with a permanent inventory.
+
+### 2. Spatial hierarchy and coordinate model
+
+The conceptual hierarchy is:
+
+**World → Region → Subregion/Territory → Settlement or Wilderness Area → Location → Placement/Entity**
+
+Not every level must be a separate database table. Use explicit typed relationships where they add meaning; avoid creating empty hierarchy layers just to match the diagram.
+
+The spatial system must support:
+- world/map identity and coordinate-system version;
+- position (X, Y, and optional elevation Z);
+- orientation/rotation and scale where relevant;
+- point, line, polygon and volume geometry;
+- parent/child transforms for interiors, buildings and nested scenes;
+- terrain, biome, navigation, interaction, spawn, resource and protection layers;
+- entity footprint, collision/occupancy shape and interaction range;
+- routes, boundaries, zones, influence areas and points of interest;
+- spatial queries: nearby entities, within area, intersecting, nearest valid placement, path/route lookup;
+- map level of detail and editor/runtime rendering metadata.
+
+Coordinates are game-world coordinates, not latitude/longitude. The exact unit, axis orientation, origin, precision and projection must be chosen once in the first map proof slice and recorded as a versioned contract. Do not mix screen pixels with world coordinates. Rendering converts world coordinates to screen coordinates; zoom, pan, viewport size and device pixel ratio must never mutate authoritative placement.
+
+Use a hybrid spatial model:
+- continuous world-space coordinates for flexible placement, movement and geometry;
+- optional logical grid/snap cells for tile-like construction, resource layouts and convenient editing;
+- explicit geometry/footprints for collision and area checks;
+- stable parent transforms for interiors or local maps;
+- spatial indexes for efficient queries.
+
+Do not force every game system into a tile grid. Conversely, do not assume arbitrary free placement is always appropriate: each entity type declares its placement mode, snapping policy, footprint and constraints.
+
+PostgreSQL is the shared relational source of truth candidate. PostGIS should be evaluated for geometry types, spatial indexes and intersection/containment queries; it is a strong candidate for the world-map layer, not a requirement to store every game value as a geometry. A simpler integer/grid representation may be preferable for a strictly tile-based subsystem. The proof slice must benchmark and validate the chosen approach before it becomes a hard dependency.
+
+### 3. Adaptive blocks and independently managed contents
+
+A domain block owns capabilities and entity types, not a frozen list of placed instances. For example, Environment & Objects can manage trees, bushes, rocks, plants, resource nodes and decorative props. An editor can:
+- add an instance from an approved object definition;
+- remove, archive or deactivate an instance according to its lifecycle;
+- move, rotate, resize or replace an instance;
+- change supported per-instance properties;
+- duplicate or distribute instances using bounded tools;
+- move an instance between areas without changing its stable ID;
+- filter and bulk-edit selected instances;
+- inspect reverse references and affected gameplay systems;
+- preview collision, access, visibility, spawn and resource consequences.
+
+The example “remove one tree and place a berry bush elsewhere” is a normal content-authoring operation, not a code change. The editor selects a berry-bush definition, creates or moves an instance, chooses a valid location and submits the draft. Validation checks bounds, collision/overlap policy, terrain compatibility, ownership/permissions, references, density limits and any domain-specific rules.
+
+Object definitions and placed instances are distinct:
+- **Definition/template:** reusable type data (visual asset references, footprint, allowed terrain, interaction capabilities, default properties, resource behavior, spawn eligibility).
+- **Instance:** stable entity ID, definition ID, spatial transform, parent area, instance overrides and lifecycle metadata.
+- **Runtime state:** mutable simulation data (e.g. current berry yield, depletion, growth stage, damage, cooldown, ownership or active status) owned by the authoritative world-state service.
+
+Do not copy the whole definition into every instance. Instances reference a versioned definition and contain only legitimate overrides/state. A published definition change must declare whether it affects future spawns only, existing instances, or both.
+
+### 4. Domain ownership versus spatial composition
+
+The map editor is a cross-domain workspace, not a new mega-domain that owns every entity. It provides a spatial view over entities owned by their domain blocks. For example:
+- Environment & Objects owns tree/bush/rock definitions and instances.
+- Resources & Gathering owns harvest rules, yields, regeneration and gathering eligibility; it may reference a placed resource node.
+- NPCs & Dialogue owns NPC identity, routines and dialogue; an NPC placement references its NPC definition.
+- Creatures/Encounters owns monster definitions, spawn groups and encounter behavior; spawn regions and placements are spatial references.
+- Settlements & Infrastructure owns buildings, districts, service locations and settlement boundaries.
+
+Cross-domain links use stable IDs and explicit contracts. The map editor can compose and inspect them, but must not silently become the owner of another block's business rules.
+
+### 5. Database and data ownership model
+
+Use one PostgreSQL cluster initially if that keeps operations simple, but do not use one unstructured universal table. A single database can contain clearly separated schemas/tables and ownership boundaries. Logical ownership is more important than premature physical database separation.
+
+At minimum, distinguish:
+
+- **Authored definitions:** reusable object, NPC, item, resource, terrain, region and rule definitions. Edited in Payload; versioned and validated.
+- **Authored placements/layout:** intended static world composition, map geometry, placements, routes, zones and spawn/resource layouts. Edited in map/admin tools; published with content.
+- **Mutable world state:** depletion, growth, damage, spawned actors, ownership, dynamic events and other state that changes during simulation. Owned by the authoritative world-state service, not edited as ordinary CMS content.
+- **Player-owned state:** character, inventory, equipment, progression and personal assignments. Owned by the game backend/persistence model.
+- **Derived/index data:** spatial indexes, compiled bundles, caches and materialized views. Rebuildable from authoritative sources; never treated as the sole source of truth.
+- **Protected invariants:** transaction, security, anti-duplication and consistency constraints enforced by code/database constraints, not editable numeric CMS fields.
+
+Values that designers should tune—health, costs, yields, cooldowns, weights, prices, regeneration rates, spawn chances, thresholds, caps and supported formula parameters—belong in typed, versioned database-backed content/configuration. Avoid unexplained magic numbers in source code. But not every computed or security-critical value should be editable: derived values are calculated; invariants are enforced; mutable runtime values are changed only through authorized domain commands.
+
+Use foreign keys and unique constraints where appropriate, typed columns for core fields, JSONB only for bounded extensible attributes with schema validation, and explicit versioning. Do not turn the whole game schema into arbitrary JSON documents. Stable IDs must survive rename, relocation, reordering and localization changes.
+
+For spatial data, keep canonical coordinates/geometry in authoritative records and maintain indexes for queries. Runtime chunks and caches are derived partitions, not editorial ownership. Avoid duplicating the same coordinate in several competing sources of truth.
+
+### 6. Authoring, publication and live-world safety
+
+A map/content edit follows a controlled lifecycle:
+
+**Select area → edit draft → validate geometry/references/rules → preview impact → review if required → compile immutable content release → staged activation → observe → rollback or migrate if necessary**
+
+Validation includes:
+- geometry validity and map bounds;
+- legal parent/child relationships and transform composition;
+- collision/overlap policy and placement constraints;
+- terrain/biome compatibility;
+- duplicate IDs and unresolved references;
+- navigation/path accessibility where relevant;
+- spawn density, resource capacity and encounter constraints;
+- affected quests, routes, NPC schedules, gathering spots and player-owned references;
+- runtime capability and content-version compatibility.
+
+Removing a tree from authored layout is not the same as deleting a live world entity or erasing its history. If players have interacted with it, depleted it, owned it, stored state against it or referenced it in quests, the change must use a defined lifecycle: deactivate, retire, replace, migrate or remove only when safe. Hard deletion is exceptional. High-impact changes need an impact report and, where appropriate, staged rollout, approval and a rollback/migration plan.
+
+The editor must make the scope clear: “change future world layout”, “apply to existing instances”, or “operate on current live state” are different actions and require different permissions.
+
+### 7. Map editor capabilities
+
+The long-term admin experience should provide a layered world/map editor with:
+- world/region/location navigation and searchable entity layers;
+- pan, zoom, coordinate readout and snapping controls;
+- layer visibility/locking and domain filters;
+- selection, multi-selection, move/rotate/duplicate/delete-or-retire;
+- definition palette and validated placement;
+- property inspector driven by the owning block's schema;
+- relationship/reverse-reference inspection;
+- collision, footprint, terrain and navigation overlays;
+- spawn/resource density visualization;
+- before/after diff and impact preview;
+- undo/redo for editor operations, draft autosave and revision history;
+- bulk operations with preview and explicit confirmation;
+- accessible non-canvas list/detail alternatives for precise editing.
+
+Do not build a sophisticated visual editor before the underlying spatial contracts exist. First establish data model, coordinate semantics, placement validation and a simple inspect/place/move/remove workflow. Advanced paint tools, procedural placement, path editing and 3D terrain tools can follow when justified.
+
+### 8. First spatial proof slice
+
+Extend the existing first proof slice, without expanding into a full world editor:
+
+1. Define one small test map with a documented coordinate system and bounds.
+2. Create one region/area and one location.
+3. Create reusable definitions for a tree, berry bush and rock.
+4. Place several independently identified instances with coordinates and footprints.
+5. Open the area in a minimal map editor/list view; select, move, remove/retire a tree and place a berry bush.
+6. Validate bounds, overlap, references and permissions.
+7. Publish a new immutable bundle and inspect the resulting diff/manifest.
+8. Confirm the runtime can consume the new layout without CMS availability.
+9. Demonstrate that a definition change, placement change and mutable resource-state change are distinct operations.
+10. Verify that stable IDs and historical references remain valid after relocation/replacement.
+
+This slice proves the architecture. It does not claim that a live persistent MMO world or full map editor already exists.
+
+### 9. Spatial and data-model acceptance criteria
+
+The spatial foundation is acceptable only when:
+- coordinate system, units, axes, origins and transforms are explicit and versioned;
+- definitions, instances, placements and mutable state are separate;
+- entities retain stable IDs across moves and renames;
+- domain ownership is independent of spatial location and runtime chunking;
+- cross-domain references are validated and inspectable;
+- geometry, collision and placement rules are enforceable;
+- authored changes publish as immutable, reproducible versions;
+- live-state impact is explicit and protected;
+- queries are indexed and representative performance is measured;
+- editor operations are permissioned, audited and reversible where possible;
+- tests cover coordinate transforms, boundaries, overlap, relocation, references and publication.
+
+No implementation or runtime verification is implied by this design section.
