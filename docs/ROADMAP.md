@@ -136,3 +136,63 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 Первый proof slice: World → Settlement → Location → Environment Object + NPC + Item/Resource. Успех — не наличие форм в админке, а полный цикл создания, связи, проверки, публикации immutable bundle, чтения runtime и безопасного переключения/отката версии.
 
 Не выделять каждый блок в микросервис и не создавать кодовый пакет на каждую сущность. Границы блоков уточнять по реальному владению и зависимостям. Полный контракт и acceptance criteria находятся в TECH_STACK_DECISION.md.
+
+
+## Spatial world foundation and adaptive map authoring
+
+**Status: DESIGN DIRECTION APPROVED FOR PLANNING; implementation NOT STARTED.**
+
+The world map and spatial model are foundational platform capabilities shared by gameplay domains. They must be designed before large-scale world-content authoring, but the first implementation remains a deliberately small proof slice.
+
+### Architecture decisions to carry into implementation
+
+- One versioned game-world coordinate contract; no screen-pixel coordinates in authoritative data.
+- Conceptual hierarchy: World → Region → Territory/Area → Settlement or Wilderness → Location → placed entities.
+- Keep domain blocks, spatial areas, runtime chunks and entity instances separate. A block is not a fixed inventory of objects; a runtime chunk is not an editorial boundary.
+- Stable entity IDs survive rename, relocation, reordering and map/editor changes.
+- Separate reusable definitions/templates, placed instances, authored layout and mutable live-world state.
+- The map editor is a cross-domain spatial workspace. Entity behavior and data remain owned by their domain blocks.
+- Support continuous coordinates plus optional grid snapping; entity definitions declare placement mode, footprint and constraints.
+- Evaluate PostgreSQL + PostGIS for spatial geometry/indexing; do not hardwire it before the proof slice validates actual query and authoring needs.
+- Keep one PostgreSQL cluster as the initial operational default if appropriate, with explicit schema/domain ownership. Do not create a universal untyped entity table.
+- Store designer-tunable values as typed, versioned database-backed content/configuration. Keep derived values computed and security/transaction/domain invariants protected.
+- CMS owns authored definitions and approved configuration. World Simulation/backend owns mutable shared-world state. Player persistence owns character state.
+- Removing or moving an authored placement must not silently erase live state, player references or historical records.
+
+### Platform/domain responsibilities
+
+- **Spatial foundation / World Builder:** coordinate systems, map hierarchy, geometry, spatial queries, placement validation, map editing and publication integration.
+- **Environment & Objects:** definitions and instances for trees, bushes, rocks, plants and props.
+- **Resources & Gathering:** resource behavior, yields, depletion, regeneration and gathering rules linked to spatial resource nodes.
+- **NPCs / Creatures / Encounters:** actor definitions and behavior; placements, routes, spawn areas and schedules reference spatial contracts.
+- **Settlements & Infrastructure:** settlement boundaries, districts, buildings, stations, service points and local infrastructure.
+- **Runtime/world-state services:** authoritative movement, dynamic actors, resource state, event state and other mutable simulation data.
+
+### Revised first proof slice
+
+1. Establish coordinate-system contract, units, axes, origin, bounds and version.
+2. Create one small neutral test map, one area and one location.
+3. Define reusable tree, berry-bush and rock templates.
+4. Place independently identified instances with positions and footprints.
+5. Provide a minimal map/editor view with inspect, select, move, retire/remove and place operations.
+6. Validate bounds, geometry, overlap policy, terrain compatibility, references and permissions.
+7. Demonstrate that moving an instance preserves its ID.
+8. Publish a new immutable content bundle and inspect its manifest/diff.
+9. Distinguish template edits, authored placement edits and mutable live-world state changes.
+10. Confirm runtime consumption without CMS availability and define safe impact handling for already-live entities.
+
+### Spatial foundation acceptance gate
+
+- Coordinate semantics and transforms are documented and versioned.
+- Definition, instance, authored placement and mutable state ownership are explicit.
+- Domain block ownership is independent of location and runtime chunk.
+- Stable IDs and cross-domain references are validated.
+- Basic spatial queries and placement constraints work on representative data.
+- Draft → validation → preview → immutable publication is reproducible.
+- Admin permissions and audit cover map operations.
+- Tests cover coordinate transforms, bounds, overlap, relocation, reference integrity and publication.
+- No full-scale map editor, procedural world generator or MMO simulation is required for this first gate.
+
+### Implementation order adjustment
+
+The spatial foundation becomes a prerequisite within Platform Foundation and the World Builder proof slice. Do not expand the roadmap into a separate audit phase or attempt to design every future map tool now. Implement coordinate contracts and the smallest end-to-end editor workflow, then let concrete needs drive advanced map tooling.
