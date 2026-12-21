@@ -1294,3 +1294,37 @@ Official references checked 2026-12-21:
 - Better Auth security/CSRF/trusted origins: https://better-auth.com/docs/reference/security
 - Better Auth changelog (1.7.31 released 2026-12-18): https://better-auth.com/changelog
 
+
+## Account-to-character ownership and single-character policy — 2026-12-21
+
+**Status: OWNER-APPROVED PRODUCT RULE; durable implementation NOT STARTED.**
+
+The current account policy is one account → at most one created playable character. The account's character-selection UI presents three slots: one available slot and two empty locked slots. The locked slots do not represent owned characters and cannot receive progression or rewards.
+
+### Required authoritative invariants
+
+1. A game account can own no more than one playable character under the current policy. Enforce this with a game-owned database constraint/transactional creation flow, not only client validation.
+2. Character creation is authenticated and server-authorized. The server resolves the account to its sole character; clients cannot submit or switch an arbitrary character/player ID.
+3. All game commands, inventory/progression mutations, and offline reward settlement operate on that resolved character identity.
+4. Offline time is evaluated and settled only for the one owned character. There is no multi-character scheduler, background accrual, catch-up queue, or reward path for the two locked slots.
+5. Repeated or concurrent character-creation requests must be idempotent or resolve to the already-created character; they must never create a second character.
+6. Account identity, game-player identity, and character identity remain explicit concepts; do not assume Better Auth's user ID is a character ID.
+7. The three-slot UI is a projection of account/character ownership state. It is not an authority and must not unlock a slot by local state manipulation.
+
+### Data and transaction direction
+
+When implementing durable ownership, use a game-owned account-to-character ownership record with a unique account constraint and an explicit character foreign key. Character creation and ownership binding must commit atomically. The exact schema and migration belong to the account/character domain implementation and must be reviewed against existing migrations before coding.
+
+The two locked slots are reserved capacity only. Unlock rules, monetization, extra-character support, character deletion/recreation/transfer, and support exceptions are out of scope and remain undecided. Do not build speculative multi-character abstractions or offline processing for unused slots.
+
+### Acceptance tests required before marking implemented
+
+- First authenticated creation creates exactly one character and binds it to the account.
+- A second sequential creation attempt cannot create another character.
+- Concurrent creation requests for the same account leave exactly one character and one ownership binding.
+- Authenticated requests resolve the same character without accepting a client-supplied character ID.
+- A different account cannot read or mutate that character.
+- Offline evaluation/settlement targets only the account's sole character and is bounded, deterministic, and idempotent across retries/restarts.
+- Locked slots remain empty and cannot be selected, progressed, or used as reward recipients.
+
+This decision refines the previously open durable account-to-character mapping in T3.5; it does not make the Better Auth POC production-ready or close the remaining authentication/deployment security gates.
