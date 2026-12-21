@@ -89,6 +89,16 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 ### 5. Расширение
 После успешного вертикального среза: новые зоны и регионы, специализации, подземелья, фракции, торговля, гильдии, региональная симуляция и коллективные события.
 
+## T3 — надёжность authoritative world state
+
+**T3.1 — VERIFIED (in-memory proof only).** Domain/repository semantics cover per-node versions, inventory versions, idempotency receipts and atomic in-memory commits. This does not prove database durability or multi-process concurrency.
+
+**T3.2 — IMPLEMENTING.** The repository port and application/capability execution path have been converted to explicit asynchronous contracts so network/database I/O is not hidden behind synchronous methods. The in-memory adapter now conforms to Promise-based read, commit and receipt methods. Existing proof tests have been converted to async. Current implementation head: `7e36d29cdef241606bcba0d2ed9ba903b538b779`. CI verification for this exact head is pending; do not mark this slice VERIFIED yet.
+
+Next within T3.2: add the pinned PostgreSQL driver and generated lockfile, implement the PostgreSQL adapter with one checked-out client per transaction, then add PostgreSQL integration tests for contention, rollback, duplicate requests and restart durability. No production database adapter is claimed yet.
+
+**T3.3–T3.5 remain blocked** until T3.2 acceptance passes. Do not expand gameplay scope while this gate is open.
+
 ## Архитектурные ориентиры
 
 - TypeScript strict, React, Vite, pnpm workspaces.
