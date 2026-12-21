@@ -70,6 +70,7 @@ test("composed game server authenticates real Better Auth sessions and enforces 
       targetId: string;
       targetVersion: number;
     }>;
+    assert.ok(interaction);
     assert.equal(interaction.id, "interaction.gather-wood");
 
     const command = {
