@@ -23,9 +23,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - name: Generate lockfile from pinned manifests
-        run: pnpm install --lockfile-only --ignore-scripts
+      - name: Generate lockfile against latest branch head
+        run: |
+          git fetch origin audit/source-repositories
+          git rebase origin/audit/source-repositories
+          pnpm install --lockfile-only --ignore-scripts
       - name: Commit generated lockfile
         run: |
           if git diff --quiet -- pnpm-lock.yaml; then
