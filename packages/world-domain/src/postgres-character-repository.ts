@@ -56,14 +56,14 @@ export class PostgresCharacterRepository {
       await client.query("BEGIN"); transactionOpen = true;
       await ensureGameAccount(client, accountId);
       const account = await client.query<{ character_limit: number }>("SELECT character_limit FROM game_account WHERE account_id = $1 FOR UPDATE", [accountId]);
-      const existing = await client.query<CharacterRow>("SELECT id, slot_index, display_name, created_at FROM player_character WHERE owner_account_id = $1 ORDER BY slot_index LIMIT 1", [accountId]);
-      if (existing.rows[0]) {
+      const existing = await client.query<CharacterRow>("SELECT id, slot_index, display_name, created_at FROM player_character WHERE owner_account_id = $1 ORDER BY slot_index", [accountId]);
+      const limit = Number(account.rows[0]?.character_limit ?? 1);
+      if (limit === 1 && existing.rows[0]) {
         await client.query("COMMIT"); transactionOpen = false;
         return Object.freeze({ character: toCharacter(existing.rows[0]), created: false });
       }
-      const limit = Number(account.rows[0]?.character_limit ?? 1);
-      const occupied = await client.query<{ slot_index: number }>("SELECT slot_index FROM player_character WHERE owner_account_id = $1", [accountId]);
-      const occupiedSlots = new Set(occupied.rows.map((row) => Number(row.slot_index)));
+      const occupiedSlots = new Set(existing.rows.map((row) => Number(row.slot_index)));
+      const occupiedSlots = new Set(existing.rows.map((row) => Number(row.slot_index)));
       let slotIndex = 0;
       for (let candidate = 1; candidate <= limit; candidate += 1) if (!occupiedSlots.has(candidate)) { slotIndex = candidate; break; }
       if (slotIndex === 0) throw new Error("CHARACTER_LIMIT_REACHED");
