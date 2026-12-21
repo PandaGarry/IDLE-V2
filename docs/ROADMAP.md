@@ -146,6 +146,7 @@ Not yet verified:
 - Content compiler tests: 5/5 PASS in run 50910542320.
 - Nakama runtime image build: PASS in run 50910542320.
 - Stack startup was blocked by Payload's JSON Schema dereferencing of nested `$defs`; the CMS field now uses the shared publish-time compiler instead. A new CI run is in progress.
+- Latest PostgreSQL stack run [50914836913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50914836913): Compose validation, Nakama TypeScript runtime compilation/content compiler tests, Nakama image build, PostgreSQL role/database readiness and Nakama database migrations/process startup have passed; Nakama HTTP health check is still running. Payload, Godot, gameplay smoke and restart-persistence gates are not yet complete.
 - No complete service startup or E2E pass is claimed yet.
 
 Next bounded gates:
