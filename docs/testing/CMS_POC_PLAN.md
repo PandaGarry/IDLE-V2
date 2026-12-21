@@ -1,0 +1,74 @@
+# CMS POC — единый план сравнительных испытаний
+
+Дата: 2026-12-21. Статус: TEST PLAN READY / EXECUTION BLOCKED UNTIL RUNTIME ENVIRONMENT.
+Кандидаты:
+- Payload 4 beta — основной экспериментальный трек (на дату проверки 4.0.0-beta.15, 2026-12-16).
+- Payload 3 stable — контрольный вариант в той же экосистеме.
+- Strapi 5 stable — независимый контрольный CMS.
+
+Не подключать CMS к игровому production runtime до завершения тестов и отдельного решения владельца. POC изолирован от production DB, игровых сейвов, аккаунтов и секретов.
+
+## Цель
+Проверить удобство и безопасность управления игровым контентом Этелии. Все кандидаты должны реализовать одинаковую модель, сценарии, fixtures и экспортный контракт.
+
+## Минимальная модель
+1. Region: stable ID, slug, localized name/description, sort order, status.
+2. Location: stable ID, region relation, localized name/description, level range, tags.
+3. Monster: stable ID, localized name/description, location relations, combat profile ref, asset ref, status.
+4. Item: stable ID, localized name/description, category, tier, icon asset ref, stackable, base value.
+5. LootTable: stable ID, location/monster relation, entries {item ref, weight, quantity min/max}.
+6. Locale: ru required; en optional in POC.
+7. Asset: stable asset ID, path/key, mime, dimensions, approval state, provenance note.
+
+Game mechanics such as damage formula, RNG, XP formulas, combat AI, inventory mutation and save migrations are explicitly outside CMS.
+
+## Fixtures
+Use deterministic small fixtures: 2 regions, 3 locations, 4 monsters, 8 items, 3 loot tables. Include invalid cases: broken relation, duplicate stable ID, zero/negative weight, quantity min > max, missing Russian name, missing asset and unapproved asset. Ability records may contain validated declarative parameters only; no executable scripts or arbitrary formula strings.
+
+## Required scenarios
+
+| ID | Scenario | Acceptance |
+|---|---|---|
+| CMS-01 | Install and clean boot | documented versions, reproducible lockfile, clean startup |
+| CMS-02 | Model authoring | all entities and relations editable in admin |
+| CMS-03 | Draft lifecycle | draft excluded from published bundle |
+| CMS-04 | Publish lifecycle | authorized publisher can publish; viewer cannot |
+| CMS-05 | Version history | inspect and restore prior content without broken relations |
+| CMS-06 | RBAC | viewer/editor/publisher/admin permissions verified server-side |
+| CMS-07 | Validation | invalid fixtures rejected with actionable entity/field errors |
+| CMS-08 | Referential integrity | deletion/repointing of referenced entities is blocked or explicitly resolved |
+| CMS-09 | Localization | Russian required; English fallback deterministic; missing required locale blocks publish |
+| CMS-10 | Asset validation | missing, unapproved, wrong MIME and invalid dimensions block publish |
+| CMS-11 | Bundle export | immutable versioned JSON with schemaVersion, contentVersion, generatedAt, contentHash |
+| CMS-12 | Determinism | identical dataset yields identical canonical hash regardless of query order |
+| CMS-13 | Runtime independence | exported bundle usable while CMS is offline |
+| CMS-14 | Rollback | previous published bundle restored without mutating player saves |
+| CMS-15 | API surface | least-privilege public read; admin endpoints unavailable to game client |
+| CMS-16 | Security | auth/access controls, CSRF/CORS, upload restrictions, injection and secret scan |
+| CMS-17 | Developer experience | schema/type generation, migrations, local setup and test ergonomics |
+| CMS-18 | Operations | backup/restore, PostgreSQL compatibility, logs, upgrade and deployment burden |
+
+## Export contract
+- Read published records only.
+- Resolve CMS relation IDs into stable game IDs.
+- Validate cross-references, enums, numeric ranges, asset keys and locales.
+- Sort collections and nested arrays by explicit stable keys.
+- Normalize JSON serialization and calculate SHA-256 over canonical content (exclude volatile generatedAt).
+- Emit manifest.json and immutable content/<contentVersion>/<hash>.json.
+- Include source CMS, CMS schema version, content schema version and build commit.
+- Fail closed: any validation error prevents publication.
+
+## Test protocol
+For each candidate record exact CMS/package versions, Node/package manager versions, OS/container and DB versions, commands, elapsed time, clean install, startup, schema generation/migration and CMS-01..18 pass/fail/blocked evidence. Include admin UX notes, resource use, known beta issues and migration risk.
+
+Run one clean install per candidate, one targeted test pass, fix reproducibility blockers, then one final pass. No infinite smoke loops.
+
+## Decision rubric
+Weighted 0–5 score: authoring ergonomics 20%; content modeling/relations 15%; drafts/versions/publishing 15%; security/RBAC 15%; deterministic export/integration 15%; operations 10%; upgrade confidence 5%; owner familiarity 5%.
+Hard blockers override score: access-control bypass, unreliable relations, inability to publish immutable bundles, unmaintainable upgrades or unacceptable license/hosting constraints.
+
+## Execution status
+- Static release/documentation review: DONE.
+- POC model and acceptance plan: READY.
+- Runtime installation and test execution: BLOCKED in this assistant environment: GitHub repository API is available, but no shell/terminal or live Codespace session is attached.
+- Next executable step: run the isolated POC from an attached terminal/Codespace; commit lockfiles, logs and CMS-01..18 results. Do not expose secrets in logs.
