@@ -5,6 +5,7 @@ const handleCombatStart: FeatureHandler = function(
   payload: { [key: string]: any },
   commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["enemyId"]);
   const enemyId = typeof payload.enemyId === "string" ? payload.enemyId : "";
   const enemy = bundle.enemies.filter(function(candidate) { return candidate.id === enemyId; })[0];
   if (!enemy) throw fail("Unknown enemy.", nkruntime.Codes.NOT_FOUND);
@@ -28,6 +29,7 @@ const handleCombatAttack: FeatureHandler = function(
   _payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(_payload, []);
   if (!player.combat) throw fail("There is no active combat encounter.", nkruntime.Codes.FAILED_PRECONDITION);
   const enemy = bundle.enemies.filter(function(candidate) { return candidate.id === player.combat!.enemyId; })[0];
   if (!enemy) throw fail("Active enemy is missing from the content bundle.", nkruntime.Codes.INTERNAL);
