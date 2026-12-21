@@ -2,6 +2,7 @@ FROM node:24.22.3-alpine
 WORKDIR /app/cms
 COPY cms/package.json ./
 RUN npm install --no-audit --no-fund
+ENV NODE_PATH=/app/cms/node_modules
 COPY cms/ ./
 COPY contracts ../contracts
 COPY shared ../shared
