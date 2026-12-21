@@ -10,6 +10,8 @@ type PlayerState = {
   maxHp: number;
   attack: number;
   defense: number;
+  quests: { [questId: string]: { status: string; progress: { [itemId: string]: number } } };
+  combat: { enemyId: string; enemyHp: number; startedByCommandId: string } | null;
   receipts: {
     [commandId: string]: {
       ok: boolean;
@@ -63,6 +65,21 @@ type ContentBundle = {
   enemies: any[];
 };
 
+type FeatureResult = {
+  player: PlayerState;
+  world?: WorldState;
+  worldChanged?: boolean;
+  response: any;
+};
+
+type FeatureHandler = (
+  player: PlayerState,
+  world: WorldState,
+  bundle: ContentBundle,
+  payload: { [key: string]: any },
+  commandId: string
+) => FeatureResult;
+
 const PLAYER_COLLECTION = "players";
 const PLAYER_KEY = "state";
 const WORLD_COLLECTION = "world";
@@ -112,6 +129,8 @@ function initialPlayerState(): PlayerState {
     maxHp: 20,
     attack: 5,
     defense: 1,
+    quests: {},
+    combat: null,
     receipts: {}
   };
 }
@@ -147,6 +166,8 @@ function ensurePlayer(nk: nkruntime.Nakama, userId: string): PlayerState {
       maxHp: Math.max(1, Number(saved.maxHp) || 20),
       attack: Math.max(1, Number(saved.attack) || 5),
       defense: Math.max(0, Number(saved.defense) || 1),
+      quests: saved.quests || {},
+      combat: saved.combat || null,
       receipts: saved.receipts || {}
     };
     nk.storageWrite([{
@@ -374,6 +395,8 @@ const rpcBootstrap: nkruntime.RpcFunction = function(
     character: state.character,
     locationId: state.locationId,
     inventory: state.inventory,
+    quests: state.quests,
+    combat: state.combat,
     progression: { level: state.level, xp: state.xp, coins: state.coins, hp: state.hp, maxHp: state.maxHp }
   });
 };
@@ -417,6 +440,8 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
         maxHp: 20,
         attack: 5,
         defense: 1,
+        quests: state.quests || {},
+        combat: state.combat || null,
         receipts: state.receipts
       };
       return [{
@@ -442,157 +467,128 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
   });
 };
 
+function executeFeatureCommand(
+  ctx: nkruntime.Context,
+  nk: nkruntime.Nakama,
+  payload: string,
+  forcedAction?: string
+): string {
+  const userId = requireUser(ctx);
+  const input = parsePayload(payload);
+  const commandId = typeof input.commandId === "string" ? input.commandId : "";
+  const action = forcedAction || (typeof input.action === "string" ? input.action : "");
+  const commandPayload = forcedAction ? { nodeId: input.nodeId } : input.payload;
+
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(commandId)) {
+    throw fail("A unique commandId (8–80 safe characters) is required.", nkruntime.Codes.INVALID_ARGUMENT);
+  }
+  if (!action || action.length > 80 || !commandPayload || typeof commandPayload !== "object" || Array.isArray(commandPayload)) {
+    throw fail("A valid gameplay action and object payload are required.", nkruntime.Codes.INVALID_ARGUMENT);
+  }
+
+  ensurePlayer(nk, userId);
+  const bundle = readActiveBundle(nk);
+  ensureWorld(nk, bundle);
+  const worldKey = worldStorageKey(bundle);
+  const receiptCollection = "command_receipts";
+  let response: any = null;
+  const payloadJson = JSON.stringify(commandPayload);
+
+  nk.storageWriteRetry(
+    [
+      { collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId },
+      { collection: WORLD_COLLECTION, key: worldKey, userId: "" },
+      { collection: receiptCollection, key: commandId, userId: userId }
+    ],
+    function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
+      let playerObject: nkruntime.StorageObject | null = null;
+      let worldObject: nkruntime.StorageObject | null = null;
+      let receiptObject: nkruntime.StorageObject | null = null;
+      for (let i = 0; i < objects.length; i++) {
+        if (objects[i].collection === PLAYER_COLLECTION) playerObject = objects[i];
+        if (objects[i].collection === WORLD_COLLECTION) worldObject = objects[i];
+        if (objects[i].collection === receiptCollection) receiptObject = objects[i];
+      }
+      if (!playerObject || !worldObject) {
+        throw fail("Required player/world state is missing.", nkruntime.Codes.FAILED_PRECONDITION);
+      }
+      if (receiptObject) {
+        const receipt = receiptObject.value;
+        if (receipt.action !== action || receipt.payloadJson !== payloadJson) {
+          throw fail("Command ID was already used for a different action or payload.", nkruntime.Codes.ALREADY_EXISTS);
+        }
+        response = receipt.response;
+        return [];
+      }
+
+      const handler = FEATURE_COMMANDS[action];
+      if (!handler) throw fail("Unknown gameplay action: " + action, nkruntime.Codes.NOT_FOUND);
+      const currentPlayer = playerObject.value as PlayerState;
+      if (!currentPlayer.character) {
+        throw fail("Create a character before using gameplay commands.", nkruntime.Codes.FAILED_PRECONDITION);
+      }
+      const currentWorld = worldObject.value as WorldState;
+      const transition = handler(currentPlayer, currentWorld, bundle, commandPayload, commandId);
+      response = transition.response;
+
+      const writes: nkruntime.StorageWriteRequest[] = [{
+        collection: PLAYER_COLLECTION,
+        key: PLAYER_KEY,
+        userId: userId,
+        value: transition.player,
+        version: playerObject.version,
+        permissionRead: 1,
+        permissionWrite: 0
+      }];
+
+      if (transition.worldChanged && transition.world) {
+        writes.push({
+          collection: WORLD_COLLECTION,
+          key: worldKey,
+          userId: undefined,
+          value: transition.world,
+          version: worldObject.version,
+          permissionRead: 0,
+          permissionWrite: 0
+        });
+      }
+
+      writes.push({
+        collection: receiptCollection,
+        key: commandId,
+        userId: userId,
+        value: { action: action, payloadJson: payloadJson, response: response },
+        version: "*",
+        permissionRead: 0,
+        permissionWrite: 0
+      });
+      return writes;
+    },
+    5
+  );
+
+  if (response === null || response === undefined) {
+    throw fail("Gameplay command completed without a response.", nkruntime.Codes.INTERNAL);
+  }
+  return JSON.stringify(response);
+}
+
+const rpcGameExecute: nkruntime.RpcFunction = function(
+  ctx: nkruntime.Context,
+  _logger: nkruntime.Logger,
+  nk: nkruntime.Nakama,
+  payload: string
+): string {
+  return executeFeatureCommand(ctx, nk, payload);
+};
+
 const rpcGather: nkruntime.RpcFunction = function(
   ctx: nkruntime.Context,
   _logger: nkruntime.Logger,
   nk: nkruntime.Nakama,
   payload: string
 ): string {
-  const userId = requireUser(ctx);
-  const input = parsePayload(payload);
-  const commandId = typeof input.commandId === "string" ? input.commandId : "";
-  const nodeId = typeof input.nodeId === "string" ? input.nodeId : "";
-  if (!/^[A-Za-z0-9_-]{8,80}$/.test(commandId)) {
-    throw fail("A unique commandId (8–80 safe characters) is required.", nkruntime.Codes.INVALID_ARGUMENT);
-  }
-  if (!nodeId || nodeId.length > 96) {
-    throw fail("A valid resource node ID is required.", nkruntime.Codes.INVALID_ARGUMENT);
-  }
-
-  ensurePlayer(nk, userId);
-  const bundle = readActiveBundle(nk);
-  ensureWorld(nk, bundle);
-  const key = worldStorageKey(bundle);
-  let nodeDefinition: any = null;
-  for (let i = 0; i < bundle.locations.length; i++) {
-    const nodes = bundle.locations[i].resourceNodes;
-    for (let j = 0; j < nodes.length; j++) {
-      if (nodes[j].id === nodeId) nodeDefinition = { locationId: bundle.locations[i].id, node: nodes[j] };
-    }
-  }
-  if (!nodeDefinition) throw fail("Unknown resource node.", nkruntime.Codes.NOT_FOUND);
-
-  let response: {
-    ok: boolean;
-    itemId: string;
-    quantity: number;
-    inventory: { [itemId: string]: number };
-    nodeRemaining: number;
-  } | null = null;
-
-  nk.storageWriteRetry(
-    [
-      { collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId },
-      { collection: WORLD_COLLECTION, key: key, userId: "" }
-    ],
-    function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
-      let playerObject: nkruntime.StorageObject | null = null;
-      let worldObject: nkruntime.StorageObject | null = null;
-      for (let i = 0; i < objects.length; i++) {
-        if (objects[i].collection === PLAYER_COLLECTION) playerObject = objects[i];
-        if (objects[i].collection === WORLD_COLLECTION) worldObject = objects[i];
-      }
-      if (!playerObject || !worldObject) {
-        throw fail("Required player/world state is missing.", nkruntime.Codes.FAILED_PRECONDITION);
-      }
-
-      const player = playerObject.value as PlayerState;
-      const prior = player.receipts[commandId];
-      if (prior) {
-        response = prior;
-        return [];
-      }
-      if (!player.character) throw fail("Create a character before gathering.", nkruntime.Codes.FAILED_PRECONDITION);
-      if (player.locationId !== nodeDefinition.locationId) {
-        throw fail("Travel to the resource node's location before gathering.", nkruntime.Codes.FAILED_PRECONDITION);
-      }
-
-      const world = worldObject.value as WorldState;
-      const node = world.nodes[nodeId];
-      if (!node || node.remaining < node.quantityPerGather) {
-        throw fail("This resource node is depleted.", nkruntime.Codes.FAILED_PRECONDITION);
-      }
-      const item = bundle.items.filter(function(candidate) { return candidate.id === node.itemId; })[0];
-      if (!item) throw fail("Resource node references an unknown item.", nkruntime.Codes.INTERNAL);
-      const currentQuantity = player.inventory[node.itemId] || 0;
-      if (currentQuantity + node.quantityPerGather > item.stackLimit) {
-        throw fail("Inventory stack limit reached.", nkruntime.Codes.FAILED_PRECONDITION);
-      }
-
-      const nextInventory: { [itemId: string]: number } = {};
-      for (const inventoryItemId in player.inventory) {
-        if (Object.prototype.hasOwnProperty.call(player.inventory, inventoryItemId)) {
-          nextInventory[inventoryItemId] = player.inventory[inventoryItemId];
-        }
-      }
-      nextInventory[node.itemId] = currentQuantity + node.quantityPerGather;
-
-      const nextPlayer: PlayerState = {
-        schemaVersion: player.schemaVersion,
-        character: player.character,
-        locationId: player.locationId,
-        inventory: nextInventory,
-        xp: player.xp,
-        coins: player.coins,
-        level: player.level,
-        hp: player.hp,
-        maxHp: player.maxHp,
-        attack: player.attack,
-        defense: player.defense,
-        receipts: player.receipts
-      };
-      const nextWorld: WorldState = {
-        contentVersion: world.contentVersion,
-        contentHash: world.contentHash,
-        nodes: {}
-      };
-      for (const worldNodeId in world.nodes) {
-        if (Object.prototype.hasOwnProperty.call(world.nodes, worldNodeId)) {
-          const oldNode = world.nodes[worldNodeId];
-          nextWorld.nodes[worldNodeId] = {
-            locationId: oldNode.locationId,
-            remaining: worldNodeId === nodeId ? oldNode.remaining - node.quantityPerGather : oldNode.remaining,
-            itemId: oldNode.itemId,
-            quantityPerGather: oldNode.quantityPerGather
-          };
-        }
-      }
-
-      response = {
-        ok: true,
-        itemId: node.itemId,
-        quantity: node.quantityPerGather,
-        inventory: nextInventory,
-        nodeRemaining: nextWorld.nodes[nodeId].remaining
-      };
-      nextPlayer.receipts[commandId] = response;
-
-      return [
-        {
-          collection: PLAYER_COLLECTION,
-          key: PLAYER_KEY,
-          userId: userId,
-          value: nextPlayer,
-          version: playerObject.version,
-          permissionRead: 1,
-          permissionWrite: 0
-        },
-        {
-          collection: WORLD_COLLECTION,
-          key: key,
-          userId: undefined,
-          value: nextWorld,
-          version: worldObject.version,
-          permissionRead: 0,
-          permissionWrite: 0
-        }
-      ];
-    },
-    5
-  );
-
-  if (!response) throw fail("Gather command completed without a response.", nkruntime.Codes.INTERNAL);
-  return JSON.stringify(response);
+  return executeFeatureCommand(ctx, nk, payload, "world.gather");
 };
 
 const rpcPublishContent: nkruntime.RpcFunction = function(
@@ -625,6 +621,7 @@ let InitModule: nkruntime.InitModule = function(
   initializer.registerRpc("game.bootstrap", rpcBootstrap);
   initializer.registerRpc("player.create_character", rpcCreateCharacter);
   initializer.registerRpc("world.gather", rpcGather);
+  initializer.registerRpc("game.execute", rpcGameExecute);
   initializer.registerRpc("content.publish", rpcPublishContent);
   logger.info("IDLE Nakama game runtime initialized; content=%s hash=%s", activeBundle.contentVersion, activeBundle.contentHash);
 };
