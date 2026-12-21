@@ -433,3 +433,13 @@ IDLE-RPG проектируется так, чтобы разработчика�
 Прогрессия должна замедляться по мере углубления мастерства, но не превращаться в экспоненциальную стену времени. Новые этапы требуют более сложной подготовки, кооперации и осмысленных решений, а не только многократного увеличения числа часов. Долгосрочная мотивация строится на горизонтальных целях, освоении новых систем и влиянии на мир, а не на бесконечном power creep.
 
 Точные кривые развития, catch-up коэффициенты, временные окна кампаний, server topology и числовые ограничения остаются предметом последующего системного дизайна и тестирования.
+
+## Executable foundation proof — 2026-12-21
+
+**Status: IMPLEMENTING / TESTS WRITTEN; runtime verification pending.** The first implementation slice is deliberately a technical proof, not a new lore or balance decision.
+
+A neutral world fixture contains a tree and a berry bush. The player can discover the matching interaction, submit it, and receive a resource. The slice exercises two registered capabilities — `world.gather-wood` and `world.gather-berries` — using the same interaction lifecycle. This is intended to demonstrate that new content can select an already registered behavior without teaching Game Core a new special case.
+
+The gameplay meaning is intentionally narrow: a resource node has a finite remaining amount; gathering reduces that amount and credits the authenticated player's inventory. No gathering rates, skill checks, tools, location rules, respawn, economy values or lore are canonized by this fixture.
+
+The implementation is not yet a complete gathering system. It does not establish the final resource model, spatial range, ownership/permissions, multiplayer conflict policy, offline gathering or balance. Those belong to later domain specifications and tests. The first proof must not be mistaken for the Ravenford vertical slice.
