@@ -6,7 +6,7 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        /cockroach/cockroach start --insecure --store=/cockroach/cockroach-data --listen-addr=cockroach:26357 --advertise-addr=cockroach:26357 --sql-addr=cockroach:26257 --advertise-sql-addr=cockroach:26257 --http-addr=0.0.0.0:8080 --join=cockroach:26357 --cache=256MiB --max-sql-memory=256MiB &
+        /cockroach/cockroach start --insecure --store=/cockroach/cockroach-data --listen-addr=cockroach:26357 --advertise-addr=cockroach:26357 --sql-addr=0.0.0.0:26257 --advertise-sql-addr=cockroach:26257 --http-addr=0.0.0.0:8080 --join=cockroach:26357 --cache=256MiB --max-sql-memory=256MiB &
         server_pid=$!
         trap 'kill "$server_pid" 2>/dev/null || true' EXIT INT TERM
         ready=0
