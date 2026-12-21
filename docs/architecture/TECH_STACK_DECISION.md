@@ -24,7 +24,7 @@ Initial proof pins (2026-12-22; not yet runtime-verified): Nakama server 3.43.0;
 Important architectural constraints to test, not assume away:
 1. Nakama Storage Engine is optimized for owned JSON objects and access permissions. Official guidance discourages custom SQL and custom tables. The proof must test versioned writes, concurrent commands, ownership and idempotency using supported APIs before deciding whether it can safely own character/inventory/world state.
 2. Nakama's TypeScript runtime runs in a sandboxed JS VM, compiles to ES5 and cannot access the filesystem/OS. Domain logic and content loading must respect this runtime model; ordinary Node packages/APIs cannot be assumed available inside server modules.
-3. Nakama supports PostgreSQL-wire-compatible databases; CockroachDB is described as the canonical distributed configuration. Pin and verify an exact supported local DB/server version in the proof; do not make an unsupported claim that any PostgreSQL configuration is production-certified.
+3. Heroic Labs' public materials are inconsistent: some install pages still describe PostgreSQL as development-only, while a Heroic Labs staff response explicitly confirms PostgreSQL is officially supported and Heroic Cloud production architecture uses PostgreSQL. The proof pins PostgreSQL 17.12 and Nakama 3.43.0 and must verify the exact combination before any production decision.
 4. Nakama authentication becomes the proof's identity boundary. The Godot client must never choose trusted account/character ownership or reward values. Use server-derived user identity and server-side RPC validation.
 5. Nakama is a platform, not a prebuilt RPG domain. Our world rules, item/economy invariants, activities, content schemas, offline policy and balance remain our responsibility.
 
@@ -120,7 +120,7 @@ IDLE-V2 проектируется как постоянный общий игр
 | Godot 4.x | Сцены, визуальный мир, камера, анимация, input, UI, локальное состояние отображения, transport adapter к Nakama | Самостоятельно выдавать награды, менять инвентарь/HP/XP, определять владение персонажем или считать доверенные результаты боя |
 | Nakama | Account/session, серверные RPC и realtime, игровые домены/use cases, валидация, авторитетные правила, idempotency, постоянное состояние, проекции для клиента | Зависеть от доступности CMS в каждом gameplay request; исполнять произвольный код/формулы, переданные CMS |
 | CMS (Payload 4 beta; Strapi 5 comparator) | Авторинг и публикация валидированного контента, версии, локализация, связи, описание предметов/локаций/ресурсов/рецептов/заданий/врагов | Владеть игроками, инвентарём, сессиями, боевым состоянием или наградами |
-| CockroachDB | Поддерживаемая Nakama БД для долговременных данных | Быть общей БД, напрямую читаемой/изменяемой CMS или Godot |
+| PostgreSQL 17.12 | Nakama and Payload persistence in separate databases/roles | Shared schemas or direct cross-service table access; Nakama Storage Engine remains the only game-state API |
 | PostgreSQL CMS DB | Изолированное хранилище CMS и её авторских документов | Хранить gameplay save или заменять Nakama persistence |
 
 ### Почему Nakama выбран для greenfield proof
@@ -133,7 +133,7 @@ IDLE-V2 проектируется как постоянный общий игр
 
 ### Обязательное решение по базе данных
 
-Nakama официально ориентирован на CockroachDB; текущие install notes называют PostgreSQL неофициальным вариантом только для development environments. Поэтому текущий proof использует **CockroachDB 25.4.24**, а не PostgreSQL для Nakama. Локальный single-node insecure cluster нужен только для повторяемого теста; он не доказывает production HA, security или performance. Production gate потребует secure multi-node CockroachDB cluster, backup/restore, upgrade/rollback и fault testing.
+Heroic Labs install pages still contain CockroachDB-centric wording and label PostgreSQL as development-only, but an official Heroic Labs staff response (2025-01-22) explicitly confirms PostgreSQL is officially supported; current Heroic Cloud production architecture also uses PostgreSQL. The proof therefore uses **PostgreSQL 17.12** with a dedicated Nakama database and role, alongside a separate Payload database and role. The exact Nakama 3.43.0/PostgreSQL 17 compatibility must pass migrations, storage, concurrency, restart and backup/restore tests before any production decision.
 
 CMS использует отдельную PostgreSQL БД через официальный Payload Postgres adapter. Между CMS DB и Nakama DB нет общих таблиц и прямого SQL доступа.
 
@@ -1534,7 +1534,7 @@ The compiler does not yet implement the full content graph, asset/localization c
 This section records the actual experimental configuration, not a production stack approval.
 
 - Nakama server is pinned to `3.43.0`; TypeScript runtime uses `nakama-common#v1.50.0` and TypeScript `5.9.3`.
-- Nakama persistence in the current Compose file uses CockroachDB `25.4.24`. This is not an accidental PostgreSQL substitution: Heroic Labs identifies CockroachDB as officially supported and PostgreSQL as an unofficial development option; its architecture guide describes the canonical CockroachDB deployment. References: https://heroiclabs.com/docs/nakama/getting-started/install/linux/ and https://heroiclabs.com/docs/nakama/getting-started/architecture/.
+- Superseded database note: the initial experiment used CockroachDB based on older install-page wording. The active database decision is one PostgreSQL 17.12 server with separate Nakama/Payload databases and login roles. See the consolidated decision at the end of this document.
 - Payload CMS uses a separate PostgreSQL `17.12-alpine` service/database. The two databases are intentionally isolated; Payload's PostgreSQL is not Nakama's persistence layer.
 - The Nakama Docker builder currently runs content compiler tests, content generation and TypeScript compilation. `tsconfig.json` now contains `types: []` to prevent TypeScript from auto-loading an unrelated ambient `require-from-string` type package. The prior run `50910279644` failed before image build at TS2688; a post-fix passing CI run has not yet been verified.
 - Payload publish handler and Godot client files exist, but their end-to-end behavior remains unverified. Official Nakama Godot SDK documentation states support for Godot 4.0+: https://github.com/heroiclabs/nakama-godot; that compatibility statement does not prove the pinned SDK copy imports or runs in this project.
@@ -1596,6 +1596,8 @@ The fixes above are implemented in the current branch source, but a new passing 
 
 
 ## Consolidated database architecture decision — 2026-12-22
+
+**This decision supersedes the earlier CockroachDB-only recommendation and the historical Cockroach listener experiments recorded above.**
 
 The stack proof is being changed from two database servers to **one PostgreSQL 17.12 server**. This is not a decision to put every service into one shared schema: Nakama receives its own `nakama` database and dedicated `nakama` login role; Payload receives its own `payload` database and dedicated `payload` login role. They share the PostgreSQL server process, backup/monitoring endpoint and operational lifecycle while retaining separate database ownership and migrations.
 
