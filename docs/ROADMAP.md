@@ -127,9 +127,18 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 2. **Bounded gameplay read models.** `WorldRepository` now exposes `readResourceNode` and `readGatherState`; the latter returns one node and one player's inventory from a single REPEATABLE READ snapshot. Interaction discovery and execution no longer request the full-world snapshot. `read()` is retained for diagnostics/admin proof only. Tests explicitly fail if gameplay paths call it, and PostgreSQL tests verify targeted projections and missing-record behavior. Code/test commit `7f5491b357c643255da12738ef351434eca780ed`; PostgreSQL 19 GitHub Actions run [50865202349](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865202349). Strict typecheck, build and **32 tests passed, 0 failed, 0 skipped**. Test files sharing the CI PostgreSQL database run serially.
 
-T3.4 still needs representative benchmarks of bounded reads and transaction paths, with workload shape and environment recorded; no performance claims or thresholds are approved yet.
+**T3.4 diagnostic benchmark — EXECUTED.** The safe benchmark harness (`pnpm bench:world`) ran on GitHub Actions run [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), code commit `ce0594cf202e60c623ec194c169e7d6a6e292e56`, using Node v22.24.0 and PostgreSQL 19.0 on an Ubuntu CI runner. Dataset: 5,000 resource nodes, 500 player inventories, 10,000 inventory items; pool max 12. The workload measured 10 full snapshots, 250 node reads, 250 node+inventory projections, and 800 gather transactions across 8 workers (100 writes each).
 
-**T3.4 benchmark harness — IMPLEMENTED, NOT YET RUN.** Added `pnpm bench:world`, using Node's built-in `perf_hooks` (no runtime dependency) to measure diagnostic full snapshots, targeted resource-node reads, node+inventory projections and bounded gather transactions. The harness requires `BENCH_DATABASE_URL` to point to a fresh dedicated database ending in `_bench`/`-bench`; it refuses non-benchmark or non-empty game-state databases, never truncates existing tables, and removes only its uniquely prefixed fixtures. Dataset sizes, sample counts and write concurrency are configurable. It reports p50/p95/p99, throughput, PostgreSQL and Node versions. First actual execution remains pending; do not cite numbers until run and reviewed.
+| Operation | Samples | p50 | p95 | p99 | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Full-world diagnostic snapshot | 10 | 71.060 ms | 79.242 ms | 79.242 ms | 13.8/s |
+| Targeted resource-node read | 250 | 0.129 ms | 0.211 ms | 0.269 ms | 6,766.08/s |
+| Node + player-inventory projection | 250 | 0.476 ms | 0.719 ms | 1.503 ms | 1,770.36/s |
+| Gather + bounded reads + atomic transaction | 800 | 4.744 ms | 9.598 ms | 20.017 ms | 1,423.74/s |
+
+These are diagnostic shared-CI-runner measurements, not production capacity, SLOs or acceptance thresholds. The write workload uses independent node/player pairs; same-node contention, realistic mixed workloads, network distance, production hardware and sustained load remain unmeasured. Repeat measurements on identical dedicated hardware before drawing capacity conclusions.
+
+The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench`/`-bench`; it refuses non-benchmark or non-empty game-state databases, never truncates existing tables, uses unique fixture IDs and cleans up only its own fixtures. Dataset sizes, sample counts and write concurrency are configurable.
 
 **T3.5 — Authenticated API boundary — NOT STARTED.** Remains blocked until T3.4 invariants and bounded read/performance gates are complete. Do not expand gameplay scope while these foundation gates are open.
 
