@@ -151,10 +151,12 @@ export class PostgresWorldRepository implements WorldRepository {
          DO UPDATE SET quantity = player_inventory_item.quantity + EXCLUDED.quantity`,
         [command.playerId, command.itemId, command.amount],
       );
-      await client.query(
+      const receiptInsert = await client.query(
         `INSERT INTO world_idempotency_receipt
           (idempotency_key, player_id, target_id, resource_kind, item_id, amount, committed_target_version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (idempotency_key) DO NOTHING
+         RETURNING idempotency_key`,
         [
           command.idempotencyKey,
           command.playerId,
@@ -165,6 +167,11 @@ export class PostgresWorldRepository implements WorldRepository {
           command.receipt.committedTargetVersion,
         ],
       );
+      if (receiptInsert.rowCount !== 1) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return "duplicate";
+      }
 
       await client.query("COMMIT");
       transactionOpen = false;
