@@ -839,3 +839,20 @@ The Nakama runtime now contains concrete handlers registered through `game.execu
 The existing stack smoke scenario already exercises the expanded journey: first-admin registration, content authoring/publish, tampered-hash rejection, character creation, forged reward payload, duplicate gather retry, gathering for a quest, quest claim, crafting, travel, combat, consumable healing, service restart and persistence with CMS offline. It now matches the runtime command contract. These are implemented test steps, not passed outcomes until CI run #100 (or a later run on the latest runtime commit) completes every stage.
 
 Known boundary: quest objectives currently use inventory possession checks and claim rewards without consuming objective items; combat is a compact turn-based PvE proof, not a full combat/AI system. No multiplayer combat, progression balancing, death/respawn policy, quest chains or offline simulation is claimed.
+
+
+## CI failure analysis and corrective changes (2026-12-22)
+
+The integration proof has not passed yet. The latest completed evidence was reconciled from job logs:
+
+- Run #98 `50912131106`: TypeScript build failed because `FEATURE_COMMANDS` was referenced but not defined in the then-current build input.
+- Run #100 `50912150574`: TypeScript compile and Nakama image build passed, but CockroachDB readiness failed. Container logs showed the SQL listener and node listener both attempting to bind `0.0.0.0:26257`.
+- Run #109 `50912504595` and run #112 `50912607920`: later TypeScript failures exposed duplicate `FEATURE_COMMANDS` declarations (the modular `src/features/registry.ts` and an accidental inline duplicate) and `Object.assign` use unsupported by the ES5 TypeScript library target.
+
+Corrections now present in the branch:
+1. Keep the modular feature implementation and registry in `nakama/src/features/*`; remove the accidental inline duplicate from `main.ts`.
+2. Keep runtime code ES5-compatible; feature modules use explicit copy helpers rather than `Object.assign`.
+3. Separate CockroachDB node listener on `26258` from SQL listener on `26257`, with matching advertise addresses. Nakama continues to connect to SQL on `cockroach:26257`.
+4. Runtime independently recomputes and verifies canonical SHA-256 before accepting a published bundle; the smoke test submits a tampered payload and expects rejection.
+
+The fixes above are implemented in the current branch source, but a new passing workflow run for the corrected head is still required. Do not mark container boot, CMS boot, Godot import, gameplay smoke or restart persistence as passed based on these source changes.
