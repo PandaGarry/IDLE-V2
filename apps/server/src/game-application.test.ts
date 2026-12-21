@@ -7,18 +7,18 @@ import { InMemoryWorldRepository, type WorldRepository, type WorldState } from "
 
 const actor = { playerId: "player-1" };
 
-test("published content exposes only interactions supported by the target object", () => {
+test("published content exposes only interactions supported by the target object", async () => {
   const app = createGameApplication();
-  assert.deepEqual(app.discoverInteractions("node.oak-01").map((x) => x.id), ["interaction.gather-wood"]);
-  assert.deepEqual(app.discoverInteractions("node.berry-01").map((x) => x.id), ["interaction.gather-berries"]);
-  assert.deepEqual(app.discoverInteractions("missing"), []);
+  assert.deepEqual((await app.discoverInteractions("node.oak-01")).map((x) => x.id), ["interaction.gather-wood"]);
+  assert.deepEqual((await app.discoverInteractions("node.berry-01")).map((x) => x.id), ["interaction.gather-berries"]);
+  assert.deepEqual(await app.discoverInteractions("missing"), []);
 });
 
-test("authoritative command changes world and the authenticated player's inventory", () => {
+test("authoritative command changes world and the authenticated player's inventory", async () => {
   const app = createGameApplication();
-  const [interaction] = app.discoverInteractions("node.oak-01");
+  const [interaction] = await app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
-  const result = app.executeInteraction(interaction.id, actor, {
+  const result = await app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "request-001",
   });
   assert.equal(result.world.nodes["node.oak-01"]?.version, 2);
@@ -27,57 +27,57 @@ test("authoritative command changes world and the authenticated player's invento
   assert.equal(result.replayed, false);
 });
 
-test("duplicate commands replay their receipt without granting duplicate resources", () => {
+test("duplicate commands replay their receipt without granting duplicate resources", async () => {
   const app = createGameApplication();
-  const [interaction] = app.discoverInteractions("node.oak-01");
+  const [interaction] = await app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
   const command = { targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "same-key" };
-  const first = app.executeInteraction(interaction.id, actor, command);
-  const second = app.executeInteraction(interaction.id, actor, command);
+  const first = await app.executeInteraction(interaction.id, actor, command);
+  const second = await app.executeInteraction(interaction.id, actor, command);
   assert.equal(first.world.inventories["player-1"]?.items["item.wood"], 1);
   assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
   assert.equal(second.replayed, true);
 });
 
-test("idempotency keys are scoped to the authenticated player", () => {
+test("idempotency keys are scoped to the authenticated player", async () => {
   const app = createGameApplication();
-  const [firstInteraction] = app.discoverInteractions("node.oak-01");
+  const [firstInteraction] = await app.discoverInteractions("node.oak-01");
   assert.ok(firstInteraction);
-  app.executeInteraction(firstInteraction.id, actor, {
+  await app.executeInteraction(firstInteraction.id, actor, {
     targetId: firstInteraction.targetId, expectedTargetVersion: firstInteraction.targetVersion, idempotencyKey: "shared-client-key",
   });
-  const [secondInteraction] = app.discoverInteractions("node.oak-01");
+  const [secondInteraction] = await app.discoverInteractions("node.oak-01");
   assert.ok(secondInteraction);
-  const second = app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
+  const second = await app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
     targetId: secondInteraction.targetId, expectedTargetVersion: secondInteraction.targetVersion, idempotencyKey: "shared-client-key",
   });
   assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
   assert.equal(second.world.inventories["player-2"]?.items["item.wood"], 1);
 });
 
-test("stale, forged, unsupported and unauthenticated requests are rejected", () => {
+test("stale, forged, unsupported and unauthenticated requests are rejected", async () => {
   const app = createGameApplication();
-  const [interaction] = app.discoverInteractions("node.oak-01");
+  const [interaction] = await app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
-  assert.throws(() => app.executeInteraction(interaction.id, actor, {
+  await assert.rejects(app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: 2, idempotencyKey: "stale",
   }), /STALE_TARGET_VERSION/);
-  assert.throws(() => app.executeInteraction("interaction.not-published", actor, {
+  await assert.rejects(app.executeInteraction("interaction.not-published", actor, {
     targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "forged",
   }), /INTERACTION_NOT_PUBLISHED/);
-  assert.throws(() => app.executeInteraction("interaction.gather-berries", actor, {
+  await assert.rejects(app.executeInteraction("interaction.gather-berries", actor, {
     targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "wrong-target",
   }), /TARGET_NOT_SUPPORTED/);
-  assert.throws(() => app.executeInteraction(interaction.id, { playerId: "" }, {
+  await assert.rejects(app.executeInteraction(interaction.id, { playerId: "" }, {
     targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "unauthenticated",
   }), /UNAUTHENTICATED/);
 });
 
-test("a second capability is added by registration and content, not by changing Game Core", () => {
+test("a second capability is added by registration and content, not by changing Game Core", async () => {
   const app = createGameApplication();
-  const [interaction] = app.discoverInteractions("node.berry-01");
+  const [interaction] = await app.discoverInteractions("node.berry-01");
   assert.ok(interaction);
-  const result = app.executeInteraction(interaction.id, actor, {
+  const result = await app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "berries-001",
   });
   assert.equal(result.world.inventories["player-1"]?.items["item.berries"], 1);
@@ -91,27 +91,18 @@ test("content compiler rejects unknown capabilities", () => {
   }, registry), /Unregistered capability/);
 });
 
-
-test("idempotent replay returns the latest world snapshot, not the historical receipt snapshot", () => {
+test("idempotent replay returns the latest world snapshot, not the historical receipt snapshot", async () => {
   const app = createGameApplication();
-  const [wood] = app.discoverInteractions("node.oak-01");
+  const [wood] = await app.discoverInteractions("node.oak-01");
   assert.ok(wood);
-  const originalCommand = {
-    targetId: wood.targetId,
-    expectedTargetVersion: wood.targetVersion,
-    idempotencyKey: "wood-once",
-  };
-  app.executeInteraction(wood.id, actor, originalCommand);
-
-  const [berries] = app.discoverInteractions("node.berry-01");
+  const originalCommand = { targetId: wood.targetId, expectedTargetVersion: wood.targetVersion, idempotencyKey: "wood-once" };
+  await app.executeInteraction(wood.id, actor, originalCommand);
+  const [berries] = await app.discoverInteractions("node.berry-01");
   assert.ok(berries);
-  app.executeInteraction(berries.id, actor, {
-    targetId: berries.targetId,
-    expectedTargetVersion: berries.targetVersion,
-    idempotencyKey: "berries-once",
+  await app.executeInteraction(berries.id, actor, {
+    targetId: berries.targetId, expectedTargetVersion: berries.targetVersion, idempotencyKey: "berries-once",
   });
-
-  const replay = app.executeInteraction(wood.id, actor, originalCommand);
+  const replay = await app.executeInteraction(wood.id, actor, originalCommand);
   assert.equal(replay.replayed, true);
   assert.equal(replay.world.nodes["node.oak-01"]?.version, 2);
   assert.equal(replay.world.nodes["node.berry-01"]?.version, 2);
@@ -119,7 +110,7 @@ test("idempotent replay returns the latest world snapshot, not the historical re
   assert.equal(replay.world.inventories["player-1"]?.items["item.berries"], 1);
 });
 
-test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", () => {
+test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", async () => {
   const initial: WorldState = {
     nodes: { "node.oak-01": { id: "node.oak-01", kind: "tree", remaining: 2, version: 1 } },
     inventories: {},
@@ -128,40 +119,33 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   const racingRepository: WorldRepository = {
     read: () => backing.read(),
     getReceipt: (key) => backing.getReceipt(key),
-    commitGather: (command) => {
-      const committed = backing.commitGather(command);
+    commitGather: async (command) => {
+      const committed = await backing.commitGather(command);
       return committed === "committed" ? "duplicate" : committed;
     },
   };
   const app = createGameApplication({ repository: racingRepository, initialState: initial });
-  const [interaction] = app.discoverInteractions("node.oak-01");
+  const [interaction] = await app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
-  const result = app.executeInteraction(interaction.id, actor, {
-    targetId: interaction.targetId,
-    expectedTargetVersion: interaction.targetVersion,
-    idempotencyKey: "racing-request",
+  const result = await app.executeInteraction(interaction.id, actor, {
+    targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "racing-request",
   });
   assert.equal(result.replayed, true);
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
   assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
 });
 
-
-test("reusing an idempotency key for a different command is rejected", () => {
+test("reusing an idempotency key for a different command is rejected", async () => {
   const app = createGameApplication();
-  const [wood] = app.discoverInteractions("node.oak-01");
-  const [berries] = app.discoverInteractions("node.berry-01");
+  const [wood] = await app.discoverInteractions("node.oak-01");
+  const [berries] = await app.discoverInteractions("node.berry-01");
   assert.ok(wood);
   assert.ok(berries);
-  app.executeInteraction(wood.id, actor, {
-    targetId: wood.targetId,
-    expectedTargetVersion: wood.targetVersion,
-    idempotencyKey: "reused-key",
+  await app.executeInteraction(wood.id, actor, {
+    targetId: wood.targetId, expectedTargetVersion: wood.targetVersion, idempotencyKey: "reused-key",
   });
-  assert.throws(() => app.executeInteraction(berries.id, actor, {
-    targetId: berries.targetId,
-    expectedTargetVersion: berries.targetVersion,
-    idempotencyKey: "reused-key",
+  await assert.rejects(app.executeInteraction(berries.id, actor, {
+    targetId: berries.targetId, expectedTargetVersion: berries.targetVersion, idempotencyKey: "reused-key",
   }), /IDEMPOTENCY_KEY_REUSED/);
 });
 
