@@ -584,7 +584,7 @@ The design decision and implementation status are recorded in the Game Design Bi
 
 ### Verification
 - Repository-only PostgreSQL proof: commit `f448ea463caa83a9311f5c49735c5e2f2686a100`, run [50877595277](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877595277), 57 passed, 0 failed, 0 skipped.
-- Authenticated HTTP integration: code commit `ca1d224560b4458e2fa988fee1838c5812976eb6`, PostgreSQL 19 CI run [50882393893](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882393893), strict typecheck/build and 57 passed, 0 failed, 0 skipped.
+- Authenticated HTTP integration: code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`, PostgreSQL 19 CI run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986), strict typecheck/build and 57 passed, 0 failed, 0 skipped.
 - This is a bounded ownership/authenticated-HTTP proof, not production authentication approval or offline simulation verification.
 
 ### Remaining
@@ -609,6 +609,6 @@ The durable ownership slice previously recorded above is now being connected to 
 - The composed Better Auth → PostgreSQL → account slots → create character → gameplay path is covered by an expanded PostgreSQL integration test. It checks the three-slot projection, gameplay denial before creation, rejection of an injected accountId and access after server-owned character creation.
 - The runtime resolver is assigned after game composition and before the HTTP listener is exposed, so it resolves against the durable character repository rather than a test/injected fake mapping.
 
-**CI VERIFIED:** final code commit `ca1d224560b4458e2fa988fee1838c5812976eb6`; PostgreSQL 19 GitHub Actions run [50882393893](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882393893): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path and locked-slot checks. Earlier repository-only verification remains recorded above.
+**CI VERIFIED:** final code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`; PostgreSQL 19 GitHub Actions run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path, locked-slot checks and a second account proving ownership isolation. Earlier repository-only verification remains recorded above.
 
 **Remaining T3.6 work:** offline progression remains a later gameplay-system responsibility and must use only the resolved owned character. Production authentication/deployment readiness is a separate release gate.
