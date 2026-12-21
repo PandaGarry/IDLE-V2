@@ -34,6 +34,54 @@ IDLE-V2 проектируется как постоянный общий игр
 | Media storage | S3-compatible storage + CDN adapter | Потребность ожидается; provider не выбран |
 | Observability | OpenTelemetry-compatible instrumentation | Кандидат; подключать вместе с первым серверным proof |
 
+## Решение по backend/realtime framework — Colyseus (2026-12-22)
+
+**Статус: APPROVED FOR ISOLATED INTEGRATION PROOF; NOT APPROVED AS A REPLACEMENT FOR THE PERSISTENT GAME CORE OR FOR PRODUCTION.**
+
+Для первого интеграционного proof выбран **Colyseus** как дополнительный TypeScript/Node.js realtime framework. **Nakama отклонён для текущей архитектурной итерации**, но не объявлен плохим или навсегда непригодным продуктом.
+
+### Почему Colyseus выбран
+
+1. IDLE-V2 уже использует TypeScript/Node.js, Fastify и PostgreSQL. Colyseus работает как Node.js/TypeScript серверный framework и может быть отдельным realtime gateway/room runtime без переноса существующего доменного ядра.
+2. Официальная документация Colyseus 0.18 описывает @colyseus/database на Drizzle и PostgreSQL, но для нашего proof мы **не подключаем вторую систему владения постоянными игровыми данными**. Существующий PostgresWorldRepository остаётся владельцем игровых транзакций и постоянного состояния.
+3. Colyseus решает более узкую задачу, которая может быть полезна IDLE-RPG при появлении живых общих сессий: server-owned room state, matchmaking, realtime synchronization и reconnect.
+4. Его комнаты эфемерны по умолчанию. Это соответствует выбранной границе: Colyseus управляет временной сессионной координацией, а Fastify/Game Core/PostgreSQL — долговременным миром, персонажем, инвентарём, экономикой и прогрессом.
+
+### Почему сейчас не Nakama
+
+1. Nakama — более широкий backend с auth, social, storage, realtime и server runtime; функционально он сильнее как самостоятельная game-backend платформа.
+2. Однако актуальная официальная конфигурационная документация указывает CockroachDB как требуемую/каноническую производственную БД; PostgreSQL обозначен в официальных install notes как неофициальный вариант для development environments. Для нашего уже проверенного PostgreSQL-first фундамента это означает дополнительный datastore или неподдерживаемый production путь.
+3. Nakama также вводит собственную account/session модель. Сохранить Better Auth как identity boundary и доказать безопасный mapping существующего account/character ownership потребовало бы отдельного интеграционного слоя.
+4. Эти расходы сейчас не оправданы, поскольку большая часть нужных persistent-game guarantees уже реализована и проверена в IDLE-V2 Core.
+
+### Обязательные ограничения Colyseus
+
+- Colyseus **не** становится владельцем персонажей, ресурсов, предметов, инвентаря, экономики, сохранений или offline progression.
+- Colyseus Room state — временная проекция/координация live session. Восстановление после рестарта опирается на Game Core/PostgreSQL, а не на память комнаты.
+- Важные команды проходят через существующий application/domain boundary. Нельзя дублировать игровые формулы, транзакции или reward logic в room handlers.
+- Colyseus не создаёт вторую систему регистрации игроков. Identity остаётся у существующей auth boundary; до разработки Godot login flow нужно определить короткоживущий проверяемый session ticket либо безопасный server-to-server identity resolution. Нельзя доверять присланному клиентом accountId/playerId/characterId.
+- Не включать @colyseus/database cloud saves/auth как конкурирующий source of truth в этом proof.
+- Godot SDK для Colyseus на дату проверки обозначен официальной документацией как beta; это integration risk. Проверить точную версию SDK, совместимость с выбранной Godot 4.x, desktop export и стабильность reconnect. Если SDK окажется блокирующим, тестировать официальный WebSocket/HTTP контракт через тонкий Godot transport adapter, не переписывая domain layer.
+- Не внедрять комнаты/постоянное WebSocket-соединение в gameplay без конкретного сценария, который действительно требует realtime. Для обычных Idle/read/command операций остаётся HTTP API.
+
+### Роли выбранного экспериментального стека
+
+| Компонент | Владелец ответственности в proof |
+|---|---|
+| Existing IDLE-V2 Game Core + Fastify | Авторитетные use cases, identity boundary, commands, validation |
+| PostgreSQL + existing repositories | Единственный источник долговременного игрового состояния |
+| Colyseus | Только live rooms/realtime synchronization/presence proof |
+| Godot 4.x | Игровая презентация, сцены, камера, input, UI и клиентский transport adapter |
+| Payload 4 beta POC | Authoring и экспорт тестового контента; не production CMS |
+| Existing content compiler | Validation, canonicalization, hash/version и immutable bundle |
+| Docker Compose | Воспроизводимое локальное поднятие изолированных сервисов |
+
+### Gate для пересмотра решения
+
+Colyseus принимается в итоговый стек только после proof, который покажет работающий авторизованный вход, серверно разрешённую identity, join/reconnect комнаты, синхронизацию серверной проекции и безопасное выполнение одной существующей игровой команды через Game Core. Должны быть проверены duplicate/retry, запрет подмены identity, сохранение состояния после перезапуска и отказ Colyseus без потери persistent game state.
+
+Если реальный первый игровой сценарий не нуждается в realtime-комнатах, Colyseus будет исключён, а не оставлен как лишняя постоянная зависимость. Это не отменяет выбор текущего TypeScript/PostgreSQL core.
+
 Не считать версии из старых сообщений утверждёнными. Закреплять версии только после проверки актуальных официальных релизов, peer dependencies, Node/PostgreSQL support, лицензий, security advisories и clean-install/build в целевом окружении. Номера версий должны попасть в lockfile и CI, а не оставаться в устных договорённостях.
 
 ## Async persistence boundary and PostgreSQL repository — T3.2
