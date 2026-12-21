@@ -99,9 +99,13 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 PostgreSQL cases cover independent-node concurrency, concurrent writes to one player's inventory, conflicting reuse of one idempotency key, last-resource contention, identical concurrent retries, forced mid-transaction failure/rollback, repository-and-pool recreation with durable receipt replay, and retry after simulated response loss following commit.
 
-**Proof boundary:** the bounded integration proof is verified on PostgreSQL 19. This is not production deployment approval. Repository recreation is tested with a fresh Pool in the same process, not an OS-process crash/restart. There is no production server bootstrap/pool lifecycle, migration runner/version table, authenticated API integration, failover test or representative load benchmark yet. The current `read()` returns a full world snapshot and is proof/debug oriented; before large-world production use it must be replaced or supplemented by bounded aggregate reads/read models.
+**Proof boundary:** the bounded adapter proof is verified on PostgreSQL 19. This is not production deployment approval. The `read()` method still returns a full world snapshot and is proof/debug oriented; before large-world production use it must be replaced or supplemented by bounded aggregate reads/read models. Production server bootstrap/pool lifecycle, migration runner/version table, failover and representative load benchmark remain open.
 
-**T3.3–T3.5 remain blocked** until operational recovery, measured invariants/performance and authenticated API gates are completed. Do not expand gameplay scope while these foundation gates are open.
+**T3.3 — Failure and recovery — IMPLEMENTING.** The first process-level recovery sub-slice is now VERIFIED: code commit `e69d464314b754fec002c81eccd87133483edbdb`, PostgreSQL 19 GitHub Actions run [50862505022](https://github.com/PandaGarry/IDLE-V2/actions/runs/50862505022). The run passed 22 tests. A real child process commits a gather and exits; a fresh process retries and replays the durable receipt without duplicate reward. A separate child process exits ungracefully with a transaction open after the resource update; PostgreSQL rolls the uncommitted change back, leaving node, inventory and receipt unchanged. Existing injected mid-transaction failure and simulated post-commit response-loss tests also pass.
+
+Remaining T3.3 work: test connection interruption/ambiguous commit outcomes more directly, exercise pool reconnection and migration recovery, and define safe operational startup/shutdown. This does not yet prove host failure, database failover or production recovery objectives.
+
+**T3.4–T3.5 remain blocked** until invariant/performance and authenticated API gates are completed. Do not expand gameplay scope while these foundation gates are open.
 
 ## Архитектурные ориентиры
 
