@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { IncomingHttpHeaders } from "node:http";
 import { createGameApplication } from "./game-application.js";
 import { createGameHttpServer } from "./http-api.js";
 
-const validAuthenticator = async (headers: { authorization?: string }) =>
+const validAuthenticator = async (headers: IncomingHttpHeaders) =>
   headers.authorization === "Bearer player-1" ? { playerId: "player-1" } : undefined;
 
 test("game interaction discovery requires an authenticated actor", async () => {
