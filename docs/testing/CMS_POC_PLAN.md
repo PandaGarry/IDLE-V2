@@ -119,3 +119,8 @@ The Nakama runtime now independently recomputes SHA-256 over the same canonical 
 The integration smoke now submits a deliberately modified bundle with the original hash and expects Nakama to reject it before the normal CMS publication path. Code commit: `09fb7b67513cafde1bdffa0d66e7defdd88ef5e6`; smoke-test commit: `117fda523e379154bc2c8215c07ea17b91b61b03`.
 
 CI run `50912150574` (run #98, commit `09fb7b6`) has passed Compose validation, TypeScript runtime compilation and Nakama image build; isolated database startup succeeded and readiness is still running at the time of this note. The exact smoke-test commit has its own run `50912150574` only if its head is included; otherwise use the later run attached to `117fda5`. Do not record the end-to-end test as passed until the run's CMS publish, gameplay smoke and restart-persistence steps all complete successfully.
+
+
+### CI run ID clarification (2026-12-22)
+
+Correction to the preceding note: workflow run `50912131106` is run #98 for code commit `09fb7b67513cafde1bdffa0d66e7defdd88ef5e6`; workflow run `50912150574` is run #100 for smoke-test commit `117fda523e379154bc2c8215c07ea17b91b61b03`. Both have passed Compose validation, TypeScript compilation, Nakama image build and isolated database container startup. Both are still at the database-readiness step in the latest status snapshot; Nakama boot, Payload boot, CMS publication/gameplay smoke and restart persistence are not yet confirmed. Use run #100 as the evidence candidate for the tampered-bundle test because it includes the smoke-test change.
