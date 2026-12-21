@@ -1081,11 +1081,13 @@ The next work is deliberately a hardening sequence, not feature expansion.
 - Exit: domain invariants and repository contract are executable and adapter-independent.
 
 **T3.2 — PostgreSQL adapter**
-- Select and pin a maintained PostgreSQL driver after Node 22 compatibility/security/license review.
-- Create minimal game-owned schema for world aggregate/version, resource nodes, player inventory and idempotency receipts.
+- Driver selected for the isolated proof: node-postgres pg 8.23.1 with @types/pg 8.23.1 (MIT). Current official compatibility documentation includes Node 22. This is a POC dependency decision, not a blanket production stack approval.
+- Use direct parameterized SQL for this small adapter; defer ORM/query-builder selection until the CMS and broader schema proof.
+- Refactor the repository port to asynchronous methods before adding network-backed persistence; the current synchronous interface is intentionally limited to the in-memory proof.
+- Create minimal game-owned schema for resource-node aggregates, player inventory aggregates/items and idempotency receipts.
 - Use one transaction for compare-and-swap/version check, resource decrement, inventory increment and receipt insert.
 - Enforce uniqueness and check constraints in PostgreSQL; do not rely on TypeScript validation alone.
-- Define lock ordering and bounded retry policy for serialization/deadlock conflicts.
+- Define lock ordering and bounded retry policy for serialization/deadlock conflicts. A transaction must use one checked-out pg Client for every statement and release it in finally; do not use pool.query for multi-statement transactions.
 - Exit: integration tests prove atomicity, rollback, duplicate replay, two-player contention and concurrent last-resource contention against a real PostgreSQL service.
 
 **T3.3 — Failure and recovery**
@@ -1125,3 +1127,16 @@ The in-memory adapter validates persisted world snapshots on construction, inclu
 **CI evidence:** frozen dependency install, strict TypeScript typecheck, TypeScript build and 11 tests passed (11 passed, 0 failed). The suite includes target-local version behavior, current-snapshot replay, simulated concurrent duplicate resolution, mismatched idempotency-key reuse rejection and invalid persisted-state rejection.
 
 **Limit:** this proves the in-memory contract and deterministic test doubles only. It does not prove real database transaction isolation, process-level concurrency, crash recovery or PostgreSQL durability. Those remain T3.2/T3.3 gates.
+
+
+### PostgreSQL driver decision record — 2026-12-21
+
+**Status: SELECTED FOR T3.2 POC; not yet installed or runtime-verified.**
+
+Use node-postgres (`pg@8.23.1`) with TypeScript declarations (`@types/pg@8.23.1`) for the first isolated adapter. Reasons: official compatibility documentation lists Node 22; the package is MIT-licensed; it provides a small low-level API with connection pooling and explicit transaction control. This keeps transaction boundaries visible and avoids choosing an ORM before the CMS/database integration proof.
+
+Transaction discipline is mandatory: acquire one client from the pool, issue BEGIN/queries/COMMIT or ROLLBACK on that same client, and release it in a finally block. The library documentation explicitly warns not to distribute transaction statements through pool.query. Sources: https://node-postgres.com/ and https://node-postgres.com/features/transactions
+
+The repository port must become asynchronous before this adapter is introduced. The current sync port and in-memory adapter remain the reference fixture; do not disguise database I/O behind synchronous methods.
+
+Exact candidate versions and MIT licenses: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg
