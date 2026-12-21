@@ -292,6 +292,39 @@ function validateRuntimeBundle(bundle: any): void {
       nodeIds[node.id] = true;
     }
   }
+
+  const validateItemAmounts = function(amounts: any[]): void {
+    if (!Array.isArray(amounts)) throw fail("Item amount list is invalid.", nkruntime.Codes.INVALID_ARGUMENT);
+    for (let i = 0; i < amounts.length; i++) {
+      if (!itemIds[amounts[i].itemId] || typeof amounts[i].quantity !== "number" ||
+          amounts[i].quantity < 1 || amounts[i].quantity > 9999 || Math.floor(amounts[i].quantity) !== amounts[i].quantity) {
+        throw fail("Content references an invalid item amount.", nkruntime.Codes.INVALID_ARGUMENT);
+      }
+    }
+  };
+  for (let i = 0; i < bundle.recipes.length; i++) {
+    validateItemAmounts(bundle.recipes[i].ingredients);
+    validateItemAmounts(bundle.recipes[i].outputs);
+  }
+  for (let i = 0; i < bundle.quests.length; i++) {
+    const quest = bundle.quests[i];
+    if (!Array.isArray(quest.objectives) || quest.objectives.length === 0) {
+      throw fail("Quest objectives are required.", nkruntime.Codes.INVALID_ARGUMENT);
+    }
+    for (let j = 0; j < quest.objectives.length; j++) {
+      if (!itemIds[quest.objectives[j].itemId] || quest.objectives[j].quantity < 1) {
+        throw fail("Quest objective references an invalid item or quantity.", nkruntime.Codes.INVALID_ARGUMENT);
+      }
+    }
+    if (quest.rewards.items) validateItemAmounts(quest.rewards.items);
+  }
+  for (let i = 0; i < bundle.enemies.length; i++) {
+    const enemy = bundle.enemies[i];
+    if (!locationIds[enemy.locationId] || enemy.maxHp < 1 || enemy.attack < 0 || enemy.defense < 0) {
+      throw fail("Enemy definition is invalid or references an unknown location.", nkruntime.Codes.INVALID_ARGUMENT);
+    }
+    if (enemy.rewards.items) validateItemAmounts(enemy.rewards.items);
+  }
 }
 
 function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void {
