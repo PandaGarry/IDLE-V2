@@ -1,0 +1,41 @@
+name: Refresh pnpm lockfile
+
+on:
+  push:
+    branches: [audit/source-repositories]
+    paths:
+      - package.json
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/source-repositories
+          persist-credentials: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate lockfile against latest branch head
+        run: |
+          git fetch origin audit/source-repositories
+          git rebase origin/audit/source-repositories
+          pnpm install --lockfile-only --ignore-scripts
+      - name: Commit generated lockfile
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "Lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "build(deps): generate pnpm lockfile"
+          git push origin HEAD:audit/source-repositories
