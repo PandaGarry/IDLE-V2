@@ -1,6 +1,6 @@
 # CMS POC — единый план сравнительных испытаний
 
-Дата: 2026-12-21. Статус: TEST PLAN READY / EXECUTION BLOCKED UNTIL RUNTIME ENVIRONMENT.
+Дата актуализации: 2026-12-22. Статус: TEST PLAN READY / EXECUTION IN PROGRESS — Payload vertical proof and shared PostgreSQL stack are under CI verification.
 Кандидаты и порядок испытаний:
 - Payload 4 beta + PostgreSQL — целевая major-линия и обязательный изолированный POC.
 - Strapi 5 Community + PostgreSQL — обязательный comparator на том же минимальном наборе сущностей, fixtures, сценариев и export contract. Это не означает заранее равный стратегический приоритет.
@@ -96,20 +96,20 @@ Integration acceptance:
 - [ ] CMS выключена после publish: опубликованный сценарий продолжает работать.
 - [ ] Rollback возвращает предыдущую версию без изменения player save.
 
-Runtime integration status: NOT STARTED. This addition is a test contract, not evidence that the integration has been implemented.
+Historical snapshot before the vertical integration implementation. Superseded by the current CI evidence recorded below; the full acceptance matrix remains open until every gate passes.
 
 
 ## Nakama + Godot integration evidence correction (2026-12-22)
 
-The active Compose topology has two distinct database services:
-- Nakama → PostgreSQL `17.12` on the shared server; separate `nakama` database and role. Exact pinned-version compatibility is an active CI gate.
-- Payload → PostgreSQL `17.12-alpine` (CMS-owned database).
+The active Compose topology has **one PostgreSQL 17.12 server container** and two isolated databases:
+- Nakama → `nakama` database and dedicated `nakama` role.
+- Payload → `payload` database and dedicated `payload` role.
 
 Nakama and Payload share one PostgreSQL server process but not a database or login role. Heroic Labs staff confirmed PostgreSQL is officially supported; see https://forum.heroiclabs.com/t/support-for-microsoft-sql-server/5941. Payload uses its official PostgreSQL adapter.
 
-The Nakama Dockerfile invokes compiler tests before generating content and compiling the runtime. The previous known workflow run `50910279644` failed at TypeScript TS2688 before container build/start. The current branch's tsconfig contains `types: []`, but no successful post-fix run is recorded yet. Thus CMS-01 clean boot and all runtime integration criteria remain BLOCKED/NOT VERIFIED.
+The Nakama Dockerfile invokes compiler tests before generating content and compiling the runtime. The initial TypeScript TS2688 failure was corrected. Current run #152 (`50914816904`) passed Compose validation, runtime compilation, Nakama image build, shared PostgreSQL startup, SQL-level checks for both service databases and Nakama startup. Nakama health is still being checked; Payload, Godot, CMS publish and full gameplay/persistence criteria remain NOT VERIFIED.
 
-Payload's custom publish route and Godot project's Nakama autoload are present in source. They are not evidence of a successful publication, authenticated client session, or gameplay loop. CMS-01..18 remain a comparative Payload 4 beta vs Strapi 5 Community acceptance matrix; this Nakama integration proof does not select Payload as the final CMS and does not waive the Strapi comparator.
+Payload's custom publish route and Godot project's Nakama autoload are present in source. They are not yet evidence of a successful CMS publication, authenticated Godot session, or completed gameplay loop. CMS-01..18 remain a comparative Payload 4 beta vs Strapi 5 Community acceptance matrix; this Nakama integration proof does not select Payload as the final CMS and does not waive the Strapi comparator.
 
 
 ## Runtime content-integrity gate (2026-12-22)
