@@ -52,7 +52,7 @@ services:
 
   cms:
     build:
-      context: ./experiments/nakama-stack
+      context: .
       dockerfile: cms/Dockerfile
     depends_on:
       postgres:
