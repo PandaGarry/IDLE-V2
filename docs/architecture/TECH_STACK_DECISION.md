@@ -1555,3 +1555,12 @@ The Nakama runtime now independently recomputes SHA-256 over the same canonical 
 The integration smoke now submits a deliberately modified bundle with the original hash and expects Nakama to reject it before the normal CMS publication path. Code commit: `09fb7b67513cafde1bdffa0d66e7defdd88ef5e6`; smoke-test commit: `117fda523e379154bc2c8215c07ea17b91b61b03`.
 
 CI run `50912150574` (run #98, commit `09fb7b6`) has passed Compose validation, TypeScript runtime compilation and Nakama image build; isolated database startup succeeded and readiness is still running at the time of this note. The exact smoke-test commit has its own run `50912150574` only if its head is included; otherwise use the later run attached to `117fda5`. Do not record the end-to-end test as passed until the run's CMS publish, gameplay smoke and restart-persistence steps all complete successfully.
+
+
+## Server-authoritative vertical mechanics — implementation status (2026-12-22)
+
+The Nakama runtime now contains concrete handlers registered through `game.execute` for gathering, adjacent-location travel, recipe crafting, quest acceptance/claim, enemy encounters/attacks/retreat, and consumable healing. The handlers derive item IDs, quantities, recipe inputs/outputs, quest rewards, enemy stats and effects from the active server-published bundle; the client submits intent/IDs, not reward values. Inventory mutations validate finite positive integer quantities, aggregate repeated item requirements before checking/removing, and enforce item stack limits. A player/world/receipt storage retry wraps each command transition; this still requires real concurrent integration evidence and is not yet a proof of transactional semantics.
+
+The existing stack smoke scenario already exercises the expanded journey: first-admin registration, content authoring/publish, tampered-hash rejection, character creation, forged reward payload, duplicate gather retry, gathering for a quest, quest claim, crafting, travel, combat, consumable healing, service restart and persistence with CMS offline. It now matches the runtime command contract. These are implemented test steps, not passed outcomes until CI run #100 (or a later run on the latest runtime commit) completes every stage.
+
+Known boundary: quest objectives currently use inventory possession checks and claim rewards without consuming objective items; combat is a compact turn-based PvE proof, not a full combat/AI system. No multiplayer combat, progression balancing, death/respawn policy, quest chains or offline simulation is claimed.
