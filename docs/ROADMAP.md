@@ -525,7 +525,7 @@ These contention loops are benchmark harnesses, not a production retry policy. T
 - [x] Server-injected actor identity; client-supplied player/capability fields are rejected.
 - [x] Stable sanitized error envelopes for authentication failure, validation errors, domain conflicts, unknown routes and unexpected internal errors.
 - [x] HTTP integration tests cover authenticated discovery, authoritative command execution, duplicate replay, actor forgery, stale commands, idempotency-key reuse, malformed JSON, oversized/unsafe values and sanitized authentication failures.
-- [x] CI run [50868865837](https://github.com/PandaGarry/IDLE-V2/actions/runs/50868865837), code commit `ee82a358c1e1df30a533e1f3be295994395efa2c`: strict typecheck, build and **43 tests passed, 0 failed, 0 skipped**.
+- [x] CI run [50869540846](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869540846), code commit `9a0b7a948464fd2e6731c8d146102067fd9aa6f8`: strict typecheck, build and **46 tests passed, 0 failed, 0 skipped**. HTTP regressions additionally verify normalized/bounded actor IDs, malformed JSON, request-size limits and strict JSON media-type enforcement.
 - [ ] Connect a real authentication/session verifier; current `AuthenticateGameRequest` is an explicit injected port, not a production identity provider.
 - [ ] Bind the HTTP adapter into the server runtime lifecycle and define operational limits (rate limiting, request tracing, graceful shutdown and deployment configuration).
 - **Exit:** client-to-domain path is tested without moving game rules into transport/UI; production auth and runtime wiring remain separate acceptance gates.
