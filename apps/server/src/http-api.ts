@@ -56,6 +56,7 @@ function fastifyStatusCode(error: unknown): number | undefined {
 export function createGameHttpServer(options: {
   application: GameApplication;
   authenticate: AuthenticateGameRequest;
+  healthCheck?: () => Promise<boolean>;
   logger?: boolean;
 }): FastifyInstance {
   const server = Fastify({
@@ -90,7 +91,19 @@ export function createGameHttpServer(options: {
   };
 
   const actors = new WeakMap<object, AuthenticatedGameActor>();
+  server.get("/healthz", async (_request, reply) => {
+    try {
+      if (options.healthCheck && !(await options.healthCheck())) {
+        return reply.code(503).send({ status: "unavailable" });
+      }
+      return { status: "ok" };
+    } catch {
+      return reply.code(503).send({ status: "unavailable" });
+    }
+  });
+
   server.addHook("onRequest", async (request, reply) => {
+    if (request.url.split("?")[0] === "/healthz") return;
     const actor = await authenticate(request.headers.authorization);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     actors.set(request, actor);
