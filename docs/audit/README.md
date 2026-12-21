@@ -27,3 +27,8 @@
 
 ## Правило чтения
 Перед продолжением читать `AGENTS.md`, затем `docs/ROADMAP.md`, затем профильный аудит. Для спорных выводов проверять точный source ref и commit SHA.
+
+## Второй проход
+- [Расширенные системные находки](DEEP_DIVE_FINDINGS.md)
+- [CMS POC — acceptance tests CMS-01..18](../testing/CMS_POC_PLAN.md)
+
