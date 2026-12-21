@@ -15,7 +15,7 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 Владелец попросил переоценить backend/client stack с чистого листа, не исходя из уже начатого Fastify/Game Core. Создана отдельная ветка `experiment/nakama-godot-cms` от `audit/source-repositories`. Цель — полноценный локальный vertical proof Nakama как возможной основы game backend, Godot 4.x как клиента и CMS как источника авторского контента. Существующие ядро, ветки, PR и main не изменять; никакого автоматического переноса/удаления/merge.
 
-**Текущий статус:** ветка создана; архитектурное направление, сценарий и acceptance gates зафиксированы. Начальный scaffold уже добавлен: Docker Compose (Nakama 3.43.0 + CockroachDB 25.4.24), TypeScript runtime module (nakama-common 1.50.0), Godot 4.8 project and minimal login/character/gather UI, local runbook. Payload/Strapi runtime integration, CMS content import, immutable bundle consumption, SDK install and automated tests remain incomplete. Compose validation и TypeScript ES5 runtime compilation прошли в GitHub Actions (run 50907364578, compile step SUCCESS). Первый compile gate выявил отсутствие git в Alpine builder и TypeScript narrowing issue; оба исправлены. Сборка итогового Nakama image ещё выполняется с ограниченными retries из-за предыдущего registry HTTP 429. Nakama container startup/health, Godot import/runtime и E2E пока не подтверждены. В этой сессии нет отдельного shell/Codespaces runtime. Scaffold считается IMPLEMENTED IN REPOSITORY / PARTIALLY CHECKED / NOT VERIFIED.
+**Текущий статус:** ветка создана; архитектурное направление, сценарий и acceptance gates зафиксированы. Начальный scaffold расширен до единого вертикального стека: Nakama 3.43.0 + PostgreSQL 17.12 (раздельные базы/роли Nakama и Payload), Payload 4 beta, Godot 4.8 + Nakama SDK 3.4.0, content compiler, immutable bundle publishing, generic command registry и тестовый gameplay scenario. Runtime compile и compiler tests проходят; полноценный stack E2E и Godot headless gate ещё не закрыты. Compose validation и TypeScript ES5 runtime compilation прошли в GitHub Actions (run 50907364578, compile step SUCCESS). Первый compile gate выявил отсутствие git в Alpine builder и TypeScript narrowing issue; оба исправлены. Сборка итогового Nakama image ещё выполняется с ограниченными retries из-за предыдущего registry HTTP 429. Nakama container startup/health, Godot import/runtime и E2E пока не подтверждены. В этой сессии нет отдельного shell/Codespaces runtime. Scaffold считается IMPLEMENTED IN REPOSITORY / PARTIALLY CHECKED / NOT VERIFIED.
 
 ### Сценарий proof (TEST CONTENT, не CANON)
 Путник приходит к дальней ложе у Вороньего Брода, создаёт одного героя, посещает небольшую лесную поляну, собирает простой ресурс из опубликованного CMS content node, возвращается, выходит и входит снова. Godot получает контентную проекцию из immutable bundle; Nakama авторизует игрока, валидирует команду на сервере, рассчитывает награду и сохраняет состояние. Повтор команды не удваивает награду. Подмена account/character/node/reward отклоняется. После публикации новой версии CMS Godot/runtime видит обновлённый label/config; игровой путь не требует доступности CMS.
@@ -92,7 +92,7 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 - **Godot 4.8:** client engine — scenes, visuals, camera, input, animation, audio and UI. No trusted rewards, inventory changes or combat calculations on the client.
 - **Nakama 3.43.0:** game backend — sessions, server-authoritative TypeScript runtime, RPC, persistence, realtime capabilities and game feature modules.
-- **CockroachDB 25.4.24:** Nakama datastore. Local Compose is a single-node insecure development cluster only. Production requires secure multi-node topology, backup/restore and operational testing.
+- **PostgreSQL 17.12:** один database server с раздельными `nakama` и `payload` databases и least-privilege roles. Это упрощает локальный стек без совместного владения таблицами. Официальные материалы Heroic Labs противоречивы: staff подтвердил официальную поддержку PostgreSQL, а Heroic Cloud использует PostgreSQL; pinned Nakama 3.43.0 проходит отдельный compatibility gate.
 - **Payload 4.0.0-beta.15:** first CMS authoring/publish candidate, with Strapi 5 Community still required as the equal-scope comparator.
 - **PostgreSQL 17.12:** isolated CMS database; no shared tables or direct gameplay access.
 - **Shared content contract:** one JSON Schema and compiler for CMS exports, Nakama runtime validation and Godot projections.
@@ -101,7 +101,7 @@ CMS publication is out of the gameplay hot path: CMS validates and hashes a bund
 
 ### Why the database split is intentional
 
-Heroic Labs' current install guidance treats CockroachDB as the supported production database family for Nakama and describes PostgreSQL as development-only. The Nakama proof therefore uses CockroachDB. Payload uses PostgreSQL through its supported Postgres adapter. These are separate persistence boundaries, not two databases for the same game state.
+Heroic Labs documentation still contains CockroachDB-centric installation wording, but Heroic Labs staff explicitly confirmed PostgreSQL is officially supported and Heroic Cloud production architecture uses PostgreSQL. The proof therefore pins PostgreSQL 17.12 and validates the exact Nakama 3.43.0 image. Nakama and Payload use separate databases and login roles on the same server; their data ownership and migrations remain isolated.
 
 ### Extensible feature architecture
 
@@ -119,7 +119,7 @@ The first playable slice is expanding from gather-only into travel/exploration, 
 Branch: `experiment/nakama-godot-cms`. Existing core, audit branch, Draft PR and `main` remain untouched.
 
 Implemented in repository:
-- Docker Compose for Nakama + CockroachDB + Payload + separate PostgreSQL.
+- Docker Compose for Nakama + one PostgreSQL 17.12 server with separate Nakama/Payload databases and roles.
 - Pinned Nakama runtime base image and TypeScript runtime build; official Nakama common definitions.
 - Runtime RPCs: content publication (server-to-server only), bootstrap/content projection, character creation, generic authoritative command dispatch and legacy gather alias.
 - Feature registry/modules: travel, gathering, crafting, quest accept/progress/claim, deterministic PvE combat, consumable healing, rest and XP/level progression. All use shared state-transition helpers and durable per-command receipts.
@@ -133,7 +133,7 @@ Implemented in repository:
 - Godot client scaffold and PowerShell installer for Heroic Labs SDK 3.4.0.
 
 Not yet verified:
-- Successful Nakama + CockroachDB startup/migrations and runtime RPC calls.
+- Successful Nakama + PostgreSQL startup/migrations and runtime RPC calls.
 - Successful Payload runtime startup, first-admin flow and CMS publish endpoint against a live Nakama server.
 - Godot SDK import, headless scene launch, client login/RPC, actual scene rendering/input and reconnect.
 - End-to-end persistence, idempotency, concurrency and forged-payload tests.
@@ -150,7 +150,7 @@ Not yet verified:
 - No complete service startup or E2E pass is claimed yet.
 
 Next bounded gates:
-1. Green Compose startup and health for CockroachDB, Nakama, Payload and CMS PostgreSQL.
+1. Green Compose startup and health for PostgreSQL, Nakama and Payload CMS.
 2. Automated CMS first-admin → create fixture → publish → Nakama bootstrap → create character → gather → duplicate retry → relogin/persistence smoke.
 3. Godot SDK import/headless validation, then actual local visual/input testing on the owner's PC.
 4. Implement and test travel, crafting, quests, combat, consumables and progression as registered server feature modules.
@@ -867,6 +867,8 @@ The fixes above are implemented in the current branch source, but a new passing 
 
 
 ## Consolidated database architecture decision — 2026-12-22
+
+**This decision supersedes the earlier CockroachDB-only recommendation and the historical Cockroach listener experiments recorded above.** Those notes explain the previous implementation attempts; they are not the active stack choice.
 
 The stack proof is being changed from two database servers to **one PostgreSQL 17.12 server**. This is not a decision to put every service into one shared schema: Nakama receives its own `nakama` database and dedicated `nakama` login role; Payload receives its own `payload` database and dedicated `payload` login role. They share the PostgreSQL server process, backup/monitoring endpoint and operational lifecycle while retaining separate database ownership and migrations.
 
