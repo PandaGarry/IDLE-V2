@@ -297,7 +297,7 @@ const rpcGatherBerries: nkruntime.RpcFunction = function(
   return JSON.stringify(response);
 };
 
-function InitModule(
+let InitModule: nkruntime.InitModule = function(
   _ctx: nkruntime.Context,
   logger: nkruntime.Logger,
   nk: nkruntime.Nakama,
@@ -308,7 +308,4 @@ function InitModule(
   initializer.registerRpc("player.create_character", rpcCreateCharacter);
   initializer.registerRpc("world.gather_berries", rpcGatherBerries);
   logger.info("IDLE Nakama proof runtime initialized; content=%s", CONTENT_VERSION);
-}
-
-// Keep the module entrypoint visible to the Nakama runtime bundler.
-!InitModule && InitModule.bind(null);
+};
