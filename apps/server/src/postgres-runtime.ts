@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { createGameApplication } from "./game-application.js";
 import { applyMigrations, type SqlMigration } from "../../../packages/world-domain/src/migrations.js";
 import { PostgresWorldRepository } from "../../../packages/world-domain/src/postgres-world-repository.js";
+import { PostgresCharacterRepository } from "../../../packages/world-domain/src/postgres-character-repository.js";
 
 export type PostgresRuntimeOptions = Readonly<{
   connectionString: string;
@@ -29,10 +30,12 @@ export async function startPostgresGameRuntime(options: PostgresRuntimeOptions) 
     await applyMigrations(pool, options.migrations);
     const repository = new PostgresWorldRepository(pool);
     const application = createGameApplication({ repository });
+    const characters = new PostgresCharacterRepository(pool);
     let closePromise: Promise<void> | undefined;
 
     return Object.freeze({
       application,
+      characters,
       async health(): Promise<boolean> {
         await pool.query("SELECT 1");
         return true;
