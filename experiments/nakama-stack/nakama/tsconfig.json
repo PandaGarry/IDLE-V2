@@ -6,8 +6,8 @@
     "noImplicitReturns": true,
     "noUnusedLocals": true,
     "skipLibCheck": true,
-    "outFile": "build/index.js",
-    "typeRoots": ["./node_modules"]
+    "types": [],
+    "outFile": "build/index.js"
   },
   "files": [
     "./node_modules/nakama-runtime/index.d.ts",
