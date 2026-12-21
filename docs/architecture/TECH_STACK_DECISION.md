@@ -73,29 +73,29 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.4 bounded read models — VERIFIED.** Initial bounded-read commit `7f5491b357c643255da12738ef351434eca780ed`; retired-target replay regression commit `efca8de98603095672c3fbc70e724367ee567cd7`; PostgreSQL 19 GitHub Actions run [50866071913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866071913). Strict typecheck, build and 33 tests passed. Tests prove gameplay interaction paths do not request a full-world snapshot, targeted node/player-inventory projections use a consistent database snapshot, and a durable idempotency receipt still replays after its world target is retired. Test files sharing the CI database are run serially.
 
-**T3.4 diagnostic benchmark — EXECUTED FIVE TIMES (informational only).** The isolated `pnpm bench:world` harness ran against disposable PostgreSQL 19.0 databases on Node v22.24.0 / Ubuntu GitHub Actions runners:
+**T3.4 diagnostic benchmark — EXECUTED SIX TIMES (informational only).** The isolated `pnpm bench:world` harness ran on PostgreSQL 19.0 / Node v22.24.0 / Ubuntu GitHub Actions:
 - [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), initial baseline.
 - [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750), refined fixture cleanup/resource-kind handling.
 - [50867113338](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867113338), first contention workloads.
 - [50867426218](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867426218), retry counters.
-- [50867854028](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867854028), exact-prefix fixture cleanup verification and repeat contention workload; benchmark code commit `d83e3df6c35fab0e8b2fd894c93b6e033a0c3f37`.
+- [50867854028](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867854028), exact-prefix cleanup and repeat contention workload.
+- [50867961053](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867961053), same-run comparison of immediate retry and bounded exponential backoff; code commit `3d3bcc2c6d04e1eea87dba729f72748493e33358`.
 
 Each run used 5,000 resource nodes, 500 inventories, 10,000 inventory items, pool max 12, 10 full snapshots, 250 targeted samples per read path and 800 write operations across 8 workers.
 
-| Operation | p50 range | p95 range | p99 range | Throughput range |
+| Operation | p50 | p95 | p99 | Throughput |
 |---|---:|---:|---:|---:|
-| Full-world diagnostic snapshot | 71–134 ms | 79–145 ms | 79–145 ms | 7.4–13.8/s |
-| Targeted resource-node read | 0.129–0.305 ms | 0.211–0.372 ms | 0.269–0.439 ms | 3,145–6,766/s |
-| Node + player-inventory projection | 0.476–1.039 ms | 0.719–1.206 ms | 0.934–2.650 ms | 926–1,770/s |
-| Independent-node gather transaction | 4.696–9.093 ms | 9.598–34.729 ms | 12.993–171.585 ms | 464–1,465/s |
-| Eight workers on one resource node (two runs) | 25.7–35.5 ms | 156–236 ms | 248–424 ms | 130.8–151.8/s |
-| Eight workers sharing one inventory aggregate (two runs) | 7.0–10.8 ms | 27.1–32.5 ms | 38.8–140.9 ms | 572.6–601.5/s |
+| Full-world diagnostic snapshot (six-run range) | 71–147 ms | 79–164 ms | 79–164 ms | 6.7–13.8/s |
+| Targeted resource-node read (six-run range) | 0.129–0.335 ms | 0.211–0.395 ms | 0.269–0.452 ms | 2,917–6,766/s |
+| Node + player-inventory projection (six-run range) | 0.476–1.097 ms | 0.719–1.255 ms | 0.934–2.650 ms | 885–1,770/s |
+| Independent-node gather transaction (six-run range) | 4.696–9.913 ms | 9.598–34.729 ms | 12.993–171.585 ms | 464–1,465/s |
+| Eight workers on one resource node, immediate retry (three runs) | 19.3–37.8 ms | 84–162 ms | 141–254 ms | 140.8–265.5/s |
+| Eight workers sharing one inventory aggregate (three runs) | 4.9–10.9 ms | 17.9–30.8 ms | 26.4–42.4 ms | 559–1,149/s |
+| Eight workers on one node with 2–20 ms exponential backoff (one run) | 11.794 ms | 146.021 ms | 261.849 ms | 225.9/s |
 
-The two same-node stress runs required 5,899–5,936 attempts for 800 successful gathers (5,099–5,136 optimistic-conflict retries, 7.37–7.42 attempts per success, maximum 50–51). This is an immediate-retry stress test, not a player-facing retry policy. It demonstrates a hot-node serialization hotspot. A production interaction boundary must refresh/revalidate state and use a bounded backoff policy rather than spin.
+The latest run compared retry strategies on the same dataset. Immediate retry completed 800 same-node gathers in 5,967 attempts (5,167 retries; 7.46 attempts/success; max 46) at 140.8 successful operations/s. Exponential backoff (2–20 ms plus 0–2 ms worker jitter) completed the same 800 operations in 2,329 attempts (1,529 retries; 2.91 attempts/success; max 33) at 225.9/s. Median latency improved from 37.8 ms to 11.8 ms and throughput by about 60%; p95 improved modestly (162 ms to 146 ms), while p99 was slightly worse (254 ms to 262 ms) and one outlier reached 760 ms. This is one shared-runner experiment, not a production retry policy; it supports bounded backoff as a candidate but does not settle tail-latency tuning.
 
-Shared-CI variability is substantial: runner hardware and concurrent load are uncontrolled, so these ranges are diagnostic observations, not confidence intervals, production capacity, SLOs or acceptance thresholds. Mixed workloads, network distance, sustained load and production hardware remain unmeasured.
-
-The benchmark harness refuses non-empty game-state tables and non-benchmark database names, never truncates existing data, uses unique fixture prefixes, deletes only its own rows and verifies cleanup. Dataset sizes, sample counts and concurrency are configurable.
+Shared-CI variability is substantial: runner hardware and concurrent load are uncontrolled, so ranges are diagnostic observations, not confidence intervals, production capacity, SLOs or acceptance thresholds. Mixed workloads, network distance, sustained load and production hardware remain unmeasured. The benchmark harness refuses non-empty game-state tables and non-benchmark database names, never truncates existing data, uses unique fixture prefixes, deletes only its own rows and verifies cleanup.
 
 **T3.4 safe-counter invariants — VERIFIED.** Code/test commit `3f1dbc29dd633017d1476fcf8433580fc56ac606`; PostgreSQL 19 CI run [50867525733](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867525733). Strict typecheck, build and 37 tests passed. Runtime input validation uses safe-integer checks; node versions, inventory aggregate versions and item quantities reject increments beyond `Number.MAX_SAFE_INTEGER`. In-memory tests prove each exhaustion path leaves state unchanged. PostgreSQL tests prove that an exhausted inventory version or item quantity rolls back the preceding resource decrement and does not persist an idempotency receipt. The PostgreSQL adapter uses conditional upserts with `RETURNING` and explicit exhaustion errors rather than relying on a later database check-constraint exception.
 
