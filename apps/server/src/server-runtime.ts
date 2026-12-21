@@ -18,14 +18,14 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
   const postgres = await startPostgresGameRuntime({
     connectionString: options.connectionString,
     migrations: options.migrations,
-    maxConnections: options.maxConnections,
+    ...(options.maxConnections === undefined ? {} : { maxConnections: options.maxConnections }),
     onPoolError: options.onPoolError,
   });
   const server = createGameHttpServer({
     application: postgres.application,
     authenticate: options.authenticate,
     healthCheck: postgres.health,
-    logger: options.logger,
+    ...(options.logger === undefined ? {} : { logger: options.logger }),
   });
 
   try {
