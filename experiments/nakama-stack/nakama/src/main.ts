@@ -120,7 +120,7 @@ function addItems(inventory: { [itemId: string]: number }, bundle: ContentBundle
     const amount = amounts[i];
     const item = requireItem(bundle, amount.itemId);
     const quantity = amount.quantity;
-    if (typeof quantity !== "number" || quantity < 1 || Math.floor(quantity) !== quantity) {
+    if (typeof quantity !== "number" || !isFinite(quantity) || quantity < 1 || Math.floor(quantity) !== quantity) {
       throw fail("Item quantities must be positive integers.", nkruntime.Codes.INVALID_ARGUMENT);
     }
     const next = (inventory[amount.itemId] || 0) + quantity;
@@ -132,27 +132,31 @@ function addItems(inventory: { [itemId: string]: number }, bundle: ContentBundle
 }
 
 function removeItems(inventory: { [itemId: string]: number }, amounts: any[]): void {
+  const totals: { [itemId: string]: number } = {};
   for (let i = 0; i < amounts.length; i++) {
     const amount = amounts[i];
     const quantity = amount.quantity;
-    if (typeof quantity !== "number" || quantity < 1 || Math.floor(quantity) !== quantity) {
-      throw fail("Item quantities must be positive integers.", nkruntime.Codes.INVALID_ARGUMENT);
+    if (typeof amount.itemId !== "string" || typeof quantity !== "number" ||
+        !isFinite(quantity) || quantity < 1 || Math.floor(quantity) !== quantity) {
+      throw fail("Item quantities must be positive integers with valid item IDs.", nkruntime.Codes.INVALID_ARGUMENT);
     }
-    if ((inventory[amount.itemId] || 0) < quantity) {
-      throw fail("Insufficient item quantity: " + amount.itemId + ".", nkruntime.Codes.FAILED_PRECONDITION);
+    totals[amount.itemId] = (totals[amount.itemId] || 0) + quantity;
+  }
+  Object.keys(totals).forEach(function(itemId: string): void {
+    if ((inventory[itemId] || 0) < totals[itemId]) {
+      throw fail("Insufficient item quantity: " + itemId + ".", nkruntime.Codes.FAILED_PRECONDITION);
     }
-  }
-  for (let i = 0; i < amounts.length; i++) {
-    const amount = amounts[i];
-    inventory[amount.itemId] -= amount.quantity;
-    if (inventory[amount.itemId] === 0) delete inventory[amount.itemId];
-  }
+  });
+  Object.keys(totals).forEach(function(itemId: string): void {
+    inventory[itemId] -= totals[itemId];
+    if (inventory[itemId] === 0) delete inventory[itemId];
+  });
 }
 
 function applyRewards(player: PlayerState, bundle: ContentBundle, rewards: any): void {
   const xp = rewards && typeof rewards.xp === "number" ? rewards.xp : 0;
   const coins = rewards && typeof rewards.coins === "number" ? rewards.coins : 0;
-  if (xp < 0 || coins < 0 || Math.floor(xp) !== xp || Math.floor(coins) !== coins) {
+  if (!isFinite(xp) || !isFinite(coins) || xp < 0 || coins < 0 || Math.floor(xp) !== xp || Math.floor(coins) !== coins) {
     throw fail("Reward values must be non-negative integers.", nkruntime.Codes.INVALID_ARGUMENT);
   }
   player.xp += xp;
