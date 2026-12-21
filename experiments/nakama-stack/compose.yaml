@@ -7,9 +7,9 @@ services:
       - start-single-node
       - --insecure
       - --store=/cockroach/cockroach-data
-      - --listen-addr=0.0.0.0:26257
+      - --sql-addr=0.0.0.0:26257
+      - --advertise-sql-addr=cockroach:26257
       - --http-addr=0.0.0.0:8080
-      - --advertise-addr=cockroach:26257
     environment:
       COCKROACH_DATABASE: nakama
     volumes:
