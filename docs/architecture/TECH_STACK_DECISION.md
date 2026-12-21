@@ -101,4 +101,4 @@ IDLE-Test содержит более поздние решения: 4 стол�
 - GitHub Actions выполняет install, lint, typecheck, unit, build и выбранные E2E smoke.
 
 ## CMS integration decision
-CMS evaluation is maintained separately in docs/architecture/CMS_EVALUATION.md. Preferred candidate is Strapi 5 Community as an isolated authoring service, pending a proof-of-concept. Do not make the game runtime dependent on CMS availability. Published content must be exported as immutable, validated, versioned bundles.
+The architectural CMS choice is Payload CMS 3.x stable with PostgreSQL, as recorded in docs/architecture/CMS_DECISION.md. Payload 4 beta remains experimental until a stable release and upgrade/security review; Strapi 5 Community is the fallback POC comparator. Runtime acceptance is still pending: do not add production dependencies or connect the game runtime until CMS-01..18 have been executed. The game runtime consumes immutable, validated, versioned bundles and never depends on CMS availability.
