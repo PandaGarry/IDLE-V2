@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CapabilityRegistry } from "../../../packages/game-core/src/capability-registry.js";
 import { compileContent } from "../../../packages/game-content/src/compiler.js";
 import { createGameApplication } from "./game-application.js";
+import { InMemoryWorldRepository, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
 
 const actor = { playerId: "player-1" };
 
@@ -88,4 +89,59 @@ test("content compiler rejects unknown capabilities", () => {
     schemaVersion: 1, contentVersion: "bad",
     interactions: [{ id: "bad", capabilityId: "world.unknown", capabilityVersion: 1, title: "Bad", targetKind: "tree" }],
   }, registry), /Unregistered capability/);
+});
+
+
+test("idempotent replay returns the latest world snapshot, not the historical receipt snapshot", () => {
+  const app = createGameApplication();
+  const [wood] = app.discoverInteractions("node.oak-01");
+  assert.ok(wood);
+  const originalCommand = {
+    targetId: wood.targetId,
+    expectedWorldVersion: wood.worldVersion,
+    idempotencyKey: "wood-once",
+  };
+  app.executeInteraction(wood.id, actor, originalCommand);
+
+  const [berries] = app.discoverInteractions("node.berry-01");
+  assert.ok(berries);
+  app.executeInteraction(berries.id, actor, {
+    targetId: berries.targetId,
+    expectedWorldVersion: berries.worldVersion,
+    idempotencyKey: "berries-once",
+  });
+
+  const replay = app.executeInteraction(wood.id, actor, originalCommand);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.world.version, 3);
+  assert.equal(replay.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(replay.world.inventories["player-1"]?.["item.berries"], 1);
+});
+
+test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", () => {
+  const initial: WorldState = {
+    version: 1,
+    nodes: { "node.oak-01": { id: "node.oak-01", kind: "tree", remaining: 2 } },
+    inventories: {},
+  };
+  const backing = new InMemoryWorldRepository(initial);
+  const racingRepository: WorldRepository = {
+    read: () => backing.read(),
+    getReceipt: (key) => backing.getReceipt(key),
+    commit: (version, next, key, receipt) => {
+      const committed = backing.commit(version, next, key, receipt);
+      return committed === "committed" ? "duplicate" : committed;
+    },
+  };
+  const app = createGameApplication({ repository: racingRepository, initialState: initial });
+  const [interaction] = app.discoverInteractions("node.oak-01");
+  assert.ok(interaction);
+  const result = app.executeInteraction(interaction.id, actor, {
+    targetId: interaction.targetId,
+    expectedWorldVersion: interaction.worldVersion,
+    idempotencyKey: "racing-request",
+  });
+  assert.equal(result.replayed, true);
+  assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
+  assert.equal(result.world.inventories["player-1"]?.["item.wood"], 1);
 });
