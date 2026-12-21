@@ -13,7 +13,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      test: ["CMD-SHELL", "psql -U nakama -d nakama -Atqc 'SELECT 1' >/dev/null && psql -U payload -d payload -Atqc 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -21,8 +21,8 @@ services:
 
   nakama:
     build:
-      context: ./experiments/nakama-stack/nakama
-      dockerfile: Dockerfile
+      context: ./experiments/nakama-stack
+      dockerfile: nakama/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
