@@ -33,29 +33,33 @@ Important architectural constraints to test, not assume away:
 | Concern | Owner in proof |
 |---|---|
 | Login/session/account ID | Nakama authentication/session |
-| Authoritative game commands and validation | Nakama TypeScript runtime RPC |
-| Durable player aggregate and idempotency receipts | Nakama Storage Engine, server-only writes |
-| Realtime presence/social capability | Nakama built-in services; exercise only a bounded presence check |
-| Presentation, input, scene/UI | Godot 4.x + official Nakama Godot SDK |
-| Content authoring/drafts/RBAC | CMS candidates (Payload 4 beta and Strapi 5 Community, same fixtures/gates) |
-| Content schema validation, canonical hash and immutable version | Existing independent TypeScript content compiler, adapted only where necessary |
-| Published content delivery to game runtime | Versioned bundle import/delivery adapter; never live CMS queries in gameplay commands |
+| Authoritative commands and feature registry | Nakama TypeScript runtime; generic `game.execute` envelope |
+| Durable player/world state and idempotency receipts | Nakama Storage Engine; server-only writes and conditional retries |
+| Realtime presence/social capability | Nakama built-in services; bounded presence check after core loop |
+| Presentation, input, schematic world map and UI | Godot 4.8 + official Heroic Labs Nakama Godot SDK |
+| Content authoring/drafts/RBAC | Payload 4 beta first candidate; Strapi 5 Community equal-scope comparator |
+| Content schema, cross-reference validation, canonical hash | Shared TypeScript content compiler and JSON Schema |
+| Immutable bundle storage and active pointer | Nakama system-owned Storage Engine objects |
+| CMS persistence | Separate PostgreSQL 17.12 database |
+| Nakama persistence | CockroachDB; local one-node cluster is development-only |
 | Legacy Fastify/Game Core | Baseline/reference only; not a dependency of the greenfield proof |
 
-### Bounded game scenario
+### Expanded bounded game scenario
 
-Non-canon test fixture based on the established opening: a new traveler reaches the outskirts of Вороний Брод / the дальняя ложа, creates one adventurer, visits a nearby woodland clearing, gathers a small amount of a common resource from a CMS-authored node, returns to the lodge and sees the result persist after logout/relogin. The fixture must be explicitly marked TEST CONTENT and must not silently add world canon.
+Non-canon test fixture based on the established opening. The player arrives in a woodland clearing, creates one adventurer and can travel between two connected locations. The CMS-authored content describes three resource nodes, four items, one recipe, one quest and one enemy. This fixture is explicitly TEST CONTENT and must not silently add world canon.
 
 Required player journey:
-1. Godot client authenticates through Nakama and receives a server-issued session.
-2. Player creates/loads a single character profile; server enforces one character for this test account.
-3. Client downloads an immutable published content bundle and renders the test location, resource node and localized text.
-4. Player sends a gather intent with a unique command ID and node ID only; it does not send authoritative reward quantities or item values.
-5. Nakama RPC resolves authenticated user, validates content version/node availability/range/tool/limits, computes the reward server-side and applies an idempotent version-checked storage update.
-6. Godot renders the authoritative response and updated inventory/node state.
-7. Logout/relogin and server restart preserve the player aggregate; duplicate command retry does not duplicate rewards; forged IDs/reward values are rejected.
-8. CMS publishes a changed node label or bounded yield configuration as a new immutable content version; client/runtime consumes the new version without requiring a CMS connection during gameplay.
-9. Optional second client verifies presence/online visibility, but presence is not a blocker for the core persistence loop.
+1. Godot authenticates through Nakama and receives a server-issued session.
+2. Player creates one character; Nakama resolves all trusted identity and character state.
+3. CMS authors and publishes a new immutable content version. Nakama validates and stores it; Godot obtains the active bundle through `game.bootstrap`.
+4. Godot renders a schematic map and dynamically creates actions from published locations, connections, resource nodes, recipes, quests, enemies and consumables.
+5. Player gathers berries, herbs and branches; server checks location, resource availability, item definitions and stack limits.
+6. Player accepts a supply quest, completes its collect objectives and claims server-computed XP, coins and item rewards.
+7. Player crafts a field tonic from the published recipe, travels between connected locations, starts a location-bound PvE encounter, attacks and receives server-calculated damage/rewards, then uses the consumable.
+8. Every gameplay action uses the generic command envelope and a unique command ID. Duplicate retries replay the original result; reusing an ID with a different action/payload fails; client-supplied reward values are ignored.
+9. Logout/relogin and a Nakama container restart preserve character, inventory, quest, progression, active content version and shared world resource state.
+10. CMS is stopped after publication; the already-published game remains playable and the same persisted state is readable.
+11. A later CMS publication changes the active content pointer without rewriting old bundles or player saves. Rollback is a pointer switch, not a data rewrite.
 
 ### CMS integration gate
 
@@ -84,7 +88,7 @@ IDLE-V2 проектируется как постоянный общий игр
 | Административная платформа | Payload CMS 4 | Целевое направление; beta только изолированный POC, production после stable/security gates |
 | Игровой backend | Nakama 3.x + TypeScript server runtime | APPROVED FOR ISOLATED GREENFIELD PROOF ONLY; проверить как возможную платформенную основу вместо самостоятельной реализации backend primitives |
 | Workspace | pnpm workspaces | Кандидат для модульного монорепозитория |
-| Persistent storage | Nakama Storage Engine backed by PostgreSQL-compatible DB | Проверить ownership/permissions/versioning/atomicity; не создавать конкурирующие игровые таблицы без подтверждённой необходимости |
+| Persistent storage | Nakama Storage Engine backed by CockroachDB | Local proof uses one insecure node only; production topology, TLS, replication and backups remain mandatory gates. CMS uses a separate PostgreSQL 17 database. |
 | Пространственные данные | PostGIS | Кандидат после пространственного proof-of-concept |
 | Game DB access | Direct parameterized SQL via `pg` for the T3.2 authoritative transaction proof; Drizzle remains a candidate for bounded data-access needs | `pg` adapter proof verified; ORM adoption and migration runner remain separate decisions |
 | Аутентификация | Nakama account/session for the isolated proof | Не дублировать Better Auth в тестовом пути; внешние identity providers/account linking оценивать отдельно после proof |
