@@ -1336,7 +1336,7 @@ The one-character rule is a **current policy limit**, not a permanent one-to-one
 Do not add a permanent UNIQUE(owner_account_id) constraint to player_character: that would make a future, explicitly approved multi-character policy require an avoidable schema redesign. Conversely, do not raise the current limit or expose additional creation routes without a separate owner decision. Creation must be atomic, account-scoped and concurrency-safe; retries while the current limit is one resolve to the already-created character. Future multi-character creation must introduce request-level idempotency before enabling additional slots.
 
 
-## T3.6 — Authenticated account and character boundary (implementation in progress)
+## T3.6 — Authenticated account and character boundary — VERIFIED (bounded integration proof)
 
 The game PostgreSQL runtime now composes `PostgresCharacterRepository` alongside `PostgresWorldRepository`. The authenticated HTTP runtime includes the game-owned `0002_account_characters` migration and injects the same repository into the account routes. Better Auth remains isolated in its own schema and only authenticates the account; it does not own character records.
 
@@ -1351,3 +1351,12 @@ The authenticated principal is now an account with an optional server-resolved c
 The current schema policy remains one character by default, with three projected positions and two locked empty positions. The database row lock and trigger remain authoritative. Additional slots are not enabled.
 
 **Verification:** final code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`; PostgreSQL 19 GitHub Actions run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986) passed frozen install, strict typecheck, build and 57 tests (57 passed, 0 failed, 0 skipped). The bounded composed flow covers account-only session access, the three-slot projection, rejection of client-selected identity, character creation, idempotent repeated creation, second-account isolation and subsequent gameplay access. This does not close production auth hardening, email verification/delivery, rate limits, deployment/proxy policy, offline progression.
+
+
+## Offline progression implementation gate — DESIGN CLARIFICATION (2026-12-21)
+
+Offline progression is a planned runtime capability, **not the next implementation task**. The current codebase does not yet define an Idle assignment/activity contract or representative offline-safe mechanic; the gathering proof is not a complete gathering system and must not be treated as an offline activity.
+
+The future boundary is a pure bounded evaluator over (character/activity snapshot, elapsed time, pinned content version, explicit clock/RNG inputs) → (proposed state delta, deterministic report). Persistence commits the delta transactionally and idempotently. The orchestrator coordinates versioned activity evaluators; each gameplay domain owns its online/offline transition rules. New mechanics add their own evaluator only after the online mechanic and its invariants exist. No generic background scheduler, parallel character accrual, CMS runtime call, or arbitrary script execution is introduced now.
+
+**Start gate:** at least one concrete Idle activity has an approved assignment contract, online transition, state ownership, reward semantics and deterministic fixtures. Until then, offline settlement remains NOT STARTED. The next platform slice is the content validation/compiler → immutable bundle → runtime consumer and isolated CMS acceptance proof, not offline simulation.
