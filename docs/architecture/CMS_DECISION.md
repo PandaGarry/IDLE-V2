@@ -1,81 +1,73 @@
 # CMS decision — IDLE-RPG
 
 Дата: 2026-12-21  
-Статус: ARCHITECTURAL DECISION / RUNTIME ACCEPTANCE PENDING
+Статус: TARGET PLATFORM SELECTED / BETA RUNTIME ACCEPTANCE REQUIRED
 
-## Решение
+## Окончательное стратегическое решение
 
-**Основной выбор для проекта: Payload CMS 3.x stable + PostgreSQL.**  
-**Payload 4 beta:** отдельный экспериментальный трек; не использовать для production.  
-**Strapi 5 Community:** резервный вариант, если POC выявит блокирующие ограничения Payload 3 или эксплуатационные преимущества Strapi.
+**Целевая CMS проекта — Payload 4.** Целевая major-линия — 4.x; POC начинается на последней доступной beta, production publishing включается только после stable 4.x и прохождения acceptance/security gates.
 
-Это решение определяет целевую CMS-архитектуру и направление POC. Оно не означает, что CMS уже установлена, прошла runtime/security тесты или подключена к игре.
+Мы не будем строить готовую систему на Payload 3, чтобы затем планово мигрировать её на 4. Проект находится на стадии архитектуры: сейчас стоимость эксперимента и возможной замены минимальна, а production-контента и накопленной истории миграций ещё нет. Поэтому правильнее проверить целевую платформу сейчас.
 
-## Почему Payload 3
+Последняя проверенная версия на 2026-12-21: Payload 4.0.0-beta.15 (16 Dec 2026). Последняя стабильная линия: Payload 3.97.0. Beta содержит новые возможности и изменения, но также критические security fixes. Beta допустима для изолированной лаборатории и разработки, но не объявляется production-ready.
 
-1. **Code-first TypeScript модель.** Коллекции, поля, relations, hooks и access control описываются рядом с кодом и проверяются компилятором. Для игрового контента со стабильными ID, сложными связями и собственными правилами публикации это важнее, чем возможность произвольно создавать схемы из production UI.
-2. **Расширяемость в нужной точке.** Custom validation, hooks и Local API позволяют построить fail-closed pipeline: validate graph → canonicalize → build immutable bundle → hash → publish. При этом сама игровая логика остаётся в независимых пакетах.
-3. **Versions/drafts.** Есть история документов, восстановление, draft preview и разделение черновика/публикации. Важно: publishing workflow всё равно нужно формализовать отдельной сборкой bundle, а не считать CMS document status достаточной гарантией корректности игрового контента.
-4. **PostgreSQL.** Поддерживается официальный адаптер на Drizzle/node-postgres; миграции можно контролировать и воспроизводить.
-5. **Экосистема и стоимость освоения.** Владелец уже знаком с Payload. Это снижает риск ошибок в долгосрочной поддержке, но не является единственным основанием выбора.
-6. **Headless runtime.** CMS API/Local API не должны быть runtime-зависимостью клиента. Payload используется как отдельный authoring/publishing service; игра получает только опубликованные статические bundles.
+## Почему выбираем 4.x
 
-## Почему не Payload 4 beta сейчас
+1. **Не строить заведомо временный фундамент.** Сейчас стоимость эксперимента и возможной замены минимальна; после создания редакторских процессов, uploads, контентных записей и миграций стоимость major upgrade будет выше.
+2. **Новые возможности и направление платформы.** Payload 4 расширяет framework/runtime integrations и Local API/customization surface. Используем только функции, которые реально нужны нашему workflow.
+3. **Сохранить независимость игры.** Payload 4 может работать в современном full-stack окружении, но CMS останется отдельным authoring service. Не внедряем Next.js/TanStack Start в игровой клиент ради CMS.
+4. **Официальный upgrade path.** Есть migration guide 3→4 и codemod, но SQL schema/data migration требует специального порядка. Это аргумент выбрать 4 до накопления данных, а не доказательство нулевого риска.
+5. **Greenfield risk window.** Сейчас можно безопасно отбросить POC и пересобрать его без потери production data. Используем это преимущество.
 
-На дату решения последняя проверенная версия — 4.0.0-beta.15 от 2026-12-16. Это pre-release major с активными изменениями и критическими security fixes в release notes. Для фундаментальной CMS, от которой зависит редакторский процесс и контентный pipeline, beta создаёт ненужный риск. После выхода stable 4.x проведём upgrade spike и сравним migration cost; до этого Payload 3.x остаётся production baseline.
+## Почему не Payload 3
 
-## Почему Strapi 5 не основной выбор
+Payload 3.97.0 — разумный вариант для системы, которую необходимо выпускать немедленно. IDLE-RPG не находится в такой ситуации. При многолетнем горизонте и отсутствии production CMS data создание v3 baseline с заранее ожидаемым переходом на v4 добавляет ненужную миграционную работу. Вернёмся к v3 только если Payload 4 провалит hard gates или beta/stable timeline станет неприемлемым.
 
-Strapi 5 — полноценный стабильный кандидат, отдельный Node service и зрелый Content Manager. Он особенно привлекателен, если нужен визуальный редактор структуры данных и более независимая от Next.js архитектура. Однако Content-Type Builder доступен только в development, а production schema changes всё равно требуют code/deployment workflow. Для нашего сложного графа игровых сущностей, строгих TypeScript contracts и custom bundle compiler его главный визуальный плюс не перевешивает более прямую code-first интеграцию Payload. Strapi остаётся честным контрольным POC, а не отвергнутым продуктом.
+## Почему не Strapi 5 / Directus
 
-## Целевая схема
+Strapi 5 остаётся резервом, если POC выявит блокирующие ограничения Payload 4: стабильность, RBAC, модель контента, экспорт, операции или стоимость сопровождения. Directus не выбираем без отдельной проверки лицензионных условий и соответствия сложной доменной модели. Не распыляем усилия на равноправные POC без причины.
 
-`Payload Admin → PostgreSQL → validation/compiler → immutable JSON bundle + manifest → static hosting/API/CDN → game client`
+## Целевая архитектура
 
-- Payload хранит авторские сущности, связи, черновики и историю.
-- Независимый `game-content` package владеет runtime content schema, stable IDs, canonical JSON и валидаторами.
-- Compiler читает только опубликованный snapshot, проверяет весь граф, локализации и asset references, сортирует записи детерминированно и вычисляет SHA-256.
+`Payload 4 Admin → PostgreSQL → independent content compiler → immutable JSON bundles + manifest → static hosting/API/CDN → game client`
+
+- Payload хранит авторские сущности, связи, drafts, versions, editorial metadata и asset records.
+- Независимый TypeScript package `game-content` владеет runtime schema, stable IDs, validation rules, canonical serialization и bundle compiler.
+- Compiler получает только опубликованный snapshot, проверяет весь граф, локали, asset references, ranges, weights и cross-entity invariants.
 - Любая ошибка блокирует публикацию.
-- Bundle имеет `contentVersion`, `schemaVersion`, `contentHash`, changelog и build metadata.
-- Клиент загружает/кэширует bundle и продолжает работать без CMS.
-- Rollback — смена активного bundle pointer на предыдущий immutable artifact; не переписывание истории и не изменение player saves.
+- Bundle содержит `contentVersion`, `schemaVersion`, `contentHash`, changelog и provenance/build metadata.
+- Повторная сборка одного контента обязана давать одинаковый hash; volatile timestamps исключаются из hash input.
+- Клиент загружает и кэширует bundle; боевой tick никогда не обращается к CMS.
+- Rollback переключает активный pointer на предыдущий immutable bundle; история не переписывается, player saves не мутируются.
 
-## Границы безопасности
+## Границы CMS
 
-CMS не владеет:
-- player accounts, character ownership и player saves;
-- инвентарными/валютными транзакциями;
-- боевым tick, RNG, combat AI и offline simulation;
-- executable formulas, произвольным JavaScript или eval;
-- клиентскими секретами и privileged game API.
+CMS не владеет player accounts, character ownership, player saves, inventory/currency transactions, combat tick, RNG, AI, offline simulation, executable formulas, arbitrary JS/eval или anti-cheat.
 
-CMS admin — только доверенная авторская поверхность. Публичный game delivery endpoint отдаёт только опубликованные bundles и не предоставляет admin API.
+Для динамического мира CMS публикует определения сущностей, сценарные шаблоны, события, тексты, условия-теги и допустимые параметры. Состояние живого мира, симуляция, выбор исходов и player actions принадлежат отдельному World Simulation/Backend domain. CMS не является realtime world server.
 
-## Обязательные условия до production
+## POC — обязательные gates
 
-- [ ] Чистая установка закреплённой версии Payload 3.x и PostgreSQL в Codespaces/CI.
-- [ ] CMS-01..18 из `CMS_POC_PLAN.md` пройдены или каждое исключение формально принято.
-- [ ] Проверены RBAC server-side, draft isolation, version restore и upload restrictions.
-- [ ] Invalid fixtures гарантированно блокируют publish.
-- [ ] Повторная сборка одинакового контента даёт тот же canonical hash.
-- [ ] Bundle успешно загружается при выключенной CMS.
-- [ ] Rollback восстанавливает предыдущий bundle без изменения сейвов.
-- [ ] Backup/restore и upgrade rehearsal документированы.
-- [ ] Security review зависимостей и конфигурации завершён.
+Payload 4 beta POC изолирован от production DB, аккаунтов, сейвов и публичного runtime.
 
-Если Payload 3 не проходит hard gates, сравниваем фактические результаты Strapi 5 POC и выбираем по evidence, не по предпочтениям.
+- [ ] CMS-01..18 из `CMS_POC_PLAN.md`.
+- [ ] Чистая установка, reproducible lockfile, exact package versions, Node/pnpm/PostgreSQL versions.
+- [ ] Проверка beta-specific breaking changes, upgrade path и release cadence.
+- [ ] Server-side RBAC, draft isolation, version read/restore permissions.
+- [ ] Upload security, MIME/size/dimension checks, approval state.
+- [ ] Invalid fixtures блокируют publish.
+- [ ] Stable IDs и relation graph сохраняются при edit/restore/export.
+- [ ] Deterministic canonical bundle and SHA-256.
+- [ ] Offline runtime consumption, immutable rollback.
+- [ ] Backup/restore, migration rehearsal и security review.
+- [ ] Зафиксированные known issues; beta admin не открывать публично без защищённого доступа.
 
-## Runtime status
-
-Статическая проверка официальной документации и release notes выполнена. Реальная установка и CMS-01..18 пока **BLOCKED**: в текущей сессии нет подключённой терминальной/Codespaces среды. Нельзя маркировать CMS как tested/verified до запуска. Нужен один воспроизводимый POC-run, а не серия бесконечных smoke tests.
+**Release policy:** beta POC — допускается; internal authoring — после targeted security checks и ограниченного доступа; public production authoring/publishing — только stable Payload 4.x и прохождение hard gates. Если stable release задерживается, сохраняем готовый независимый compiler/contract и не создаём v3 миграционный долг автоматически.
 
 ## Источники
 
-- Payload releases: https://github.com/payloadcms/payload/releases
-- Payload collections: https://payloadcms.com/docs/configuration/collections
-- Payload hooks: https://payloadcms.com/docs/hooks/collections
-- Payload drafts and versions: https://payloadcms.com/docs/versions/drafts
-- Payload PostgreSQL: https://payloadcms.com/docs/database/postgres
-- Payload config: https://payloadcms.com/docs/configuration/overview
-- Strapi 5 models and lifecycle hooks: https://docs.strapi.io/cms/backend-customization/models
-- Strapi Content-Type Builder: https://docs.strapi.io/cms/features/content-type-builder
+- Releases: https://github.com/payloadcms/payload/releases
+- 3→4 Migration Guide: https://github.com/payloadcms/payload/blob/main/docs/migration-guide/v4.mdx
+- Database adapters: https://payloadcms.com/docs/database/overview
+- Installation requirements: https://payloadcms.com/docs/getting-started/installation
+- Concepts / APIs: https://payloadcms.com/docs/getting-started/concepts
