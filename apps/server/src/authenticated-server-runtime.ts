@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { startBetterAuthRuntime, type BetterAuthRuntimeOptions } from "./better-auth-runtime.js";
 import { startGameServerRuntime, type GameServerRuntimeOptions } from "./server-runtime.js";
 
@@ -21,13 +20,9 @@ export async function startAuthenticatedGameServerRuntime(
   });
 
   try {
-    const characterMigration = readFileSync(new URL("../../../../packages/world-domain/migrations/0002_account_characters.sql", import.meta.url), "utf8");
-    const migrations = options.migrations.some((migration) => migration.id === "0002_account_characters")
-      ? options.migrations
-      : [...options.migrations, { id: "0002_account_characters", sql: characterMigration }];
     const game = await startGameServerRuntime({
       connectionString: options.connectionString,
-      migrations,
+      migrations: options.migrations,
       ...(options.maxConnections === undefined ? {} : { maxConnections: options.maxConnections }),
       authenticate: auth.authenticate,
       authHandler: auth.handler,
