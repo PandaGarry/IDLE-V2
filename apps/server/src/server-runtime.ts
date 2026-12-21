@@ -4,6 +4,7 @@ import { startPostgresGameRuntime, type PostgresRuntimeOptions } from "./postgre
 export type GameServerRuntimeOptions = Omit<PostgresRuntimeOptions, "onPoolError"> & Readonly<{
   authenticate: AuthenticateGameRequest;
   authHandler?: GameAuthHttpHandler;
+  isTrustedOrigin?: (origin: string) => Promise<boolean> | boolean;
   additionalHealthCheck?: () => Promise<boolean>;
   host?: string;
   port: number;
@@ -33,6 +34,7 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
     authenticate: options.authenticate,
     healthCheck,
     ...(options.authHandler === undefined ? {} : { authHandler: options.authHandler }),
+    ...(options.isTrustedOrigin === undefined ? {} : { isTrustedOrigin: options.isTrustedOrigin }),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
   });
 
