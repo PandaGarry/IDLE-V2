@@ -9,7 +9,7 @@ type PlayerCommand = Omit<GatherInput, "capabilityId">;
 const isGatherInput = (value: unknown): value is GatherInput =>
   typeof value === "object" && value !== null &&
   typeof (value as Record<string, unknown>).targetId === "string" &&
-  Number.isInteger((value as Record<string, unknown>).expectedTargetVersion) &&
+  Number.isSafeInteger((value as Record<string, unknown>).expectedTargetVersion) &&
   typeof (value as Record<string, unknown>).idempotencyKey === "string";
 
 export const fixtureContent: AuthoredWorldContent = Object.freeze({
