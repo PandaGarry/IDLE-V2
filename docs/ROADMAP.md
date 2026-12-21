@@ -115,7 +115,9 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 - A retry after simulated response loss following commit replays the durable receipt.
 - Migration concurrency, checksum mismatch and failed migration rollback are covered.
 
-Remaining T3.3 work: wire safe database startup/migration sequencing and pool shutdown into the server composition; define handling for ambiguous commit acknowledgement at the transport boundary; verify operational recovery objectives and database failover. These are not production deployment approvals.
+**Managed runtime lifecycle sub-slice — VERIFIED.** `startPostgresGameRuntime` validates connection/pool options, opens the pool, checks database health, applies the ordered migrations, creates the game application with the PostgreSQL repository, exposes a health probe and an idempotent close operation. Startup failure closes the pool. Code/test commit `63e96c05ec2324e406cbb9f82c575cfbcf50c07f`; PostgreSQL 19 GitHub Actions run [50863484165](https://github.com/PandaGarry/IDLE-V2/actions/runs/50863484165). The run passed 29 tests, including runtime startup, health, idempotent shutdown and startup-migration failure cleanup.
+
+Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the HTTP/realtime transport boundary, verify operational recovery objectives and database failover. The managed runtime is a composition primitive, not yet an exposed production HTTP service or deployment.
 
 **Proof boundary:** this is a bounded PostgreSQL 19.0 integration proof, not production readiness. Host/kernel or storage failure, production failover, multi-host deployment, authenticated API integration and representative load/performance remain unverified. The current full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
