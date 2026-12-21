@@ -1,4 +1,5 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
@@ -140,6 +141,56 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       } finally {
         await restartedPool.end();
       }
+    });
+
+    await t.test("a committed receipt survives a real child-process exit and fresh-process retry", async () => {
+      await reset([{ id: "node-process-restart", kind: "tree", remaining: 2, version: 1 }]);
+      const childScript = `
+        import { Pool } from "pg";
+        import { PostgresWorldRepository } from "./dist/packages/world-domain/src/postgres-world-repository.js";
+        import { gatherResource } from "./dist/packages/world-domain/src/world.js";
+        const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+        try {
+          await gatherResource(new PostgresWorldRepository(pool), {
+            playerId: "process-player", resourceKind: "wood", targetId: "node-process-restart",
+            expectedTargetVersion: 1, idempotencyKey: "process-restart-key"
+          });
+        } finally {
+          await pool.end();
+        }
+      `;
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", childScript], {
+        cwd: process.cwd(), env: process.env, encoding: "utf8",
+      });
+      assert.equal(child.status, 0, child.stderr || child.stdout);
+      const retry = await gatherResource(repository, {
+        playerId: "process-player", resourceKind: "wood", targetId: "node-process-restart",
+        expectedTargetVersion: 1, idempotencyKey: "process-restart-key",
+      });
+      assert.equal(retry.replayed, true);
+      assert.equal(retry.world.nodes["node-process-restart"]?.remaining, 1);
+      assert.equal(retry.world.inventories["process-player"]?.items["item.wood"], 1);
+    });
+
+    await t.test("an ungraceful process exit before COMMIT rolls back the open transaction", async () => {
+      await reset([{ id: "node-process-crash", kind: "tree", remaining: 2, version: 1 }]);
+      const crashScript = `
+        import { Pool } from "pg";
+        const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+        const client = await pool.connect();
+        await client.query("BEGIN");
+        await client.query("UPDATE world_resource_node SET remaining = remaining - 1, version = version + 1 WHERE id = 'node-process-crash' AND version = 1");
+        process.exit(23);
+      `;
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", crashScript], {
+        cwd: process.cwd(), env: process.env, encoding: "utf8",
+      });
+      assert.equal(child.status, 23, child.stderr || child.stdout);
+      const state = await repository.read();
+      assert.equal(state.nodes["node-process-crash"]?.remaining, 2);
+      assert.equal(state.nodes["node-process-crash"]?.version, 1);
+      assert.equal(state.inventories["process-player"], undefined);
+      assert.equal(await repository.getReceipt(JSON.stringify(["process-player", "unused"])), undefined);
     });
 
     await t.test("a retry after a committed but lost response replays the durable receipt", async () => {
