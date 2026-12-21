@@ -178,6 +178,36 @@ test("reusing an idempotency key for another interaction maps to conflict", asyn
   }
 });
 
+test("malformed JSON and unknown routes use stable sanitized error envelopes", async () => {
+  const server = createGameHttpServer({
+    application: createGameApplication(),
+    authenticate: validAuthenticator,
+  });
+  try {
+    const malformed = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        "content-type": "application/json",
+      },
+      payload: "{",
+    });
+    assert.equal(malformed.statusCode, 400);
+    assert.deepEqual(malformed.json(), { error: { code: "INVALID_REQUEST" } });
+
+    const missing = await server.inject({
+      method: "GET",
+      url: "/v1/not-a-route",
+      headers: { authorization: "Bearer player-1" },
+    });
+    assert.equal(missing.statusCode, 404);
+    assert.deepEqual(missing.json(), { error: { code: "NOT_FOUND" } });
+  } finally {
+    await server.close();
+  }
+});
+
 test("unexpected authentication failures return a sanitized server error", async () => {
   const server = createGameHttpServer({
     application: createGameApplication(),
