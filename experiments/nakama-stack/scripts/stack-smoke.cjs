@@ -143,6 +143,17 @@ async function initialSmoke() {
 
   await expectRpcFailure("game.execute", token, {
     commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "world.gather",
+    payload: { nodeId: "node.berry-patch", quantity: 999 }
+  }, "Gameplay payload with an unexpected reward field");
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "world.travel",
+    payload: { locationId: "location.old-road" },
+    reward: 999
+  }, "Gameplay envelope with an unexpected root field");
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
     action: "world.travel",
     payload: { locationId: "location.not-published" }
   }, "Travel to an unpublished location");
