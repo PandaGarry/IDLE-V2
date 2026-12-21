@@ -104,3 +104,18 @@
 4. Построить Monte Carlo/табличные симуляции marginal value и time-to-level.
 5. Проверить крайние значения и save migration.
 6. Только после этого фиксировать balance version для MVP.
+
+
+## 7. Уточнение по фактическому начислению XP и расам
+
+После поиска call sites уточнено:
+- Hero XP **не полностью отсутствует**: combatStore начисляет его за убийство по отдельной формуле monster.combatLevel × HERO_XP_PER_MONSTER_LEVEL × admin combat XP multiplier.
+- Однако новый централизованный helper heroXpFromAction()/XP_RATES из xpRates.ts в просмотренных gameStore/combatStore/foraging call sites не используется. Поэтому комментарий «начисление с тиков ещё не подключено» следует понимать как незавершённую интеграцию нового централизованного XP contract, а не отсутствие любого hero XP.
+- Foraging увеличивает отдельный skill XP для foraging, но в просмотренном цикле не начисляет hero XP через XP_RATES.
+- Quest source в XP_RATES описан, но интеграция не обнаружена в проверенных call sites.
+
+Потенциальная несогласованность:
+- combatStore рассчитывает боевые характеристики с фактической расой активного персонажа.
+- getForagingAttributeSnapshot() в domain/professions/foraging.ts вызывает computeAttributeSnapshot({ state, raceId: 'human' }) жёстко с human. Это может намеренно исключать расовые бонусы из профессии, но в коде не найдено объяснение. Нужно подтвердить дизайн: либо профессии получают race-specific stats, либо это явно зафиксированное правило.
+
+Рекомендация: один XP application service для combat / dangerous / profession / quest / offline; source rates и intuition factor должны применяться централизованно, а не параллельными формулами в combatStore и gameStore.
