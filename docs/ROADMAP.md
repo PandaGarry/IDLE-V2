@@ -379,4 +379,67 @@ The proof is accepted only after a clean install, typecheck and focused tests pa
 
 ### Next concrete step
 
-Run the new GitHub Actions workflow on the updated PR branch. Fix only concrete compiler/test failures, generate and commit the pnpm lockfile from the successful environment, then add a PostgreSQL repository adapter and integration test as the next separate slice. Do not expand into the full map editor, CMS admin UI or broad gameplay systems until this gate is green.
+Harden the repository/idempotency contract first, then implement PostgreSQL only after the contract and regression tests are stable. Do not expand into the full map editor, CMS admin UI or broad gameplay systems until the persistence and recovery gates are green.
+
+
+## Core hardening T3 — 2026-12-21
+
+**Priority: correctness and reliability before new gameplay scope.** This plan supersedes any earlier roadmap wording that suggests adding CMS, map editor or more domain features immediately after the first proof.
+
+### Current refinement slice
+
+- [x] Found and fixed historical-snapshot replay behavior: idempotency receipts now store the command outcome, not a stale full-world snapshot.
+- [x] Made repository commit outcomes explicit: committed / duplicate / conflict.
+- [x] Added recovery of an identical concurrent request through its committed receipt.
+- [x] Added regression tests for latest-state replay and simulated duplicate-commit race.
+- [ ] Run the focused CI gate on the updated head; record exact SHA and results.
+- [ ] Review whether world state and player inventory have appropriate aggregate ownership before PostgreSQL schema design.
+
+### T3.1 — Domain and repository contract
+
+- [ ] Define aggregate boundaries and transaction ownership.
+- [ ] Define idempotency-key scope, retention and replay semantics.
+- [ ] Define optimistic concurrency and bounded retry behavior.
+- [ ] Validate persisted world-state invariants at repository boundaries.
+- [ ] Test defensive copies, invalid state, duplicate receipts, stale versions and concurrent conflicts.
+- **Exit:** the domain contract is precise and testable without knowing the database implementation.
+
+### T3.2 — PostgreSQL adapter
+
+- [ ] Select a maintained PostgreSQL driver after checking Node 22 support, security, license and maintenance.
+- [ ] Design minimal schema and constraints for world state, resource nodes, player inventory and idempotency receipts.
+- [ ] Implement atomic transactions for world version check, resource decrement, inventory increment and receipt insertion.
+- [ ] Define lock ordering and bounded retry for deadlocks/serialization failures.
+- [ ] Add PostgreSQL integration tests in CI using an isolated ephemeral database.
+- **Exit:** atomicity, rollback, duplicate replay, two-player operations and last-resource contention pass against real PostgreSQL.
+
+### T3.3 — Failure and recovery
+
+- [ ] Test failure before commit, rollback during transaction and lost response after commit.
+- [ ] Test process restart and receipt persistence.
+- [ ] Verify retries never duplicate rewards or lose inventory updates.
+- **Exit:** recovery behavior is deterministic and documented.
+
+### T3.4 — Invariants and measured performance
+
+- [ ] Add property/invariant tests: non-negative resources and inventory, monotonic version, one effect per idempotency key.
+- [ ] Establish representative benchmark cases after correctness is green.
+- [ ] Record throughput, latency and contention baseline before optimizing.
+- **Exit:** measured bottlenecks and accepted operating envelope are known; no speculative infrastructure.
+
+### T3.5 — Authenticated API boundary
+
+- [ ] Add a minimal transport adapter only after persistence contracts stabilize.
+- [ ] Validate all untrusted request data at runtime.
+- [ ] Inject actor identity from real server authentication; never trust client identity/capability/permission fields.
+- [ ] Test auth, authorization, stale commands, duplicate requests and error mapping.
+- **Exit:** client-to-domain path is tested without moving game rules into transport/UI.
+
+### Work discipline and non-goals
+
+- One T3 slice at a time; acceptance criteria and regression tests precede implementation.
+- One focused CI run per meaningful slice; fix observed failures, then rerun affected gates.
+- No blanket rewrites, speculative abstractions, generic framework expansion or repeated full audits.
+- No additional gameplay capabilities, CMS admin UI, map editor, Redis, queues, microservices or distributed simulation until the relevant foundation gates pass.
+- Optimize only measured hot paths; correctness, data integrity and clear ownership come first.
+- main remains untouched; PR #1 remains Draft until explicitly authorized otherwise.
