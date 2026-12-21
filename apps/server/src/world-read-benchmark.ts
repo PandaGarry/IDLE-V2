@@ -89,8 +89,12 @@ try {
 
   const report = {
     benchmark: "idle-v2-bounded-world-read-v1",
-    node: process.version,
-    postgres: postgresVersion,
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      architecture: process.arch,
+      postgres: postgresVersion,
+    },
     dataset: {
       resourceNodes: NODE_COUNT,
       playerInventories: PLAYER_COUNT,
