@@ -391,8 +391,9 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 - [x] Found and fixed historical-snapshot replay behavior: idempotency receipts now store the command outcome, not a stale full-world snapshot.
 - [x] Made repository commit outcomes explicit: committed / duplicate / conflict.
 - [x] Added recovery of an identical concurrent request through its committed receipt.
+- [x] CI verified both new regression tests; 9 tests passed, 0 failed on the recorded code commit.
 - [x] Added regression tests for latest-state replay and simulated duplicate-commit race.
-- [ ] Run the focused CI gate on the updated head; record exact SHA and results.
+- [x] Focused CI gate passed on code commit `8f400f8ca8bd6ee06ed70927e48af0265a609f26`: frozen install, typecheck, build, 9/9 tests. Evidence: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858097204
 - [ ] Review whether world state and player inventory have appropriate aggregate ownership before PostgreSQL schema design.
 
 ### T3.1 — Domain and repository contract
