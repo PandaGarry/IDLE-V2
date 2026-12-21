@@ -60,7 +60,7 @@ test("stale, forged, unsupported and unauthenticated requests are rejected", () 
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
   assert.throws(() => app.executeInteraction(interaction.id, actor, {
-    targetId: interaction.targetId, expectedTargetVersion: 0, idempotencyKey: "stale",
+    targetId: interaction.targetId, expectedTargetVersion: 2, idempotencyKey: "stale",
   }), /STALE_TARGET_VERSION/);
   assert.throws(() => app.executeInteraction("interaction.not-published", actor, {
     targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "forged",
