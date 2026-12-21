@@ -109,7 +109,9 @@ try {
   const fixtureStartedAt = performance.now();
   await pool.query(
     `INSERT INTO world_resource_node (id, kind, remaining, version)
-     SELECT $1 || '-node-' || value::text, 'tree', 20000, 1
+     SELECT $1 || '-node-' || value::text,
+            CASE WHEN value % 2 = 0 THEN 'tree' ELSE 'berry-bush' END,
+            20000, 1
        FROM generate_series(1, $2) AS series(value)`,
     [prefix, NODE_COUNT],
   );
