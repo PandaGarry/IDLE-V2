@@ -1,6 +1,69 @@
 # Технологическая архитектура IDLE-V2
 
-Статус: архитектурное направление APPROVED FOR PLANNING; конкретные библиотеки и версии остаются кандидатами до совместимого proof-of-concept. Дата актуализации: 2026-12-21.
+Статус: архитектурное направление APPROVED FOR PLANNING; конкретные библиотеки и версии остаются кандидатами до совместимого proof-of-concept. Дата актуализации: 2026-12-22.
+
+
+## Решение о greenfield backend/client proof — Nakama + Godot (2026-12-22)
+
+**Статус: APPROVED FOR ISOLATED FULL-STACK PROOF; NOT APPROVED FOR PRODUCTION OR GLOBAL STACK MIGRATION.** На отдельной ветке `experiment/nakama-godot-cms` Nakama проверяется как возможный основной game backend для greenfield IDLE-RPG, а Godot 4.x — как игровой клиент. Этот эксперимент намеренно не зависит от существующего Fastify/Game Core и не должен подстраиваться под его текущие ограничения. Существующий код сохраняется как независимый baseline/reference; никаких удалений или миграций в рамках proof.
+
+Причина пересмотра: предыдущее решение в пользу Colyseus оценивало realtime framework относительно уже созданного PostgreSQL/Fastify ядра, а не сравнивало платформы с чистого листа. Для долгосрочной online RPG Nakama заслуживает проверки как более широкий game backend: accounts/sessions, server runtime, storage, social primitives, realtime/multiplayer, matchmaking, groups, chat, notifications and leaderboards. Colyseus остаётся специализированным realtime-кандидатом и не входит в этот proof.
+
+Официальные актуальные источники, проверенные 2026-12-22:
+- Nakama overview/features: https://heroiclabs.com/docs/nakama/getting-started/
+- Docker Compose local setup: https://heroiclabs.com/docs/nakama/getting-started/install/docker/
+- Storage Engine and ownership/version semantics: https://heroiclabs.com/docs/nakama/concepts/storage/
+- TypeScript server runtime and sandbox constraints: https://heroiclabs.com/docs/nakama/server-framework/typescript-runtime/
+- Godot 4 client SDK: https://heroiclabs.com/docs/nakama/client-libraries/godot/
+- Authentication: https://heroiclabs.com/docs/authentication/
+- Server-authoritative multiplayer: https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/
+- Database architecture: https://heroiclabs.com/docs/nakama/getting-started/architecture/
+
+Important architectural constraints to test, not assume away:
+1. Nakama Storage Engine is optimized for owned JSON objects and access permissions. Official guidance discourages custom SQL and custom tables. The proof must test versioned writes, concurrent commands, ownership and idempotency using supported APIs before deciding whether it can safely own character/inventory/world state.
+2. Nakama's TypeScript runtime runs in a sandboxed JS VM, compiles to ES5 and cannot access the filesystem/OS. Domain logic and content loading must respect this runtime model; ordinary Node packages/APIs cannot be assumed available inside server modules.
+3. Nakama supports PostgreSQL-wire-compatible databases; CockroachDB is described as the canonical distributed configuration. Pin and verify an exact supported local DB/server version in the proof; do not make an unsupported claim that any PostgreSQL configuration is production-certified.
+4. Nakama authentication becomes the proof's identity boundary. The Godot client must never choose trusted account/character ownership or reward values. Use server-derived user identity and server-side RPC validation.
+5. Nakama is a platform, not a prebuilt RPG domain. Our world rules, item/economy invariants, activities, content schemas, offline policy and balance remain our responsibility.
+
+### Test ownership boundaries
+
+| Concern | Owner in proof |
+|---|---|
+| Login/session/account ID | Nakama authentication/session |
+| Authoritative game commands and validation | Nakama TypeScript runtime RPC |
+| Durable player aggregate and idempotency receipts | Nakama Storage Engine, server-only writes |
+| Realtime presence/social capability | Nakama built-in services; exercise only a bounded presence check |
+| Presentation, input, scene/UI | Godot 4.x + official Nakama Godot SDK |
+| Content authoring/drafts/RBAC | CMS candidates (Payload 4 beta and Strapi 5 Community, same fixtures/gates) |
+| Content schema validation, canonical hash and immutable version | Existing independent TypeScript content compiler, adapted only where necessary |
+| Published content delivery to game runtime | Versioned bundle import/delivery adapter; never live CMS queries in gameplay commands |
+| Legacy Fastify/Game Core | Baseline/reference only; not a dependency of the greenfield proof |
+
+### Bounded game scenario
+
+Non-canon test fixture based on the established opening: a new traveler reaches the outskirts of Вороний Брод / the дальняя ложа, creates one adventurer, visits a nearby woodland clearing, gathers a small amount of a common resource from a CMS-authored node, returns to the lodge and sees the result persist after logout/relogin. The fixture must be explicitly marked TEST CONTENT and must not silently add world canon.
+
+Required player journey:
+1. Godot client authenticates through Nakama and receives a server-issued session.
+2. Player creates/loads a single character profile; server enforces one character for this test account.
+3. Client downloads an immutable published content bundle and renders the test location, resource node and localized text.
+4. Player sends a gather intent with a unique command ID and node ID only; it does not send authoritative reward quantities or item values.
+5. Nakama RPC resolves authenticated user, validates content version/node availability/range/tool/limits, computes the reward server-side and applies an idempotent version-checked storage update.
+6. Godot renders the authoritative response and updated inventory/node state.
+7. Logout/relogin and server restart preserve the player aggregate; duplicate command retry does not duplicate rewards; forged IDs/reward values are rejected.
+8. CMS publishes a changed node label or bounded yield configuration as a new immutable content version; client/runtime consumes the new version without requiring a CMS connection during gameplay.
+9. Optional second client verifies presence/online visibility, but presence is not a blocker for the core persistence loop.
+
+### CMS integration gate
+
+Keep the repository's existing equal bounded CMS comparison: Payload 4 beta and Strapi 5 Community must use the same content model, fixtures, CMS-01..18 matrix and immutable export contract. Payload 3 stable remains fallback only under the existing hard-gate rule. The selected candidate must author Region/Location/ResourceNode/Item/Locale/Asset test content, reject invalid references/locales/weights/assets, export a deterministic bundle, and support rollback. Do not let CMS execute gameplay logic or mutate player state.
+
+### Exit criteria and decision
+
+The proof is successful only if a clean local environment can start all services, a real Godot client can complete the full journey, player state survives restart/relogin, server authority/idempotency/security negative cases pass, CMS changes produce a new validated content bundle consumed by the client/runtime, and the operational footprint is documented. Also record friction: Godot SDK compatibility, Nakama TypeScript runtime constraints, storage/query limitations, database support, admin UX, deployment/backup/upgrade complexity and license. If the core loop requires extensive workarounds or storage semantics cannot satisfy game invariants, reject Nakama before building the full game on it.
+
+This decision supersedes the Colyseus selection **only within this isolated greenfield experiment**. It does not globally approve Nakama, delete the Colyseus research, replace the existing verified core, or authorize a production migration. No merge to main without explicit owner approval.
 
 ## Назначение и архитектурная позиция
 
@@ -15,14 +78,14 @@ IDLE-V2 проектируется как постоянный общий игр
 | Область | Кандидат / направление | Статус и условие |
 |---|---|---|
 | Язык и типизация | TypeScript strict | Целевое направление; контракты проверяются compile-time и runtime |
-| Игровой клиент | React + Vite | Кандидат; UI не владеет авторитетными правилами |
+| Игровой клиент | Godot 4.x | Целевой кандидат для полноценного игрового клиента; runtime/visual QA обязателен на локальном ПК |
 | Административная платформа | Payload CMS 4 | Целевое направление; beta только изолированный POC, production после stable/security gates |
-| Серверное приложение | Node.js + Fastify 5.12.10 | Fastify 5.12.10 pinned for the T3.5 HTTP API proof; production deployment still requires auth, lifecycle, rate-limit and load gates |
+| Игровой backend | Nakama 3.x + TypeScript server runtime | APPROVED FOR ISOLATED GREENFIELD PROOF ONLY; проверить как возможную платформенную основу вместо самостоятельной реализации backend primitives |
 | Workspace | pnpm workspaces | Кандидат для модульного монорепозитория |
-| Авторитетные данные | PostgreSQL | Целевая реляционная БД; схема с явным владением доменов |
+| Persistent storage | Nakama Storage Engine backed by PostgreSQL-compatible DB | Проверить ownership/permissions/versioning/atomicity; не создавать конкурирующие игровые таблицы без подтверждённой необходимости |
 | Пространственные данные | PostGIS | Кандидат после пространственного proof-of-concept |
 | Game DB access | Direct parameterized SQL via `pg` for the T3.2 authoritative transaction proof; Drizzle remains a candidate for bounded data-access needs | `pg` adapter proof verified; ORM adoption and migration runner remain separate decisions |
-| Аутентификация | Provider-neutral authenticator port; Better Auth remains a candidate | HTTP boundary requires an injected authenticator; no identity provider/session system selected or production-integrated yet |
+| Аутентификация | Nakama account/session for the isolated proof | Не дублировать Better Auth в тестовом пути; внешние identity providers/account linking оценивать отдельно после proof |
 | Runtime validation | Zod 4.6.7 | Pinned for strict HTTP request validation; content compiler schemas remain separately owned |
 | UI state | Zustand или эквивалент | Только presentation state; не источник игровых правил |
 | Server/cache state | TanStack Query или эквивалент | Только серверные проекции/кэш |
