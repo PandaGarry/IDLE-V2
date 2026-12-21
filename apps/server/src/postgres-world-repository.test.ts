@@ -105,6 +105,64 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(emptyProjection.inventory, undefined);
     });
 
+    await t.test("counter exhaustion rolls back resource, inventory and receipt changes", async () => {
+      const maximum = Number.MAX_SAFE_INTEGER;
+
+      await t.test("resource version cannot overflow", async () => {
+        await reset([{ id: "node-version-limit", kind: "tree", remaining: 2, version: maximum }]);
+        await assert.rejects(
+          gatherResource(repository, command("player-version-limit", "node-version-limit", "version-limit", maximum)),
+          /WORLD_VERSION_EXHAUSTED/,
+        );
+        const node = await repository.readResourceNode("node-version-limit");
+        assert.equal(node?.remaining, 2);
+        assert.equal(node?.version, maximum);
+        assert.equal(await repository.getReceipt("version-limit"), undefined);
+      });
+
+      await t.test("inventory aggregate version cannot overflow", async () => {
+        await reset([{ id: "node-inventory-version-limit", kind: "tree", remaining: 2, version: 1 }]);
+        await pool.query(
+          "INSERT INTO player_inventory (player_id, version) VALUES ($1, $2)",
+          ["player-inventory-version-limit", maximum],
+        );
+        await assert.rejects(
+          gatherResource(repository, command("player-inventory-version-limit", "node-inventory-version-limit", "inventory-version-limit")),
+          /INVENTORY_VERSION_EXHAUSTED/,
+        );
+        const node = await repository.readResourceNode("node-inventory-version-limit");
+        const projection = await repository.readGatherState("node-inventory-version-limit", "player-inventory-version-limit");
+        assert.equal(node?.remaining, 2);
+        assert.equal(node?.version, 1);
+        assert.equal(projection.inventory?.version, maximum);
+        assert.deepEqual(projection.inventory?.items, {});
+        assert.equal(await repository.getReceipt("inventory-version-limit"), undefined);
+      });
+
+      await t.test("inventory item quantity cannot overflow", async () => {
+        await reset([{ id: "node-item-limit", kind: "tree", remaining: 2, version: 1 }]);
+        await pool.query(
+          "INSERT INTO player_inventory (player_id, version) VALUES ($1, 0)",
+          ["player-item-limit"],
+        );
+        await pool.query(
+          "INSERT INTO player_inventory_item (player_id, item_id, quantity) VALUES ($1, $2, $3)",
+          ["player-item-limit", "item.wood", maximum],
+        );
+        await assert.rejects(
+          gatherResource(repository, command("player-item-limit", "node-item-limit", "item-limit")),
+          /INVENTORY_QUANTITY_EXHAUSTED/,
+        );
+        const node = await repository.readResourceNode("node-item-limit");
+        const projection = await repository.readGatherState("node-item-limit", "player-item-limit");
+        assert.equal(node?.remaining, 2);
+        assert.equal(node?.version, 1);
+        assert.equal(projection.inventory?.version, 0);
+        assert.equal(projection.inventory?.items["item.wood"], maximum);
+        assert.equal(await repository.getReceipt("item-limit"), undefined);
+      });
+    });
+
     await t.test("independent resource nodes commit concurrently", async () => {
       await reset([
         { id: "node-a", kind: "tree", remaining: 2, version: 1 },
