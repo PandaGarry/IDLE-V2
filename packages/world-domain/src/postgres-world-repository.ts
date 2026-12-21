@@ -44,7 +44,10 @@ export class PostgresWorldRepository implements WorldRepository {
 
   async read(): Promise<WorldState> {
     const client = await this.pool.connect();
+    let transactionOpen = false;
     try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      transactionOpen = true;
       const [nodesResult, inventoriesResult, itemsResult] = await Promise.all([
         client.query("SELECT id, kind, remaining, version FROM world_resource_node ORDER BY id"),
         client.query("SELECT player_id, version FROM player_inventory ORDER BY player_id"),
@@ -76,7 +79,18 @@ export class PostgresWorldRepository implements WorldRepository {
       }
       const state: WorldState = { nodes, inventories };
       assertValidWorldState(state);
+      await client.query("COMMIT");
+      transactionOpen = false;
       return structuredClone(state);
+    } catch (error) {
+      if (transactionOpen) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          // Preserve the original read failure.
+        }
+      }
+      throw error;
     } finally {
       client.release();
     }
