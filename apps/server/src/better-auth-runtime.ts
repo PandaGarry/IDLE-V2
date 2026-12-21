@@ -83,6 +83,10 @@ export async function startBetterAuthRuntime(options: BetterAuthRuntimeOptions) 
         resolvePlayerId: options.resolvePlayerId,
       }),
       handler: createBetterAuthHttpHandler(auth, options.baseURL),
+      async isTrustedOrigin(origin: string): Promise<boolean> {
+        const context = await auth.$context;
+        return context.isTrustedOrigin(origin);
+      },
       async health(): Promise<boolean> {
         try {
           await pool.query("SELECT 1");
