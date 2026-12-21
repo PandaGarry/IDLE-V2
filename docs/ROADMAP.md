@@ -127,28 +127,29 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 2. **Bounded gameplay read models.** `WorldRepository` now exposes `readResourceNode` and `readGatherState`; the latter returns one node and one player's inventory from a single REPEATABLE READ snapshot. Interaction discovery and execution no longer request the full-world snapshot. `read()` is retained for diagnostics/admin proof only. Tests explicitly fail if gameplay paths call it, and PostgreSQL tests verify targeted projections and missing-record behavior. Initial bounded-read commit `7f5491b357c643255da12738ef351434eca780ed`; follow-up regression commit `efca8de98603095672c3fbc70e724367ee567cd7`; PostgreSQL 19 GitHub Actions run [50866071913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866071913). Strict typecheck, build and **33 tests passed, 0 failed, 0 skipped**. The follow-up proves an idempotent receipt still replays after its target has been retired, while returning the current inventory projection. Test files sharing the CI PostgreSQL database run serially.
 
-**T3.4 diagnostic benchmark — EXECUTED FOUR TIMES (informational only).** The isolated `pnpm bench:world` harness ran against disposable PostgreSQL 19.0 databases on Node v22.24.0 / Ubuntu GitHub Actions runners:
+**T3.4 diagnostic benchmark — EXECUTED FIVE TIMES (informational only).** The isolated `pnpm bench:world` harness ran against disposable PostgreSQL 19.0 databases on Node v22.24.0 / Ubuntu GitHub Actions runners:
 - [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), initial read/independent-write baseline.
 - [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750), refined fixture cleanup and resource-kind handling.
 - [50867113338](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867113338), first same-node and shared-inventory contention workloads.
-- [50867426218](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867426218), contention retry counters added; benchmark code commit `6464577cefd90d68cb22bded12145e2f9f5c102f`.
+- [50867426218](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867426218), contention retry counters.
+- [50867854028](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867854028), exact-prefix cleanup verification and repeat contention workload; code commit `d83e3df6c35fab0e8b2fd894c93b6e033a0c3f37`.
 
-The dataset contained 5,000 resource nodes, 500 player inventories and 10,000 inventory items; pool max 12. Read tests used 10 full snapshots and 250 samples per targeted projection. Write tests used 800 operations across 8 workers.
+Each run used 5,000 resource nodes, 500 player inventories, 10,000 inventory items and pool max 12. Read tests used 10 full snapshots and 250 samples per targeted projection. Write tests used 800 operations across 8 workers.
 
-| Operation | p50 | p95 | p99 | Throughput |
+| Operation | p50 across runs | p95 across runs | p99 across runs | Throughput across runs |
 |---|---:|---:|---:|---:|
-| Full-world diagnostic snapshot (four-run range) | 71–134 ms | 79–145 ms | 79–145 ms | 7.4–13.8/s |
-| Targeted resource-node read (four-run range) | 0.129–0.305 ms | 0.211–0.372 ms | 0.269–0.439 ms | 3,145–6,766/s |
-| Node + player-inventory projection (four-run range) | 0.476–1.039 ms | 0.719–1.206 ms | 0.934–1.503 ms | 926–1,770/s |
-| Independent-node gather transactions (four-run range) | 4.696–9.093 ms | 9.598–16.462 ms | 12.993–20.182 ms | 797–1,465/s |
-| Eight workers contending on one resource node (latest run) | 35.458 ms | 156.260 ms | 247.981 ms | 151.81/s |
-| Eight workers updating one inventory aggregate across distinct nodes (latest run) | 10.790 ms | 27.075 ms | 38.816 ms | 601.45/s |
+| Full-world diagnostic snapshot | 71–134 ms | 79–145 ms | 79–145 ms | 7.4–13.8/s |
+| Targeted resource-node read | 0.129–0.305 ms | 0.211–0.372 ms | 0.269–0.439 ms | 3,145–6,766/s |
+| Node + player-inventory projection | 0.476–1.039 ms | 0.719–1.206 ms | 0.934–2.650 ms | 926–1,770/s |
+| Independent-node gather transactions | 4.696–9.093 ms | 9.598–34.729 ms | 12.993–171.585 ms | 464–1,465/s |
+| Eight workers contending on one resource node (two runs) | 25.7–35.5 ms | 156–236 ms | 248–424 ms | 130.8–151.8/s |
+| Eight workers updating one inventory aggregate across distinct nodes (two runs) | 7.0–10.8 ms | 27.1–32.5 ms | 38.8–140.9 ms | 572.6–601.5/s |
 
-In the latest same-node workload, 800 successful gathers required 5,936 attempts: 5,136 optimistic-conflict retries, 7.42 attempts per success on average, and a maximum of 50 attempts for one operation. This is an intentionally aggressive immediate-retry stress workload, not a proposed player-client retry policy. It shows that a hot node is a serialization hotspot; production interaction handling must refresh/revalidate state and use a bounded backoff/retry policy rather than spin.
+Across the two same-node stress runs, 800 successful gathers required 5,899–5,936 attempts: 5,099–5,136 optimistic-conflict retries, 7.37–7.42 attempts per success on average, and 50–51 maximum attempts for one operation. This is an intentionally aggressive immediate-retry stress workload, not a proposed player-client retry policy. It confirms a hot resource node is a serialization hotspot; production interaction handling must refresh/revalidate state and use a bounded backoff/retry policy rather than spin.
 
-Shared-inventory contention is also measurable because eight workers update one player's aggregate across distinct nodes. These are diagnostic shared-runner measurements, not production capacity, SLOs or acceptance thresholds. Runner hardware is uncontrolled and ranges are not confidence intervals. Mixed production workloads, network distance, sustained load and production hardware remain unmeasured.
+The wide spread across shared CI runs demonstrates why these values are diagnostic only: runner hardware and concurrent load are uncontrolled, and the ranges are not confidence intervals. Do not derive production capacity, SLOs or acceptance thresholds from them. Mixed production workloads, network distance, sustained load and production hardware remain unmeasured.
 
-The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench` or `-bench`; it refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs and cleans up only its own fixtures. Dataset sizes, sample counts and write concurrency are configurable.
+The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench` or `-bench`; it refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs, deletes only its own prefix and verifies fixture cleanup. Dataset sizes, sample counts and write concurrency are configurable.
 
 **Counter-overflow invariants — VERIFIED.** Code/test commit `3f1dbc29dd633017d1476fcf8433580fc56ac606`; PostgreSQL 19 CI run [50867525733](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867525733). Strict typecheck, build and **37 tests passed, 0 failed, 0 skipped**. Application/domain boundaries reject unsafe version numbers; resource-node versions, player-inventory aggregate versions and item quantities cannot overflow JavaScript safe integers. Both in-memory and PostgreSQL adapters reject exhausted counters before exposing a partial result; PostgreSQL integration tests prove the resource update, inventory update and idempotency receipt all roll back together when an inventory counter is exhausted.
 
