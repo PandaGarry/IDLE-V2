@@ -94,6 +94,24 @@ jobs:
           done
           docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cms
           exit 1
+      - name: Install Godot 4.8 and pinned Nakama SDK
+        run: |
+          mkdir -p /tmp/godot-bin /tmp/nakama-sdk
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          curl --fail --location --retry 3 https://github.com/heroiclabs/nakama-godot/archive/refs/tags/v3.4.0.zip -o /tmp/nakama-sdk.zip
+          unzip -q /tmp/nakama-sdk.zip -d /tmp/nakama-sdk
+          SDK_ADDON="$(find /tmp/nakama-sdk -type d -name com.heroiclabs.nakama -print -quit)"
+          test -n "$SDK_ADDON"
+          mkdir -p experiments/nakama-stack/godot/addons
+          cp -a "$SDK_ADDON" experiments/nakama-stack/godot/addons/com.heroiclabs.nakama
+          chmod +x /tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
+
+      - name: Import and launch Godot client headlessly
+        run: |
+          GODOT=/tmp/godot-bin/Godot_v4.8-stable_linux.x86_64
+          "$GODOT" --headless --editor --path experiments/nakama-stack/godot --quit
+          "$GODOT" --headless --path experiments/nakama-stack/godot --quit-after 2
       - name: Run CMS-to-Nakama gameplay smoke
         run: |
           docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms node /app/scripts/stack-smoke.cjs
