@@ -14,6 +14,30 @@ test("published content exposes only interactions supported by the target object
   assert.deepEqual(await app.discoverInteractions("missing"), []);
 });
 
+test("gameplay interaction paths never request a full-world snapshot", async () => {
+  const backing = new InMemoryWorldRepository({
+    nodes: { "node.oak": { id: "node.oak", kind: "tree", remaining: 2, version: 1 } },
+    inventories: {},
+  });
+  const boundedRepository: WorldRepository = {
+    read: async () => { throw new Error("FULL_WORLD_SNAPSHOT_USED_ON_GAMEPLAY_PATH"); },
+    readResourceNode: (targetId) => backing.readResourceNode(targetId),
+    readGatherState: (targetId, playerId) => backing.readGatherState(targetId, playerId),
+    getReceipt: (key) => backing.getReceipt(key),
+    commitGather: (command) => backing.commitGather(command),
+  };
+  const app = createGameApplication({ repository: boundedRepository });
+  const [interaction] = await app.discoverInteractions("node.oak");
+  assert.ok(interaction);
+  const result = await app.executeInteraction(interaction.id, actor, {
+    targetId: interaction.targetId,
+    expectedTargetVersion: interaction.targetVersion,
+    idempotencyKey: "bounded-read",
+  });
+  assert.equal(result.current.node?.remaining, 1);
+  assert.equal(result.current.inventory?.items["item.wood"], 1);
+});
+
 test("authoritative command changes world and the authenticated player's inventory", async () => {
   const app = createGameApplication();
   const [interaction] = await app.discoverInteractions("node.oak-01");
