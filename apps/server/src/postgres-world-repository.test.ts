@@ -176,7 +176,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         const secondRepository = new PostgresWorldRepository(restartedPool);
         const retry = await gatherResource(secondRepository, request);
         assert.equal(retry.replayed, true);
-        assert.equal(retry.current.node?."node-restart"?.remaining, 1);
+        assert.equal(retry.current.node?.remaining, 1);
         assert.equal(retry.current.inventory?.items["item.wood"], 1);
       } finally {
         await restartedPool.end();
@@ -208,7 +208,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         expectedTargetVersion: 1, idempotencyKey: "process-restart-key",
       });
       assert.equal(retry.replayed, true);
-      assert.equal(retry.current.node?."node-process-restart"?.remaining, 1);
+      assert.equal(retry.current.node?.remaining, 1);
       assert.equal(retry.current.inventory?.items["item.wood"], 1);
     });
 
@@ -229,7 +229,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(stateAfterDisconnect.nodes["node-disconnect"?.remaining, 2);
       assert.equal(stateAfterDisconnect.nodes["node-disconnect"?.version, 1);
       const retry = await gatherResource(repository, command("disconnect-player", "node-disconnect", "after-disconnect"));
-      assert.equal(retry.current.node?."node-disconnect"?.remaining, 1);
+      assert.equal(retry.current.node?.remaining, 1);
       assert.equal(retry.current.inventory?.items["item.wood"], 1);
     });
 
@@ -305,7 +305,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       await assert.rejects(gatherResource(responseLostRepository, request), /simulated response loss/);
       const retry = await gatherResource(repository, request);
       assert.equal(retry.replayed, true);
-      assert.equal(retry.current.node?."node-lost-response"?.remaining, 1);
+      assert.equal(retry.current.node?.remaining, 1);
       assert.equal(retry.current.inventory?.items["item.wood"], 1);
     });
   } finally {
