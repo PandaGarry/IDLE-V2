@@ -142,7 +142,7 @@ export function createGameHttpServer(options: {
   }
 
   server.addHook("onRequest", async (request, reply) => {
-    const routePath = request.url.split("?")[0];
+    const routePath = request.url.split("?")[0] ?? "";
     if (routePath === "/healthz" || routePath.startsWith("/api/auth/")) return;
     const actor = await authenticate(request.headers);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
