@@ -6,7 +6,7 @@ export type AuthenticatedGameServerRuntimeOptions = Omit<
   GameServerRuntimeOptions,
   "authenticate" | "authHandler" | "isTrustedOrigin" | "additionalHealthCheck"
 > & Readonly<{
-  betterAuth: Omit<BetterAuthRuntimeOptions, "connectionString" | "onPoolError">;
+  betterAuth: Omit<BetterAuthRuntimeOptions, "connectionString" | "onPoolError" | "resolvePlayerId">;
 }>;
 
 export async function startAuthenticatedGameServerRuntime(
