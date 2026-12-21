@@ -14,8 +14,8 @@ const PLAYER_COLLECTION = "players";
 const PLAYER_KEY = "state";
 const WORLD_COLLECTION = "world";
 const WORLD_KEY = "nodes";
-const BERRY_NODE_ID = "node.woodland.berry-patch";
-const CONTENT_VERSION = "test-content-v1";
+const BERRY_NODE_ID = "node.berry-patch";
+const CONTENT_VERSION = CONTENT_BUNDLE.contentVersion;
 
 function fail(message: string, code: nkruntime.Codes): nkruntime.Error {
   return { message: message, code: code };
