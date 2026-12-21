@@ -129,6 +129,8 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 T3.4 still needs representative benchmarks of bounded reads and transaction paths, with workload shape and environment recorded; no performance claims or thresholds are approved yet.
 
+**T3.4 benchmark harness — IMPLEMENTED, NOT YET RUN.** Added `pnpm bench:world`, using Node's built-in `perf_hooks` (no runtime dependency) to measure diagnostic full snapshots, targeted resource-node reads, node+inventory projections and bounded gather transactions. The harness requires `BENCH_DATABASE_URL` to point to a fresh dedicated database ending in `_bench`/`-bench`; it refuses non-benchmark or non-empty game-state databases, never truncates existing tables, and removes only its uniquely prefixed fixtures. Dataset sizes, sample counts and write concurrency are configurable. It reports p50/p95/p99, throughput, PostgreSQL and Node versions. First actual execution remains pending; do not cite numbers until run and reviewed.
+
 **T3.5 — Authenticated API boundary — NOT STARTED.** Remains blocked until T3.4 invariants and bounded read/performance gates are complete. Do not expand gameplay scope while these foundation gates are open.
 
 ## Архитектурные ориентиры
