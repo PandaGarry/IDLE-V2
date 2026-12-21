@@ -572,3 +572,23 @@ After the current branch/PR state is reviewed, implement durable account-to-char
 6. Record the exact CI commit and results. Keep production auth/deployment gates separate and do not claim them complete from the ownership proof.
 
 The design decision is now recorded in the Game Design Bible and technical architecture. Implementation status remains pending; the existing Better Auth/HTTP proof and its recorded 55-test CI result are unchanged.
+
+## T3.6 — Account character ownership foundation — IMPLEMENTING
+
+**Owner policy:** one created/playable character per account now; three stable UI slot positions, with slot 1 available and slots 2–3 empty/locked. Future multi-character support remains possible in the schema but is not enabled.
+
+### Implemented in source (runtime verification pending)
+- Added packages/world-domain/migrations/0002_account_characters.sql: game-owned account records, a three-position character slot index, default per-account character limit of one, unique (owner_account_id, slot_index), and a database trigger enforcing the configured limit.
+- Added PostgresCharacterRepository: account-scoped slot projection, transactional character creation under a locked account row, server-side character identity resolution, and a future expansion path when an explicitly changed account limit permits more than one character.
+- Added PostgreSQL integration coverage for first creation, repeated/concurrent creation, account isolation, locked-slot bypass attempts, and a simulated future policy expansion.
+
+**Not yet wired into the authenticated HTTP flow:** account character-list/create endpoints and replacement of the injected Better Auth player resolver with the durable repository remain the next implementation step. The offline simulator does not yet exist; when introduced, it must resolve and settle only the authenticated account's owned character.
+
+**Verification status:** TESTS WRITTEN; not yet run in an execution environment on the current commit. The branch CI result must be checked before calling this slice verified.
+
+### Next
+1. Wire the character repository into the authenticated server runtime and migration set.
+2. Add authenticated account character-slot read/create endpoints; do not accept account or character IDs from request bodies.
+3. Make game-command authentication resolve the durable character owned by the Better Auth account; accounts without a character may create one but cannot execute character gameplay commands.
+4. Extend the composed PostgreSQL E2E test to cover signup → three-slot view → create character → game command → sign-out/revocation.
+5. Run the focused CI gate once, fix observed failures, rerun the affected gate, and record exact run/commit evidence.
