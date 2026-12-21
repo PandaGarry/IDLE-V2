@@ -53,6 +53,41 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 ### Критерий готовности игрового блока
 Блок считается реализованным только когда определены его domain ownership и контракты, есть рабочий пользовательский сценарий, persistence/ошибки/повторы обработаны, данные валидируются, тесты проходят на актуальном commit, а документация отражает фактический статус. DESIGN/APPROVED, CODED, TESTED и VERIFIED — разные статусы.
 
+## Reuse-first engine and framework evaluation
+
+**Статус: EVALUATION REQUIRED — no engine/framework replacement or adoption approved yet.**
+
+The project must not assume that every platform/game-runtime primitive needs to be implemented from scratch. Before expanding the custom runtime, evaluate mature open-source engines and game-backend frameworks against the actual IDLE-RPG requirements. Reuse is preferred when it reduces proven engineering scope without surrendering domain ownership, data portability, security, or long-term maintainability.
+
+### Separate the categories
+- A client/game engine (rendering, scenes, input, animation, audio, UI) is not the same thing as an authoritative game backend.
+- A multiplayer/backend framework (sessions, rooms, realtime state sync, matchmaking, presence, social features) is not automatically a replacement for our domain model, economy, inventory, progression, content pipeline, or persistence guarantees.
+- A general-purpose ECS/runtime library is not automatically a complete game engine or persistent-world architecture.
+- CMS/content authoring and publishing remain separate from runtime execution.
+
+### Initial candidates for evidence-based comparison
+- **Nakama** — evaluate as a game backend for identity/session integration, authoritative logic, realtime/social services, storage and operational model. Verify exact current edition/license and whether its persistence/runtime boundaries fit our existing PostgreSQL/domain architecture.
+- **Colyseus** — evaluate for TypeScript/Node authoritative realtime rooms, state synchronization, matchmaking and reconnection. It may be a focused realtime layer, not necessarily the persistent idle-world core.
+- **Godot** — evaluate only if a native/2D/3D scene-based client is justified. It is a full client engine, not a drop-in replacement for the server-authoritative domain backend.
+- **Phaser** — evaluate for a browser-first 2D presentation/game client if canvas rendering, scenes, input and animation exceed what a conventional React interface should own.
+- **Bevy** — retain as an exploratory option only if a Rust/ECS-heavy simulation or native client becomes a concrete requirement; adopting it would introduce a substantial language/runtime boundary.
+- **Existing IDLE-V2 core** — retain as the baseline comparator; it already contains bounded proofs for authoritative PostgreSQL transactions, idempotency, account/character integration and deterministic content compilation.
+
+### Mandatory evaluation criteria
+1. Functional fit against approved gameplay: persistent shared world, Idle progression, occasional active interaction, one character per account for launch, future extensibility, authoritative state and content-driven world.
+2. Ownership and portability: PostgreSQL/data export, migration strategy, ability to retain our domain contracts and avoid vendor-specific game rules.
+3. Integration cost: TypeScript compatibility, current package/workspace layout, CMS content compiler, authentication boundary, deployment and observability.
+4. Correctness: transaction semantics, idempotency, concurrency, offline/time simulation, deterministic tests, versioning and recovery.
+5. Scalability evidence: documented limits and realistic load tests for our workload; marketing claims are not acceptance evidence.
+6. Security and operations: patch cadence, vulnerability handling, deployment topology, backups, monitoring, upgrades and operational burden.
+7. License and governance: exact license of server/client/console/SDKs and transitive dependencies, contribution model, maintenance activity and release maturity.
+8. Exit cost: ability to replace the candidate without rewriting game-domain logic or losing player data.
+
+### Decision rule
+Do not replace the existing core merely because a framework has more features or benchmarks well in unrelated workloads. Adopt a candidate only when a bounded proof demonstrates a material net benefit, preserves the required domain invariants and data ownership, and passes the same acceptance scenarios as the current baseline. Prefer composing a focused framework around our domain core over replacing the domain core wholesale.
+
+No production dependency, architecture migration, or removal of existing proof code is authorized by this evaluation entry. The selected approach must be recorded here and in the Technical Stack Decision after comparison and proof.
+
 ## Этапы
 
 ### 0. Основа проекта — IN PROGRESS
