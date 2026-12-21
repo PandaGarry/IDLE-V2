@@ -47,6 +47,12 @@ function knownErrorCode(error: unknown): string | undefined {
   return statusByCode[error.message] ? error.message : undefined;
 }
 
+function fastifyStatusCode(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("statusCode" in error)) return undefined;
+  const statusCode = (error as { statusCode?: unknown }).statusCode;
+  return typeof statusCode === "number" ? statusCode : undefined;
+}
+
 export function createGameHttpServer(options: {
   application: GameApplication;
   authenticate: AuthenticateGameRequest;
@@ -57,21 +63,30 @@ export function createGameHttpServer(options: {
     bodyLimit: 16 * 1024,
   });
 
+  server.setNotFoundHandler((_request, reply) =>
+    reply.code(404).send({ error: { code: "NOT_FOUND" } }));
+
   server.setErrorHandler((error, request, reply) => {
     const code = knownErrorCode(error);
-    if (!code) {
-      request.log.error({ err: error }, "Unhandled game API error");
-      return reply.code(500).send({ error: { code: "INTERNAL_ERROR" } });
-    }
-    return reply.code(statusByCode[code]!).send({ error: { code } });
+    if (code) return reply.code(statusByCode[code]!).send({ error: { code } });
+
+    const statusCode = fastifyStatusCode(error);
+    if (statusCode === 400) return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
+    if (statusCode === 413) return reply.code(413).send({ error: { code: "REQUEST_TOO_LARGE" } });
+    if (statusCode === 415) return reply.code(415).send({ error: { code: "UNSUPPORTED_MEDIA_TYPE" } });
+
+    request.log.error({ err: error }, "Unhandled game API error");
+    return reply.code(500).send({ error: { code: "INTERNAL_ERROR" } });
   });
 
   const authenticate = async (
     authorizationHeader: string | undefined,
   ): Promise<AuthenticatedGameActor | undefined> => {
     const actor = await options.authenticate(authorizationHeader);
-    if (!actor || typeof actor.playerId !== "string" || !actor.playerId.trim()) return undefined;
-    return actor;
+    if (!actor || typeof actor.playerId !== "string") return undefined;
+    const playerId = actor.playerId.trim();
+    if (!playerId || playerId.length > 128) return undefined;
+    return Object.freeze({ playerId });
   };
 
   server.get("/v1/world/targets/:targetId/interactions", async (request, reply) => {
