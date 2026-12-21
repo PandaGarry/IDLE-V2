@@ -133,7 +133,13 @@ export class InMemoryWorldRepository implements WorldRepository {
     }
     const node = this.#state.nodes[command.targetId];
     if (!node || node.version !== command.expectedTargetVersion || node.remaining < command.amount) return "conflict";
+    if (node.version >= Number.MAX_SAFE_INTEGER) throw new Error("WORLD_VERSION_EXHAUSTED");
     const inventory = this.#state.inventories[command.playerId] ?? { version: 0, items: {} };
+    if (inventory.version >= Number.MAX_SAFE_INTEGER) throw new Error("INVENTORY_VERSION_EXHAUSTED");
+    const currentItemQuantity = inventory.items[command.itemId] ?? 0;
+    if (currentItemQuantity > Number.MAX_SAFE_INTEGER - command.amount) {
+      throw new Error("INVENTORY_QUANTITY_EXHAUSTED");
+    }
     const nextNode: ResourceNode = Object.freeze({
       ...node, remaining: node.remaining - command.amount, version: node.version + 1,
     });
@@ -165,7 +171,7 @@ async function replay(repository: WorldRepository, receipt: GatherReceipt): Prom
 
 export async function gatherResource(repository: WorldRepository, command: GatherCommand): Promise<GatherResult> {
   if (!command.playerId.trim() || !command.idempotencyKey.trim()) throw new Error("Invalid player or idempotency key");
-  if (!Number.isInteger(command.expectedTargetVersion) || command.expectedTargetVersion < 1) {
+  if (!Number.isSafeInteger(command.expectedTargetVersion) || command.expectedTargetVersion < 1) {
     throw new Error("Invalid expected target version");
   }
   const prior = await repository.getReceipt(command.idempotencyKey);
@@ -177,6 +183,7 @@ export async function gatherResource(repository: WorldRepository, command: Gathe
   const node = await repository.readResourceNode(command.targetId);
   if (!node || node.remaining < 1) throw new Error("RESOURCE_UNAVAILABLE");
   if (node.version !== command.expectedTargetVersion) throw new Error("STALE_TARGET_VERSION");
+  if (node.version >= Number.MAX_SAFE_INTEGER) throw new Error("WORLD_VERSION_EXHAUSTED");
   const expectedKind = command.resourceKind === "wood" ? "tree" :
     command.resourceKind === "berries" ? "berry-bush" : undefined;
   if (!expectedKind || node.kind !== expectedKind) throw new Error("TARGET_NOT_SUPPORTED");
