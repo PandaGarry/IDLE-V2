@@ -82,9 +82,9 @@ export function createGameHttpServer(options: {
   });
 
   const authenticate = async (
-    authorizationHeader: string | undefined,
+    headers: IncomingHttpHeaders,
   ): Promise<AuthenticatedGameActor | undefined> => {
-    const actor = await options.authenticate(authorizationHeader);
+    const actor = await options.authenticate(headers);
     if (!actor || typeof actor.playerId !== "string") return undefined;
     const playerId = actor.playerId.trim();
     if (!playerId || playerId.length > 128) return undefined;
