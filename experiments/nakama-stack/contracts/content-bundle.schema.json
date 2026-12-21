@@ -117,10 +117,11 @@
       "type": "array",
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "nameKey", "maxHp", "attack", "defense", "rewards"],
+        "required": ["id", "nameKey", "locationId", "maxHp", "attack", "defense", "rewards"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "nameKey": { "type": "string" },
+          "locationId": { "$ref": "#/$defs/id" },
           "maxHp": { "type": "integer", "minimum": 1, "maximum": 100000 },
           "attack": { "type": "integer", "minimum": 0, "maximum": 10000 },
           "defense": { "type": "integer", "minimum": 0, "maximum": 10000 },
