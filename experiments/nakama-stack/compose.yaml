@@ -3,26 +3,41 @@ name: idle-nakama-proof
 services:
   cockroach:
     image: cockroachdb/cockroach:v25.4.24
+    entrypoint: ["/bin/sh", "-ec"]
     command:
-      - start-single-node
-      - --insecure
-      - --store=/cockroach/cockroach-data
-      - --sql-addr=0.0.0.0:26257
-      - --advertise-sql-addr=cockroach:26257
-      - --http-addr=0.0.0.0:8080
-    environment:
-      COCKROACH_DATABASE: nakama
+      - |
+        /cockroach/cockroach start --insecure --store=/cockroach/cockroach-data --listen-addr=cockroach:26357 --advertise-addr=cockroach:26357 --sql-addr=cockroach:26257 --advertise-sql-addr=cockroach:26257 --http-addr=0.0.0.0:8080 --join=cockroach:26357 --cache=256MiB --max-sql-memory=256MiB &
+        server_pid=$!
+        trap 'kill "$server_pid" 2>/dev/null || true' EXIT INT TERM
+        ready=0
+        for attempt in $(seq 1 40); do
+          if /cockroach/cockroach init --insecure --host=cockroach:26357 >/tmp/cockroach-init.log 2>&1; then
+            ready=1
+            break
+          fi
+          if /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="SELECT 1" >/dev/null 2>&1; then
+            ready=1
+            break
+          fi
+          sleep 2
+        done
+        if [ "$ready" -ne 1 ]; then
+          cat /tmp/cockroach-init.log
+          exit 1
+        fi
+        /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="CREATE DATABASE IF NOT EXISTS nakama"
+        wait "$server_pid"
     volumes:
       - nakama_dbdata:/cockroach/cockroach-data
     ports:
       - "26257:26257"
       - "8082:8080"
     healthcheck:
-      test: ["CMD", "cockroach", "sql", "--insecure", "--host=localhost:26257", "--execute=SELECT 1"]
+      test: ["CMD", "/cockroach/cockroach", "sql", "--insecure", "--host=localhost:26257", "--execute=SELECT 1"]
       interval: 5s
       timeout: 5s
       retries: 30
-      start_period: 15s
+      start_period: 20s
     restart: unless-stopped
 
   nakama:
