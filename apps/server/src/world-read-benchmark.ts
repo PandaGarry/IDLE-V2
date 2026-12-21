@@ -76,9 +76,9 @@ const prefix = `bench_${randomUUID().replaceAll("-", "")}`;
 const pool = new Pool({ connectionString, max: 12, application_name: "idle-v2-world-repository-benchmark" });
 
 async function cleanup(): Promise<void> {
-  await pool.query("DELETE FROM world_idempotency_receipt WHERE idempotency_key LIKE $1", [`${prefix}%`]).catch(() => undefined);
-  await pool.query("DELETE FROM player_inventory WHERE player_id LIKE $1", [`${prefix}%`]).catch(() => undefined);
-  await pool.query("DELETE FROM world_resource_node WHERE id LIKE $1", [`${prefix}%`]).catch(() => undefined);
+  await pool.query("DELETE FROM world_idempotency_receipt WHERE left(idempotency_key, length($1)) = $1", [`${prefix}%`]).catch(() => undefined);
+  await pool.query("DELETE FROM player_inventory WHERE left(player_id, length($1)) = $1", [`${prefix}%`]).catch(() => undefined);
+  await pool.query("DELETE FROM world_resource_node WHERE left(id, length($1)) = $1", [`${prefix}%`]).catch(() => undefined);
 }
 
 try {
