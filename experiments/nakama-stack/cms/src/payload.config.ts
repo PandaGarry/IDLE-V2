@@ -12,7 +12,7 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 const publishGameContent = {
-  path: '/:id/publish',
+  path: '/game-content/:id/publish',
   method: 'post' as const,
   handler: async (req: any) => {
     const user = req.user as { role?: string } | undefined
