@@ -41,7 +41,7 @@ services:
     command:
       - >
         /nakama/nakama migrate up --database.address nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@cockroach:26257/nakama?sslmode=disable &&
-        exec /nakama/nakama --name idle-nakama-proof --database.address nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@cockroach:26257/nakama?sslmode=disable --logger.level DEBUG --console.username \${NAKAMA_CONSOLE_USER:-admin} --console.password \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env} --session.token_expiry_sec 7200
+        exec /nakama/nakama --name idle-nakama-proof --database.address nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@cockroach:26257/nakama?sslmode=disable --logger.level DEBUG --console.username \${NAKAMA_CONSOLE_USER:-admin} --console.password \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env} --session.token_expiry_sec 7200 --socket.server_key ${NAKAMA_SERVER_KEY:-local-dev-server-key} --session.encryption_key ${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env} --runtime.http_key ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
     ports:
       - "7350:7350"
       - "7351:7351"
