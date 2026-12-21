@@ -579,3 +579,66 @@ The spatial foundation is acceptable only when:
 - tests cover coordinate transforms, boundaries, overlap, relocation, references and publication.
 
 No implementation or runtime verification is implied by this design section.
+
+## Persistent-world operations, campaigns and population fairness
+
+### World topology principle
+
+Treat the game as one persistent logical world, not as a set of independent, disposable player-selected servers. Shared character identity, progression, social membership, market contracts and canonical regional/world history must not fragment merely because runtime capacity is partitioned.
+
+This is a product and domain constraint, not a claim that one physical server can host unlimited concurrency. Runtime may use multiple processes, regional partitions, workers, queues, caches and temporary location instances. Before selecting a topology, define authoritative ownership, cross-region command/event contracts, consistency requirements, partition boundaries, recovery behavior and what state is globally shared. Do not create permanent silo economies as an easy population-balancing shortcut.
+
+### Asynchronous population and newcomer support
+
+The world must remain viable when players arrive at different times and progress at different rates. Avoid designs in which early players permanently monopolize all meaningful resources, political offices, land or content.
+
+Design requirements:
+- onboarding and starter areas remain useful and protected;
+- catch-up paths make current cooperative content reachable without granting instant mastery;
+- veterans retain meaningful prestige and expertise without an unlimited power gap;
+- horizontal progression and social/economic roles remain valuable;
+- essential resources and basic services cannot be permanently monopolized;
+- seasonal resets, if ever introduced, affect only explicitly scoped activities and do not erase persistent character/world identity by default.
+
+### Progression curve constraints
+
+Progression should slow through increasing complexity, preparation, cooperation and mastery, not through arbitrary exponential waiting. Prefer bounded vertical growth and meaningful horizontal expansion. Numeric curves, caps, offline limits, catch-up coefficients and time-to-milestone targets must be designed and tested separately. Avoid permanent power creep and mandatory daily attendance.
+
+### Regional population and economy controls
+
+Use a hybrid model: comparable baseline opportunity for each state plus bounded, needs-based correction for sustained imbalance. Candidate controls include NPC migration, employment and profession contracts, settlement grants, available plots, restoration projects, infrastructure support and regional safety operations. Popular hubs may face natural land and service capacity constraints, while demand and trade remain positive opportunities.
+
+Do not apply blanket income nerfs, climate penalties or invasion pressure solely because a region is popular or underpopulated. NPC migration must use durable conditions such as work, housing, food, safety and services rather than raw concurrent-player counts.
+
+### World invasion campaigns
+
+Treat large invasions as scheduled, telegraphed world campaigns with preparation, multiple fronts, inter-state aid, bounded damage and recovery. A campaign can begin from underground threats or an external landmass; its canonical origin remains a worldbuilding decision.
+
+The authoritative simulation must distinguish:
+- campaign definition and rules authored as versioned content;
+- scheduled campaign instance and its mutable state;
+- regional defense assets and infrastructure state;
+- player contributions and personal rewards;
+- NPC garrisons and baseline defense;
+- outcome, damage ledger, restoration tasks and cooldown state.
+
+CMS authors campaign definitions and supported parameters; the authoritative world simulation owns live campaign state and resolves outcomes. Do not let a CMS outage stop an active campaign. Use immutable published campaign bundles, deterministic/traceable resolution where appropriate, idempotent commands, audit trails and bounded recovery workflows.
+
+Defense must not depend exclusively on concurrent player attendance. NPC garrisons and existing infrastructure provide baseline capability; player preparation and cooperation improve outcomes. Damage must be capped and recoverable. Protect player-owned assets and prevent a single failed event from permanently disabling a region.
+
+Leadership loss and eligibility cooldowns are domain rules, not arbitrary UI flags. Store office terms, eligibility history and campaign outcomes as auditable records. A cooldown applies only to the specified political office/coalition eligibility, never as a ban from ordinary gameplay.
+
+### Validation before implementation
+
+Before a live invasion or government system ships, test:
+- high/low participation and uneven regional populations;
+- players offline during campaign phases;
+- one region falling and aid arriving from neighbors;
+- repeated defeats and recovery affordability;
+- protection of player assets and critical services;
+- idempotency/retries and duplicate contributions;
+- leadership transition and cooldown enforcement;
+- late-arriving players entering an ongoing persistent world;
+- migration and regional incentives under adversarial exploitation.
+
+These are future acceptance requirements, not implemented or verified capabilities.
