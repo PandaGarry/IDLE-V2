@@ -1581,3 +1581,11 @@ Corrections now present in the branch:
 4. Runtime independently recomputes and verifies canonical SHA-256 before accepting a published bundle; the smoke test submits a tampered payload and expects rejection.
 
 The fixes above are implemented in the current branch source, but a new passing workflow run for the corrected head is still required. Do not mark container boot, CMS boot, Godot import, gameplay smoke or restart persistence as passed based on these source changes.
+
+
+### Latest workflow snapshot after fixes (2026-12-22)
+
+- Run #115 `50912814523` (modular runtime registry; prior Cockroach listener config): Compose validation, Nakama TypeScript compile and Nakama image build passed; database readiness was still running in the latest queried snapshot.
+- Run #116 `50912915493` (includes separate Cockroach RPC/SQL ports): Compose validation, Nakama TypeScript compile and Nakama image build passed; isolated databases started and readiness was still running in the latest queried snapshot.
+- The #116 job has not yet reached Nakama startup, Payload startup, Godot import, CMS/gameplay smoke or restart persistence. These gates remain NOT VERIFIED.
+- Cockroach's official networking guide documents the separate SQL/RPC pattern with SQL on 26257 and node traffic on 26258: https://docs.cockroachlabs.com/docs/stable/cockroach-start. The current Compose flags follow that pattern.
