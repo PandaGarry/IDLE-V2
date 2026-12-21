@@ -5,7 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.26.1",
   "engines": {
-    "node": ">=22.14.0"
+    "node": ">=22.14.0",
+    "pnpm": ">=10.26.1"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
