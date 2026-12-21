@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { createGameApplication } from "./game-application.js";
 
-export type AuthenticatedGameActor = Readonly<{ playerId: string }>;
+export type AuthenticatedGameActor = Readonly<{ accountId?: string; playerId?: string }>;
 export type AuthenticateGameRequest = (
   headers: IncomingHttpHeaders,
 ) => Promise<AuthenticatedGameActor | undefined>;
@@ -16,6 +16,11 @@ export type GameAuthHttpRequest = Readonly<{
 }>;
 
 export type GameAuthHttpHandler = (request: GameAuthHttpRequest) => Promise<Response>;
+
+type CharacterAccess = Readonly<{
+  listSlots(accountId: string): Promise<readonly unknown[]>;
+  createCharacter(accountId: string, displayName: string): Promise<unknown>;
+}>;
 
 type GameApplication = Pick<
   ReturnType<typeof createGameApplication>,
@@ -30,6 +35,8 @@ const interactionParamsSchema = z.object({
   interactionId: z.string().trim().min(1).max(128),
 }).strict();
 
+const createCharacterBodySchema = z.object({ displayName: z.string().trim().min(1).max(32) }).strict();
+
 const executeBodySchema = z.object({
   targetId: z.string().trim().min(1).max(128),
   expectedTargetVersion: z.number().int().safe().min(1),
@@ -38,6 +45,7 @@ const executeBodySchema = z.object({
 
 const statusByCode: Readonly<Record<string, number>> = Object.freeze({
   UNAUTHENTICATED: 401,
+  CHARACTER_REQUIRED: 409,
   INVALID_REQUEST: 400,
   INVALID_COMMAND: 400,
   INVALID_GATHER_COMMIT: 400,
@@ -66,6 +74,7 @@ function fastifyStatusCode(error: unknown): number | undefined {
 export function createGameHttpServer(options: {
   application: GameApplication;
   authenticate: AuthenticateGameRequest;
+  characters?: CharacterAccess;
   authHandler?: GameAuthHttpHandler;
   isTrustedOrigin?: (origin: string) => Promise<boolean> | boolean;
   healthCheck?: () => Promise<boolean>;
@@ -96,10 +105,13 @@ export function createGameHttpServer(options: {
     headers: IncomingHttpHeaders,
   ): Promise<AuthenticatedGameActor | undefined> => {
     const actor = await options.authenticate(headers);
-    if (!actor || typeof actor.playerId !== "string") return undefined;
-    const playerId = actor.playerId.trim();
-    if (!playerId || playerId.length > 128) return undefined;
-    return Object.freeze({ playerId });
+    if (!actor) return undefined;
+    const accountId = typeof actor.accountId === "string" ? actor.accountId.trim() : undefined;
+    const playerId = typeof actor.playerId === "string" ? actor.playerId.trim() : undefined;
+    if (accountId !== undefined && (!accountId || accountId.length > 128)) return undefined;
+    if (playerId !== undefined && (!playerId || playerId.length > 128)) return undefined;
+    if (accountId === undefined && playerId === undefined) return undefined;
+    return Object.freeze({ ...(accountId === undefined ? {} : { accountId }), ...(playerId === undefined ? {} : { playerId }) });
   };
 
   const actors = new WeakMap<object, AuthenticatedGameActor>();
@@ -149,9 +161,26 @@ export function createGameHttpServer(options: {
     actors.set(request, actor);
   });
 
+  server.get("/v1/account/characters", async (request, reply) => {
+    const actor = actors.get(request);
+    if (!actor?.accountId) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    if (!options.characters) return reply.code(503).send({ error: { code: "CHARACTER_SERVICE_UNAVAILABLE" } });
+    return { slots: await options.characters.listSlots(actor.accountId) };
+  });
+
+  server.post("/v1/account/characters", async (request, reply) => {
+    const actor = actors.get(request);
+    if (!actor?.accountId) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    if (!options.characters) return reply.code(503).send({ error: { code: "CHARACTER_SERVICE_UNAVAILABLE" } });
+    const body = createCharacterBodySchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
+    return options.characters.createCharacter(actor.accountId, body.data.displayName);
+  });
+
   server.get("/v1/world/targets/:targetId/interactions", async (request, reply) => {
     const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    if (!actor.playerId) return reply.code(409).send({ error: { code: "CHARACTER_REQUIRED" } });
     const params = targetParamsSchema.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
     return options.application.discoverInteractions(params.data.targetId);
@@ -160,6 +189,7 @@ export function createGameHttpServer(options: {
   server.post("/v1/interactions/:interactionId/execute", async (request, reply) => {
     const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    if (!actor.playerId) return reply.code(409).send({ error: { code: "CHARACTER_REQUIRED" } });
 
     const originHeader = request.headers.origin;
     const refererHeader = request.headers.referer;
