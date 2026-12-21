@@ -19,7 +19,7 @@
 - Server-authoritative multiplayer: https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/
 - Database architecture: https://heroiclabs.com/docs/nakama/getting-started/architecture/
 
-Initial proof pins (2026-12-22; not yet runtime-verified): Nakama server 3.43.0; Nakama TypeScript runtime definitions 1.50.0; Godot 4.8 stable; Heroic Labs Godot SDK 3.4.0; PostgreSQL 16.11. The Godot SDK's compatibility with Godot 4.8 is a hard integration check. Do not silently upgrade one component independently; update the compatibility record and rerun the focused gate.
+Initial proof pins (2026-12-22; not yet runtime-verified): Nakama server 3.43.0; Nakama TypeScript runtime definitions 1.50.0; Godot 4.8 stable; Heroic Labs Godot SDK 3.4.0; PostgreSQL 17.12; Nakama runtime build Node.js 22.23.5. The Godot SDK's compatibility with Godot 4.8 is a hard integration check. Do not silently upgrade one component independently; update the compatibility record and rerun the focused gate.
 
 Important architectural constraints to test, not assume away:
 1. Nakama Storage Engine is optimized for owned JSON objects and access permissions. Official guidance discourages custom SQL and custom tables. The proof must test versioned writes, concurrent commands, ownership and idempotency using supported APIs before deciding whether it can safely own character/inventory/world state.
