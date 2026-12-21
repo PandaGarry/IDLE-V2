@@ -1,6 +1,6 @@
 import { CapabilityRegistry } from "../../../packages/game-core/src/capability-registry.js";
 import { compileContent, type AuthoredWorldContent } from "../../../packages/game-content/src/compiler.js";
-import { gatherResource, InMemoryWorldRepository, type GatherCommand, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
+import { gatherResource, InMemoryWorldRepository, type GatherCommand, type GatherResult, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
 
 type GatherInput = Readonly<{ targetId: string; expectedTargetVersion: number; idempotencyKey: string }>;
 type AuthenticatedActor = Readonly<{ playerId: string }>;
@@ -72,7 +72,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
       const capability = registry.get(definition.capabilityId);
       const input: GatherInput = command;
       if (!capability || !capability.descriptor.inputGuard(input)) throw new Error("INVALID_COMMAND");
-      return await capability.execute(input, { actorId: actor.playerId });
+      return await capability.execute(input, { actorId: actor.playerId }) as GatherResult;
     },
     readWorld: () => repository.read(),
     registeredCapabilities: () => registry.list(),
