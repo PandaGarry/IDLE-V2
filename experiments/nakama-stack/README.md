@@ -92,7 +92,7 @@ Then:
 7. Use **Обновить состояние** and verify the server returns the same inventory, quest, combat and progression state.
 8. Close the client, reopen it, authenticate again and verify persistence.
 
-The client calls `game.bootstrap`, `player.create_character` and `world.gather`. It does not send account IDs, character IDs, item quantities, reward totals or inventory totals as trusted values.
+The client calls `game.bootstrap`, `player.create_character` and the generic `game.execute` command dispatcher. `world.gather` remains a narrow compatibility RPC used by the automated negative/idempotency smoke test. It does not send account IDs, character IDs, item quantities, reward totals or inventory totals as trusted values.
 
 ## Shared content and command contracts
 
