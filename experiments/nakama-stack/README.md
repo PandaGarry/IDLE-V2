@@ -106,6 +106,22 @@ The client calls `game.bootstrap`, `player.create_character` and the generic `ga
 
 The fixture is test content, not approved Ethelia canon. The current gameplay feature modules cover travel, gathering, crafting, quests, turn-based PvE combat, consumables and XP progression using the same command registry and content contracts.
 
+### Verify the actual Godot SDK connection (optional CLI gate)
+
+After the CMS has published the active test bundle and Nakama is running, execute from the repository root:
+
+~~~powershell
+godot --headless --path experiments/nakama-stack/godot --script res://scripts/sdk_e2e.gd
+~~~
+
+This creates a separate test account through the official Godot SDK, reads the CMS-published bundle, creates a character, executes a quest command and saves temporary credentials under Godot's user-data directory. After restarting Nakama, run:
+
+~~~powershell
+godot --headless --path experiments/nakama-stack/godot --script res://scripts/sdk_verify_restart.gd
+~~~
+
+The second script re-authenticates through the SDK and verifies the character, quest and content version survived the server restart. These are real SDK-to-Nakama requests, not mocked calls.
+
 ## Add a new gameplay feature
 
 The goal is to avoid implementing the same rule separately in CMS, Nakama and Godot. Extend the shared contract once, implement the authoritative rule once, then let the client render the result.
