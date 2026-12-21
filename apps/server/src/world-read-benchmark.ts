@@ -52,7 +52,7 @@ try {
      SELECT 'bench-node-' || value,
             CASE WHEN value % 2 = 0 THEN 'tree' ELSE 'berry-bush' END,
             5, 1
-       FROM generate_series(1, $1) AS value`,
+       FROM generate_series(1, $1) AS series(value)`,
     [NODE_COUNT],
   );
   await pool.query(
@@ -64,8 +64,8 @@ try {
   await pool.query(
     `INSERT INTO player_inventory_item (player_id, item_id, quantity)
      SELECT 'bench-player-' || player, 'item-' || item, player + item
-       FROM generate_series(1, $1) AS player
-       CROSS JOIN generate_series(1, $2) AS item`,
+       FROM generate_series(1, $1) AS players(player)
+       CROSS JOIN generate_series(1, $2) AS items(item)`,
     [PLAYER_COUNT, ITEMS_PER_PLAYER],
   );
 
