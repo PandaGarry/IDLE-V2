@@ -561,17 +561,14 @@ These contention loops are benchmark harnesses, not a production retry policy. T
 - Server-side ownership and database constraints must enforce the rule; UI-only restrictions are insufficient.
 - Unlocking the other slots, future multi-character support, character deletion/recreation/transfer and exceptional support flows remain undecided and are not to be implemented speculatively.
 
-### Next T3 implementation slice
+### T3 implementation outcome and remaining work
 
-After the current branch/PR state is reviewed, implement durable account-to-character ownership as a focused T3 slice:
-1. Define the account, game-player and character identity boundary.
-2. Add the unique account-to-character ownership invariant and atomic/idempotent character creation.
-3. Resolve the authenticated account to its sole character on the server; reject client-selected character IDs.
-4. Add focused sequential/concurrent creation, ownership isolation, command authorization and retry tests.
-5. Wire offline evaluation to the same owned character only; do not add multi-character scheduling.
-6. Record the exact CI commit and results. Keep production auth/deployment gates separate and do not claim them complete from the ownership proof.
+The account/game-player/character identity boundary, durable ownership, atomic/idempotent creation, server-side resolution and authenticated account routes are implemented and covered by the bounded PostgreSQL integration proof recorded below. The remaining T3 work is:
+1. Add a second-account HTTP isolation assertion and finalize public conflict/error mapping.
+2. Implement authoritative time and offline progression for the single owned character only; keep settlement bounded, deterministic and idempotent.
+3. Keep production authentication/deployment hardening separate from this ownership proof.
 
-The design decision is now recorded in the Game Design Bible and technical architecture. Implementation status remains pending; the existing Better Auth/HTTP proof and its recorded 55-test CI result are unchanged.
+The design decision and implementation status are recorded in the Game Design Bible and technical architecture. The 57-test PostgreSQL 19 CI evidence below supersedes the earlier 55-test Better Auth-only proof for the composed account/character flow.
 
 ## T3.6 — Account character ownership foundation — IMPLEMENTING
 
