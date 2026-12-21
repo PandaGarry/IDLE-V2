@@ -1,7 +1,7 @@
 # IDLE-V2 — дорожная карта разработки
 
-Дата обновления: 2026-12-21  
-Рабочая ветка: audit/source-repositories  
+Дата обновления: 2026-12-22  
+Рабочая ветка: experiment/nakama-godot-cms (изолированный greenfield proof)  
 Основной игровой дизайн: docs/GAME_DESIGN_BIBLE.md
 
 ## Текущая стадия
@@ -9,6 +9,37 @@
 **Переход от исследования исходников к проектированию и реализации вертикального среза.**
 
 Game Design Bible 0.1 создана. Старые репозитории остаются read-only. Работа ведётся в отдельном IDLE-V2. PR #1 остаётся Draft; main не изменён и не объединяется без отдельного решения владельца.
+
+
+## Эксперимент Nakama + Godot + CMS — IN PROGRESS (2026-12-22)
+
+Владелец попросил переоценить backend/client stack с чистого листа, не исходя из уже начатого Fastify/Game Core. Создана отдельная ветка `experiment/nakama-godot-cms` от `audit/source-repositories`. Цель — полноценный локальный vertical proof Nakama как возможной основы game backend, Godot 4.x как клиента и CMS как источника авторского контента. Существующие ядро, ветки, PR и main не изменять; никакого автоматического переноса/удаления/merge.
+
+**Текущий статус:** ветка создана; архитектурное направление и тестовый игровой сценарий зафиксированы в TECH_STACK_DECISION.md. Runtime scaffold, CMS integration, Godot scene and executable tests ещё не реализованы и не запускались. GitHub API доступен, но в этой сессии нет подключённого shell/Codespaces runtime; нельзя объявлять локальную сборку или E2E проверку выполненными.
+
+### Сценарий proof (TEST CONTENT, не CANON)
+Путник приходит к дальней ложе у Вороньего Брода, создаёт одного героя, посещает небольшую лесную поляну, собирает простой ресурс из опубликованного CMS content node, возвращается, выходит и входит снова. Godot получает контентную проекцию из immutable bundle; Nakama авторизует игрока, валидирует команду на сервере, рассчитывает награду и сохраняет состояние. Повтор команды не удваивает награду. Подмена account/character/node/reward отклоняется. После публикации новой версии CMS Godot/runtime видит обновлённый label/config; игровой путь не требует доступности CMS.
+
+### План выполнения
+1. **Foundation pinning:** проверить актуальные Nakama server/runtime/Godot SDK compatibility, выбрать точные версии и supported DB image, закрепить их; Docker Compose с изолированными volume/credentials, health checks и reset guard.
+2. **Nakama runtime:** TypeScript module с account/session, character bootstrap, server-authoritative gather RPC, version-checked player aggregate storage, idempotency receipt, negative tests. Не использовать клиентские значения для наград и ownership.
+3. **CMS pipeline:** Payload 4 beta и Strapi 5 Community проходят тот же bounded CMS POC; в fixture добавить ResourceNode и нужные ссылки. Compiler формирует canonical hash/version/manifest; publish/import/delivery path документирован. CMS не исполняет game rules.
+4. **Godot client:** минимальная, но реальная сцена: login, character panel, test location, node interaction, inventory/result panel, logout/relogin. Использовать официальный Godot 4 Nakama SDK, проверить импорт/подключение и обработку сетевых ошибок.
+5. **Integration:** clean startup → login → character → bundle load → gather → persisted response → logout/relogin → duplicate retry → server restart → content update. Дополнительно проверить второй клиент/presence, если это не задерживает основной путь.
+6. **Evaluation:** зафиксировать correctness, developer ergonomics, SDK/runtime limitations, storage semantics, DB support, deployment/backup/upgrade, licenses, security and exit cost. Сравнить net benefit с текущим verified core, но не подгонять результат под него.
+
+### Acceptance gate
+- Один документированный startup/reset path; точные версии и безопасные placeholders, без секретов в Git.
+- Godot запускается на локальном ПК и завершает сценарий без ручной правки кода.
+- Сервер владеет identity, character ownership, node availability и reward computation.
+- Storage обеспечивает проверенную версионность/идемпотентность для bounded aggregate; конкурентный повтор не дублирует награду.
+- Сохранение переживает logout/relogin и перезапуск сервисов.
+- CMS authoring → validation → immutable bundle → runtime consumption доказан; CMS offline не ломает опубликованный gameplay.
+- Negative cases: forged account/character IDs, forged reward, invalid node, duplicate command ID, stale version, unauthorized storage write.
+- Targeted tests and CI evidence относятся к конкретному commit. Visual/input/frame QA остаётся за владельцем на ПК.
+- Никаких production/scalability claims без отдельных load/security/ops gates.
+
+**Решение по результатам:** Nakama может стать целевой платформой только после прохождения acceptance gate и подтверждения поддерживаемой конфигурации хранения. Colyseus не включать в этот proof. Если Nakama не проходит ключевые инварианты или требует неразумных обходных решений — зафиксировать причины и сохранить существующий baseline.
 
 ## Принципы работы
 
