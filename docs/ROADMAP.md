@@ -29,6 +29,7 @@
 
 ## C. Лор и контент
 - [x] Первичная Lore Bible: подтверждённый пролог, расы, статусы и пробелы.
+- [x] Начат авторский living-world foundation DRAFT 0.1 — docs/lore/01_WORLD_FOUNDATION_DRAFT.md; новые положения не считаются каноном до утверждения.
 - [ ] Полный semantic scan сюжетных и контентных строк в обоих исходниках.
 - [ ] Инвентаризация всех регионов, локаций, мобов, NPC, диалогов, квестов, предметных описаний и changelog.
 - [ ] Сверка legacy lore IDLE-RPG-V2 с текущей Этелией.
@@ -47,10 +48,9 @@
 - [x] Предварительный технологический стек и стратегия selective rebuild.
 - [x] Сравнительная матрица систем IDLE-Test и IDLE-RPG-V2.
 - [x] CMS research: Payload 4 beta / Payload 3 stable / Strapi 5 stable / Directus.
-- [x] Архитектурный выбор CMS: Payload 3.x stable + PostgreSQL; решение и причины — docs/architecture/CMS_DECISION.md.
-- [ ] Runtime POC Payload 3: CMS-01..18, включая install, RBAC, validation, immutable export, deterministic hash, offline bundle и rollback.
-- [ ] Контрольный Strapi 5 POC — только если Payload 3 провалит hard gate либо выявится существенный operational blocker.
-- [ ] Отдельный upgrade spike Payload 4 после stable release; beta не использовать в production.
+- [x] Стратегический выбор CMS: Payload 4.x + PostgreSQL; изолированный beta POC, production после stable 4.x и hard gates — docs/architecture/CMS_DECISION.md.
+- [ ] Runtime POC Payload 4 beta: CMS-01..18, security, upgrade path, deterministic bundle и rollback.
+- [ ] Payload 3 / Strapi 5 fallback POC — только при провале hard gate или неприемлемой задержке stable 4.
 - [ ] Уточнить матрицу REUSE / ADAPT / REWRITE / ARCHIVE / REJECT / INVESTIGATE.
 - [ ] Целевая архитектура IDLE-V2 и границы модулей.
 - [ ] Модель данных, сохранений и миграций с acceptance tests.
@@ -69,7 +69,7 @@
 - Стратегия: selective rebuild, не копирование старого приложения целиком.
 - Предварительный стек: TypeScript strict + React + Vite + pnpm workspaces + pure domain/runtime + Zustand adapter + IndexedDB/Dexie + Vitest + Playwright + GitHub Actions.
 - CMS — только authoring/publishing; игра получает immutable validated bundles.
-- CMS decision: Payload 3.x stable + PostgreSQL — выбранный production baseline при условии успешного runtime/security POC; Payload 4 beta — future upgrade track, Strapi 5 — fallback comparator.
+- CMS decision: Payload 4.x is the target major; beta is limited to isolated POC, public production waits for stable 4.x and hard gates; Payload 3 / Strapi 5 are conditional fallbacks.
 - Codespaces — среда владельца для запуска/QA; ссылка не даёт ChatGPT доступ к терминалу.
 - Исходные репозитории не изменять; не переносить массово код/ассеты до аудита.
 - Документальное заявление не считать подтверждением работающего кода.
@@ -92,6 +92,6 @@
 - [x] Зафиксировать расширенные системные находки по «Сбору», каталогу, прогрессии, offline/save и multi-tab — docs/audit/DEEP_DIVE_FINDINGS.md (STATIC REVIEW).
 - [x] Подготовить единый сравнительный CMS POC plan с 18 acceptance tests — docs/testing/CMS_POC_PLAN.md (TEST PLAN READY).
 - [x] Извлечь дополнительную выборку lore leads из предметных описаний — docs/lore/CONTENT_TEXT_INVENTORY.md и LORE_BIBLE.md.
-- [ ] Выполнить CMS install/boot/RBAC/export tests в Codespaces/CI; архитектурный выбор Payload 3 зафиксирован, runtime acceptance остаётся BLOCKED до появления терминальной среды.
+- [ ] Выполнить CMS install/boot/RBAC/export tests Payload 4 beta в Codespaces/CI; целевая major-линия выбрана, runtime acceptance остаётся BLOCKED до появления терминальной среды.
 - [ ] Полный semantic extraction всего каталога, NPC/dialogue/quest search и сверка с asset refs.
 
