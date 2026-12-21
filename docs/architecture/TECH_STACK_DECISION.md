@@ -1360,3 +1360,10 @@ Offline progression is a planned runtime capability, **not the next implementati
 The future boundary is a pure bounded evaluator over (character/activity snapshot, elapsed time, pinned content version, explicit clock/RNG inputs) → (proposed state delta, deterministic report). Persistence commits the delta transactionally and idempotently. The orchestrator coordinates versioned activity evaluators; each gameplay domain owns its online/offline transition rules. New mechanics add their own evaluator only after the online mechanic and its invariants exist. No generic background scheduler, parallel character accrual, CMS runtime call, or arbitrary script execution is introduced now.
 
 **Start gate:** at least one concrete Idle activity has an approved assignment contract, online transition, state ownership, reward semantics and deterministic fixtures. Until then, offline settlement remains NOT STARTED. The next platform slice is the content validation/compiler → immutable bundle → runtime consumer and isolated CMS acceptance proof, not offline simulation.
+
+
+## Content compiler hardening — IMPLEMENTING (CI pending)
+
+The compiler is a server/build-time package and remains independent of Payload/Strapi. It now validates unknown input at runtime, rejects extra fields and malformed stable IDs/versions/labels, verifies registered capability versions, sorts interactions by stable ID and computes a SHA-256 content hash over canonical JSON. Volatile build metadata is not included in the hash input. This closes the initial proof's weaker 64-bit non-cryptographic fingerprint and order-sensitive serialization.
+
+The compiler does not yet implement the full content graph, asset/localization checks, CMS publish hooks, manifest/changelog, bundle storage/distribution or runtime bundle loader. Those remain the next content-pipeline acceptance slices. Payload 4 beta and Strapi 5 Community must be compared using the same bounded model and fixtures; the CMS remains outside the authoritative gameplay runtime.
