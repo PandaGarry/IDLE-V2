@@ -7,6 +7,7 @@ ENV NODE_PATH=/runtime/nakama/node_modules
 COPY nakama/src ./src
 COPY scripts ../scripts
 COPY shared ../shared
+COPY tests ../tests
 COPY contracts ../contracts
 COPY content ../content
 RUN mkdir -p build && npm run test:content && npm run build:content && npm run build
