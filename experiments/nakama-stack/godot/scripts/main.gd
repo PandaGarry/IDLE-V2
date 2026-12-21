@@ -3,7 +3,7 @@ extends Control
 const SERVER_KEY := "local-dev-server-key"
 const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
-const BERRY_NODE_ID := "node.woodland.berry-patch"
+const BERRY_NODE_ID := "node.berry-patch"
 
 var client: NakamaClient
 var session: NakamaSession
@@ -141,7 +141,7 @@ func _rpc(rpc_id: String, data: Dictionary = {}) -> Variant:
     return parsed
 
 func _refresh_state() -> void:
-    var result = await _rpc("player.bootstrap")
+    var result = await _rpc("game.bootstrap")
     if result == null:
         return
     player_state = result
@@ -161,7 +161,7 @@ func _on_create_pressed() -> void:
     if result == null:
         return
     player_state["character"] = result.get("character")
-    player_state["inventory"] = result.get("inventory", {"berries": 0})
+    player_state["inventory"] = result.get("inventory", {})
     _render_state()
     _set_status("Герой создан на сервере.")
 
@@ -170,7 +170,7 @@ func _on_gather_pressed() -> void:
         _set_status("Сначала создайте героя.")
         return
     var command_id := Crypto.new().generate_random_bytes(16).hex_encode()
-    var result = await _rpc("world.gather_berries", {
+    var result = await _rpc("world.gather", {
         "commandId": command_id,
         "nodeId": BERRY_NODE_ID
     })
@@ -188,5 +188,11 @@ func _render_state() -> void:
     var character_name := "не создан"
     if typeof(character) == TYPE_DICTIONARY:
         character_name = str(character.get("displayName", "без имени"))
-    var inventory: Dictionary = player_state.get("inventory", {"berries": 0})
-    inventory_label.text = "Герой: %s    |    Ягоды: %s" % [character_name, str(inventory.get("berries", 0))]
+    var inventory: Dictionary = player_state.get("inventory", {})
+    inventory_label.text = "Герой: %s    |    Ягоды: %s    |    Травы: %s    |    Ветки: %s    |    Тоники: %s" % [
+        character_name,
+        str(inventory.get("item.wild-berries", 0)),
+        str(inventory.get("item.bitter-herb", 0)),
+        str(inventory.get("item.dry-branch", 0)),
+        str(inventory.get("item.field-tonic", 0))
+    ]
