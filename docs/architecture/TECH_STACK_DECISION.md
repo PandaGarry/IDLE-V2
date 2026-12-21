@@ -36,13 +36,34 @@ IDLE-V2 проектируется как постоянный общий игр
 
 Не считать версии из старых сообщений утверждёнными. Закреплять версии только после проверки актуальных официальных релизов, peer dependencies, Node/PostgreSQL support, лицензий, security advisories и clean-install/build в целевом окружении. Номера версий должны попасть в lockfile и CI, а не оставаться в устных договорённостях.
 
-## Async persistence boundary — T3.2
+## Async persistence boundary and PostgreSQL repository — T3.2
 
-The WorldRepository port is explicitly asynchronous: reads, commits and idempotency receipt lookups return Promises. Application interaction discovery and execution await these operations, and registered capability execution is asynchronous. This prevents a future PostgreSQL adapter from disguising network I/O behind a synchronous interface.
+The `WorldRepository` port is explicitly asynchronous: reads, commits and idempotency receipt lookups return Promises. Application interaction discovery/execution and registered capability execution await these operations. Network/database I/O must never be hidden behind synchronous domain interfaces.
 
-The in-memory adapter remains a deterministic test adapter, not evidence of database concurrency or durability. A PostgreSQL implementation must use one checked-out node-postgres Client for every statement in a transaction, release it in `finally`, and atomically persist the resource-node conditional update, inventory aggregate/item update and idempotency receipt. No pool-level query may split a multi-statement transaction across connections.
+### Dependency decision
 
-Status: async port and in-memory adapter are VERIFIED by strict typecheck, build and 11 passing tests on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (GitHub Actions run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)). PostgreSQL integration evidence, transaction isolation, crash recovery and durable receipts remain NOT VERIFIED.
+- `pg@8.23.1` is the selected direct PostgreSQL driver for this proof slice; `@types/pg@8.23.1` supplies TypeScript declarations. Both are pinned exactly in `package.json` and `pnpm-lock.yaml`.
+- The packages are MIT-licensed; node-postgres supports the current Node runtime. References: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg.
+- Direct parameterized SQL is intentional for this first authoritative transaction proof. We are not adding an ORM until a concrete need exists and it can preserve explicit transaction boundaries. This is not a rejection of Drizzle for other bounded data-access use cases.
+- PostgreSQL 17 is the integration-test service in GitHub Actions.
+
+### Adapter contract
+
+- `PostgresWorldRepository` implements the async `WorldRepository` port.
+- Every multi-statement write transaction checks out one `PoolClient`, sends every statement through that same client, and releases it in `finally`. Pool-level queries are not used inside a transaction.
+- A gather transaction checks for a prior receipt, conditionally updates one resource node by expected version and remaining quantity, increments the player's inventory aggregate version, upserts the item quantity, inserts the idempotency receipt, then commits.
+- The receipt insert uses `ON CONFLICT (idempotency_key) DO NOTHING`. If a concurrent request used the same key after both requests passed the initial lookup, the losing transaction rolls back all its resource/inventory mutations and returns the duplicate outcome. The application then verifies receipt identity and rejects a key reused for a different command.
+- Node, inventory and item counters have nonnegative/safe-integer database constraints. Values read from PostgreSQL are checked before conversion to JavaScript numbers.
+- World snapshots are read sequentially on one client inside `REPEATABLE READ READ ONLY`, so nodes, inventories and items come from one consistent snapshot. Do not issue concurrent `client.query()` calls on the same client.
+- The in-memory adapter remains useful for fast deterministic domain tests; it is not a substitute for PostgreSQL concurrency/durability evidence.
+
+### Verification and limits
+
+**T3.2 async port — VERIFIED.** Strict typecheck, build and 11 domain/application tests passed on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)).
+
+**T3.2 PostgreSQL adapter proof — VERIFIED (bounded proof scope).** Code commit `762c44632680895cebe063eb403ecd90b63193c0`; GitHub Actions run [50861813443](https://github.com/PandaGarry/IDLE-V2/actions/runs/50861813443). PostgreSQL 17 CI passed strict typecheck, build and 20 Node test assertions/cases (11 domain/application tests plus 8 PostgreSQL integration subtests and the suite container). Verified cases include independent-node concurrency, shared-inventory concurrent increments, idempotency-key collision across different commands, last-resource contention, duplicate concurrent requests, forced mid-transaction rollback, repository/pool recreation with durable receipt replay, and retry after simulated lost response following commit. The final run had no node-postgres concurrent-query deprecation warning.
+
+This does **not** yet prove OS-process crash recovery (the recreation test creates a new Pool in the same process), production failover, multi-host deployment, authenticated API integration, migration rollout/rollback, or representative load/performance. The adapter is not yet wired into a production server bootstrap and pool shutdown lifecycle. Its full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
 ## Что не выбираем заранее
 
