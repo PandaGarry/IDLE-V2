@@ -1,6 +1,7 @@
 name: Nakama stack proof
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - experiment/nakama-godot-cms
