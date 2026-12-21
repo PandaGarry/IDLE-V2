@@ -9,7 +9,7 @@ COPY scripts ../scripts
 COPY shared ../shared
 COPY contracts ../contracts
 COPY content ../content
-RUN mkdir -p build && npm run build:content && npm run build
+RUN mkdir -p build && npm run test:content && npm run build:content && npm run build
 
 FROM heroiclabs/nakama:3.43.0
 COPY --from=runtime-builder /runtime/nakama/build/index.js /nakama/data/modules/index.js
