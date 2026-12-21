@@ -21,7 +21,7 @@ services:
 
   nakama:
     build:
-      context: ./nakama
+      context: ./experiments/nakama-stack/nakama
       dockerfile: Dockerfile
     depends_on:
       postgres:
@@ -52,7 +52,7 @@ services:
 
   cms:
     build:
-      context: .
+      context: ./experiments/nakama-stack
       dockerfile: cms/Dockerfile
     depends_on:
       postgres:
