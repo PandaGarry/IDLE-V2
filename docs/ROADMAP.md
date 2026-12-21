@@ -311,3 +311,40 @@ The foundation phase is complete only when the minimal vertical proof works from
 ### Immediate next task
 
 Create the minimal pnpm/TypeScript workspace and CI skeleton on `audit/source-repositories`, after checking the current branch head and existing PR diff. Then use Codespaces or another attached runtime to install and run the first targeted checks. Do not change `main`, merge the draft PR, or claim runtime verification without that execution.
+
+
+## Adaptive Game Core and feature-extension workflow — 2026-12-21
+
+**Status: DESIGN DIRECTION APPROVED; implementation NOT STARTED.** Full technical contracts live in TECH_STACK_DECISION.md; this section records delivery order and gates.
+
+### Required outcomes
+
+- [ ] Separate platform primitives, Game Core, domain blocks, registered runtime capabilities, declarative content/composition, application surfaces and infrastructure adapters.
+- [ ] Define typed capability descriptors and deterministic registry; reject duplicate, missing, incompatible and cyclic dependencies.
+- [ ] Define command/query/event contracts, domain ownership and transaction/idempotency boundaries.
+- [ ] Define typed player interaction discovery, presentation contracts and authoritative command submission.
+- [ ] Define constrained rule/formula/state-machine composition and execution budgets.
+- [ ] Define module manifests, capability version compatibility and content bundle requirements.
+- [ ] Define extension lifecycle for new capabilities and safe evolution/migration of existing capabilities.
+- [ ] Define configuration coverage and code-owned invariants per implemented block.
+- [ ] Extend the first vertical proof with one complete player interaction from content definition to authoritative state transition and client update.
+
+### Implementation sequence
+
+1. Start with platform primitives and one domain block; do not build a generic framework in advance.
+2. Implement one registered capability with descriptor, typed input/output, preconditions, permission, state ownership and failure codes.
+3. Add one command and one query; emit a domain event only after a committed mutation.
+4. Expose an interaction description to the client and render it with a known presentation component.
+5. Submit the interaction as a command; validate again on the server and prove duplicate, stale and forged requests cannot bypass rules.
+6. Add content schema/compiler validation for capability ID/version and parameters.
+7. Publish an immutable bundle, run the interaction with CMS disconnected, and reject unsupported versions safely.
+8. Add a second capability or content composition to demonstrate extension without modifying unrelated domains.
+9. Generalize registry/SDK/admin patterns only after repetition is demonstrated.
+
+### Acceptance gate
+
+The proof passes only when the game discovers a capability from validated registration, validates its definition, exposes a player interaction, executes an authoritative command through the owning domain, persists the state transition, publishes/consumes a compatible immutable bundle and produces a deterministic testable result. Arbitrary CMS script execution is neither required nor allowed.
+
+### Immediate next task
+
+Consolidate the conflicting legacy client-first stack introduction with the persistent-world architecture, then build the smallest executable proof around the capability lifecycle above. Keep stack decisions provisional until clean-install, compatibility, security and runtime tests pass.
