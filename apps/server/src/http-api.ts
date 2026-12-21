@@ -89,8 +89,15 @@ export function createGameHttpServer(options: {
     return Object.freeze({ playerId });
   };
 
-  server.get("/v1/world/targets/:targetId/interactions", async (request, reply) => {
+  const actors = new WeakMap<object, AuthenticatedGameActor>();
+  server.addHook("onRequest", async (request, reply) => {
     const actor = await authenticate(request.headers.authorization);
+    if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+    actors.set(request, actor);
+  });
+
+  server.get("/v1/world/targets/:targetId/interactions", async (request, reply) => {
+    const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     const params = targetParamsSchema.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
@@ -98,7 +105,7 @@ export function createGameHttpServer(options: {
   });
 
   server.post("/v1/interactions/:interactionId/execute", async (request, reply) => {
-    const actor = await authenticate(request.headers.authorization);
+    const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     const params = interactionParamsSchema.safeParse(request.params);
     const body = executeBodySchema.safeParse(request.body);
