@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "test-ethelia-slice-001",
+  "texts": {
+    "en": {
+      "location.forest-edge.name": "Whispering Clearing",
+      "location.forest-edge.description": "A quiet clearing at the edge of the old forest.",
+      "location.old-road.name": "Old Road",
+      "location.old-road.description": "A narrow road leading back toward the settlement.",
+      "item.wild-berries.name": "Wild berries",
+      "item.wild-berries.description": "A handful of tart forest berries.",
+      "item.bitter-herb.name": "Bitter herb",
+      "item.bitter-herb.description": "A medicinal herb with a sharp scent.",
+      "item.dry-branch.name": "Dry branch",
+      "item.dry-branch.description": "A sturdy branch suitable for simple crafting.",
+      "item.field-tonic.name": "Field tonic",
+      "item.field-tonic.description": "A simple restorative made from berries and herbs.",
+      "recipe.field-tonic.name": "Brew field tonic",
+      "quest.first-supplies.title": "First supplies",
+      "quest.first-supplies.description": "Gather berries and herbs for the way ahead.",
+      "enemy.forest-wolf.name": "Forest wolf"
+    },
+    "ru": {
+      "location.forest-edge.name": "Шепчущая поляна",
+      "location.forest-edge.description": "Тихая поляна на краю старого леса.",
+      "location.old-road.name": "Старая дорога",
+      "location.old-road.description": "Узкая дорога, ведущая обратно к поселению.",
+      "item.wild-berries.name": "Лесные ягоды",
+      "item.wild-berries.description": "Горсть терпких лесных ягод.",
+      "item.bitter-herb.name": "Горькая трава",
+      "item.bitter-herb.description": "Лекарственная трава с резким ароматом.",
+      "item.dry-branch.name": "Сухая ветка",
+      "item.dry-branch.description": "Крепкая ветка для простого ремесла.",
+      "item.field-tonic.name": "Полевой тоник",
+      "item.field-tonic.description": "Простое восстанавливающее средство из ягод и трав.",
+      "recipe.field-tonic.name": "Приготовить полевой тоник",
+      "quest.first-supplies.title": "Первые припасы",
+      "quest.first-supplies.description": "Соберите ягоды и травы для дальнейшего пути.",
+      "enemy.forest-wolf.name": "Лесной волк"
+    }
+  },
+  "locations": [
+    {
+      "id": "location.forest-edge",
+      "nameKey": "location.forest-edge.name",
+      "descriptionKey": "location.forest-edge.description",
+      "connections": ["location.old-road"],
+      "resourceNodes": [
+        { "id": "node.berry-patch", "itemId": "item.wild-berries", "quantityPerGather": 1, "initialRemaining": 12 },
+        { "id": "node.bitter-herb-patch", "itemId": "item.bitter-herb", "quantityPerGather": 1, "initialRemaining": 8 },
+        { "id": "node.dry-branches", "itemId": "item.dry-branch", "quantityPerGather": 1, "initialRemaining": 10 }
+      ]
+    },
+    {
+      "id": "location.old-road",
+      "nameKey": "location.old-road.name",
+      "descriptionKey": "location.old-road.description",
+      "connections": ["location.forest-edge"],
+      "resourceNodes": []
+    }
+  ],
+  "items": [
+    { "id": "item.wild-berries", "nameKey": "item.wild-berries.name", "descriptionKey": "item.wild-berries.description", "kind": "resource", "stackLimit": 99 },
+    { "id": "item.bitter-herb", "nameKey": "item.bitter-herb.name", "descriptionKey": "item.bitter-herb.description", "kind": "resource", "stackLimit": 99 },
+    { "id": "item.dry-branch", "nameKey": "item.dry-branch.name", "descriptionKey": "item.dry-branch.description", "kind": "material", "stackLimit": 99 },
+    { "id": "item.field-tonic", "nameKey": "item.field-tonic.name", "descriptionKey": "item.field-tonic.description", "kind": "consumable", "stackLimit": 20, "effect": { "type": "heal", "amount": 12 } }
+  ],
+  "recipes": [
+    {
+      "id": "recipe.field-tonic",
+      "nameKey": "recipe.field-tonic.name",
+      "ingredients": [
+        { "itemId": "item.wild-berries", "quantity": 2 },
+        { "itemId": "item.bitter-herb", "quantity": 1 }
+      ],
+      "outputs": [
+        { "itemId": "item.field-tonic", "quantity": 1 }
+      ]
+    }
+  ],
+  "quests": [
+    {
+      "id": "quest.first-supplies",
+      "titleKey": "quest.first-supplies.title",
+      "descriptionKey": "quest.first-supplies.description",
+      "objectives": [
+        { "type": "collect", "itemId": "item.wild-berries", "quantity": 3 },
+        { "type": "collect", "itemId": "item.bitter-herb", "quantity": 2 }
+      ],
+      "rewards": { "xp": 25, "coins": 10 }
+    }
+  ],
+  "enemies": [
+    {
+      "id": "enemy.forest-wolf",
+      "nameKey": "enemy.forest-wolf.name",
+      "maxHp": 18,
+      "attack": 3,
+      "defense": 1,
+      "rewards": { "xp": 20, "coins": 6 }
+    }
+  ]
+}
