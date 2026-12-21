@@ -64,6 +64,15 @@ async function initialSmoke() {
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
   const compiled = compileContentBundle(fixture, schema);
 
+  const tamperedBundle = JSON.parse(JSON.stringify(compiled.bundle));
+  tamperedBundle.texts.en["location.forest-edge.name"] = "Tampered after compilation";
+  const tamperResponse = await fetch(nakamaUrl + "/v2/rpc/content.publish?http_key=" + encodeURIComponent(httpKey), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(tamperedBundle)
+  });
+  assert(!tamperResponse.ok, "Nakama accepted a content bundle whose payload no longer matches its SHA-256 hash.");
+
   const cmsEmail = "stack-admin-" + crypto.randomUUID() + "@example.test";
   const cmsPassword = "CmsProof!" + crypto.randomUUID();
   const registerResponse = await fetch(cmsUrl + "/api/users/first-register", {
