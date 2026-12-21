@@ -1,4 +1,4 @@
-FROM node:22-alpine AS runtime-builder
+FROM node:22.23.5-alpine AS runtime-builder
 WORKDIR /runtime
 COPY package.json tsconfig.json ./
 RUN npm install --ignore-scripts
