@@ -5,6 +5,7 @@ const handleItemUse: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["itemId"]);
   const itemId = typeof payload.itemId === "string" ? payload.itemId : "";
   const item = findFeatureItem(bundle, itemId);
   if (!item || item.kind !== "consumable" || !item.effect || item.effect.type !== "heal") {
@@ -31,6 +32,7 @@ const handleRest: FeatureHandler = function(
   _payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(_payload, []);
   if (player.combat) throw fail("Cannot rest during combat.", nkruntime.Codes.FAILED_PRECONDITION);
   if (player.hp >= player.maxHp) throw fail("Health is already full.", nkruntime.Codes.FAILED_PRECONDITION);
   const next = cloneFeaturePlayer(player);
