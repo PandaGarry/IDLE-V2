@@ -102,10 +102,10 @@ Runtime integration status: NOT STARTED. This addition is a test contract, not e
 ## Nakama + Godot integration evidence correction (2026-12-22)
 
 The active Compose topology has two distinct database services:
-- Nakama → CockroachDB `25.4.24` (officially supported Nakama database path).
+- Nakama → PostgreSQL `17.12` on the shared server; separate `nakama` database and role. Exact pinned-version compatibility is an active CI gate.
 - Payload → PostgreSQL `17.12-alpine` (CMS-owned database).
 
-This distinction is intentional and must remain explicit in test logs, setup docs and operational evaluation. Heroic Labs describes CockroachDB as officially supported and PostgreSQL as an unofficial development option; see https://heroiclabs.com/docs/nakama/getting-started/install/linux/ and https://heroiclabs.com/docs/nakama/getting-started/architecture/.
+Nakama and Payload share one PostgreSQL server process but not a database or login role. Heroic Labs staff confirmed PostgreSQL is officially supported; see https://forum.heroiclabs.com/t/support-for-microsoft-sql-server/5941. Payload uses its official PostgreSQL adapter.
 
 The Nakama Dockerfile invokes compiler tests before generating content and compiling the runtime. The previous known workflow run `50910279644` failed at TypeScript TS2688 before container build/start. The current branch's tsconfig contains `types: []`, but no successful post-fix run is recorded yet. Thus CMS-01 clean boot and all runtime integration criteria remain BLOCKED/NOT VERIFIED.
 
