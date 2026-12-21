@@ -73,13 +73,42 @@ test("Better Auth runtime rejects unsafe schema names and weak secrets before co
   } as const;
 
   await assert.rejects(startBetterAuthRuntime(base), /BETTER_AUTH_SECRET_TOO_SHORT/);
+  const strongSecret = "idle-v2-test-secret-that-is-long-enough-2026";
   await assert.rejects(
     startBetterAuthRuntime({
       ...base,
-      secret: "idle-v2-test-secret-that-is-long-enough-2026",
+      secret: strongSecret,
       schemaName: 'auth"; DROP SCHEMA public; --',
     }),
     /INVALID_AUTH_SCHEMA_NAME/,
+  );
+  await assert.rejects(
+    startBetterAuthRuntime({
+      ...base,
+      secret: strongSecret,
+      baseURL: "http://game.example",
+      trustedOrigins: ["http://game.example"],
+    }),
+    /BETTER_AUTH_BASE_URL_MUST_USE_HTTPS/,
+  );
+  await assert.rejects(
+    startBetterAuthRuntime({
+      ...base,
+      secret: strongSecret,
+      baseURL: "https://game.example",
+      trustedOrigins: ["https://game.example"],
+      useSecureCookies: false,
+    }),
+    /INSECURE_AUTH_COOKIES_NOT_ALLOWED/,
+  );
+  await assert.rejects(
+    startBetterAuthRuntime({
+      ...base,
+      secret: strongSecret,
+      baseURL: "https://game.example",
+      trustedOrigins: ["https://game.example", "http://localhost:3000"],
+    }),
+    /INVALID_BETTER_AUTH_TRUSTED_ORIGIN/,
   );
 });
 
