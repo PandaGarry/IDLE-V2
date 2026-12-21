@@ -72,6 +72,39 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(result.rows[0]?.ledger_count, 0);
     });
 
+    await t.test("bounded reads return only the requested node and one consistent player inventory projection", async () => {
+      await reset([
+        { id: "node-bounded-a", kind: "tree", remaining: 3, version: 4 },
+        { id: "node-bounded-b", kind: "berry-bush", remaining: 2, version: 7 },
+      ]);
+      await gatherResource(repository, {
+        playerId: "bounded-player",
+        resourceKind: "wood",
+        targetId: "node-bounded-a",
+        expectedTargetVersion: 4,
+        idempotencyKey: "bounded-read-seed",
+      });
+
+      const node = await repository.readResourceNode("node-bounded-b");
+      assert.deepEqual(node, {
+        id: "node-bounded-b",
+        kind: "berry-bush",
+        remaining: 2,
+        version: 7,
+      });
+      assert.equal(await repository.readResourceNode("missing-node"), undefined);
+
+      const projection = await repository.readGatherState("node-bounded-a", "bounded-player");
+      assert.equal(projection.node?.remaining, 2);
+      assert.equal(projection.node?.version, 5);
+      assert.equal(projection.inventory?.version, 1);
+      assert.deepEqual(projection.inventory?.items, { "item.wood": 1 });
+
+      const emptyProjection = await repository.readGatherState("missing-node", "new-player");
+      assert.equal(emptyProjection.node, undefined);
+      assert.equal(emptyProjection.inventory, undefined);
+    });
+
     await t.test("independent resource nodes commit concurrently", async () => {
       await reset([
         { id: "node-a", kind: "tree", remaining: 2, version: 1 },
