@@ -551,7 +551,7 @@ These contention loops are benchmark harnesses, not a production retry policy. T
 
 ## Owner decision — one playable character per account — 2026-12-21
 
-**Status: APPROVED DESIGN RULE / NOT IMPLEMENTED.**
+**Status: APPROVED DESIGN RULE; PostgreSQL ownership and bounded authenticated HTTP integration VERIFIED; offline settlement NOT IMPLEMENTED.**
 
 - One account may create one playable character.
 - Character selection shows three slots: one available slot and two empty locked slots.
@@ -577,21 +577,23 @@ The design decision is now recorded in the Game Design Bible and technical archi
 
 **Owner policy:** one created/playable character per account now; three stable UI slot positions, with slot 1 available and slots 2–3 empty/locked. Future multi-character support remains possible in the schema but is not enabled.
 
-### Implemented in source (runtime verification pending)
-- Added packages/world-domain/migrations/0002_account_characters.sql: game-owned account records, a three-position character slot index, default per-account character limit of one, unique (owner_account_id, slot_index), and a database trigger enforcing the configured limit.
-- Added PostgresCharacterRepository: account-scoped slot projection, transactional character creation under a locked account row, server-side character identity resolution, and a future expansion path when an explicitly changed account limit permits more than one character.
-- Added PostgreSQL integration coverage for first creation, repeated/concurrent creation, account isolation, locked-slot bypass attempts, and a simulated future policy expansion.
+### Implemented
+- Added `packages/world-domain/migrations/0002_account_characters.sql`: game-owned account records, a three-position character slot index, default per-account character limit of one, unique `(owner_account_id, slot_index)`, and a database trigger enforcing the configured limit.
+- Added `PostgresCharacterRepository`: account-scoped slot projection, transactional character creation under a locked account row, server-side character identity resolution, and a future expansion path when an explicitly changed account limit permits more than one character.
+- Wired the repository into the game PostgreSQL runtime and authenticated HTTP composition. The server applies the character migration as part of runtime startup.
+- Added authenticated account slot read/create endpoints. The client supplies only a display name; account/player/character identity is resolved and owned server-side.
+- Better Auth sessions remain valid for accounts without characters. Such accounts can inspect/create their character but cannot execute gameplay commands until the owned character exists.
+- The composed PostgreSQL test covers signup → three-slot view → gameplay denial before creation → creation → idempotent repeated creation → gameplay access → sign-out/revocation.
 
-**Not yet wired into the authenticated HTTP flow:** account character-list/create endpoints and replacement of the injected Better Auth player resolver with the durable repository remain the next implementation step. The offline simulator does not yet exist; when introduced, it must resolve and settle only the authenticated account's owned character.
+### Verification
+- Repository-only PostgreSQL proof: commit `f448ea463caa83a9311f5c49735c5e2f2686a100`, run [50877595277](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877595277), 57 passed, 0 failed, 0 skipped.
+- Authenticated HTTP integration: code commit `ca1d224560b4458e2fa988fee1838c5812976eb6`, PostgreSQL 19 CI run [50882393893](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882393893), strict typecheck/build and 57 passed, 0 failed, 0 skipped.
+- This is a bounded ownership/authenticated-HTTP proof, not production authentication approval or offline simulation verification.
 
-**Verification status:** TESTS WRITTEN; not yet run in an execution environment on the current commit. The branch CI result must be checked before calling this slice verified.
-
-### Next
-1. Wire the character repository into the authenticated server runtime and migration set.
-2. Add authenticated account character-slot read/create endpoints; do not accept account or character IDs from request bodies.
-3. Make game-command authentication resolve the durable character owned by the Better Auth account; accounts without a character may create one but cannot execute character gameplay commands.
-4. Extend the composed PostgreSQL E2E test to cover signup → three-slot view → create character → game command → sign-out/revocation.
-5. Run the focused CI gate once, fix observed failures, rerun the affected gate, and record exact run/commit evidence.
+### Remaining
+1. Add a second-account HTTP isolation assertion and finalize stable public error mapping for future character-limit conflicts.
+2. Implement authoritative time and offline progression; settlement must resolve and affect only the authenticated account's owned character, with bounded deterministic and idempotent rewards.
+3. Keep production auth/deployment hardening as a separate release gate.
 
 ### T3.6 verification evidence update — 2026-12-21
 - GitHub Actions Game core proof run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), source commit `7be18988db870c1b523ffbaf680214752e62f9d3`: frozen install, strict typecheck/build and **57 tests passed, 0 failed, 0 skipped**. This run includes the new PostgreSQL character ownership integration test.
