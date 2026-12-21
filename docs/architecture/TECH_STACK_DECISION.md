@@ -1523,3 +1523,26 @@ The compiler is a server/build-time package and remains independent of Payload/S
 CI evidence: code commit `d41bfe8082abf40df2ce1cc169b0c4bf2713c504`; PostgreSQL 19 workflow [50896932874](https://github.com/PandaGarry/IDLE-V2/actions/runs/50896932874), frozen install, strict typecheck/build and **59 tests passed, 0 failed, 0 skipped**.
 
 The compiler does not yet implement the full content graph, asset/localization checks, CMS publish hooks, manifest/changelog, bundle storage/distribution or runtime bundle loader. Those remain the next content-pipeline acceptance slices. Payload 4 beta and Strapi 5 Community must be compared using the same bounded model and fixtures; the CMS remains outside the authoritative gameplay runtime.
+
+
+## Greenfield Nakama proof — configuration and evidence correction (2026-12-22)
+
+This section records the actual experimental configuration, not a production stack approval.
+
+- Nakama server is pinned to `3.43.0`; TypeScript runtime uses `nakama-common#v1.50.0` and TypeScript `5.9.3`.
+- Nakama persistence in the current Compose file uses CockroachDB `25.4.24`. This is not an accidental PostgreSQL substitution: Heroic Labs identifies CockroachDB as officially supported and PostgreSQL as an unofficial development option; its architecture guide describes the canonical CockroachDB deployment. References: https://heroiclabs.com/docs/nakama/getting-started/install/linux/ and https://heroiclabs.com/docs/nakama/getting-started/architecture/.
+- Payload CMS uses a separate PostgreSQL `17.12-alpine` service/database. The two databases are intentionally isolated; Payload's PostgreSQL is not Nakama's persistence layer.
+- The Nakama Docker builder currently runs content compiler tests, content generation and TypeScript compilation. `tsconfig.json` now contains `types: []` to prevent TypeScript from auto-loading an unrelated ambient `require-from-string` type package. The prior run `50910279644` failed before image build at TS2688; a post-fix passing CI run has not yet been verified.
+- Payload publish handler and Godot client files exist, but their end-to-end behavior remains unverified. Official Nakama Godot SDK documentation states support for Godot 4.0+: https://github.com/heroiclabs/nakama-godot; that compatibility statement does not prove the pinned SDK copy imports or runs in this project.
+
+### Proof status boundary
+
+Implemented in repository: compose topology, pinned container/runtime dependencies, content compiler and its test command, Nakama RPC module, Payload collection/publish endpoint, Godot project/autoload and a minimal UI flow.
+
+Not yet verified: successful current CI compile, Nakama container boot, CMS migration/admin setup, CMS-to-Nakama publication, Godot editor import and network session, full client loop, storage concurrency guarantees, restart persistence, and security negative cases. Content schema entries for recipes/quests/enemies are data definitions only; they do not count as playable crafting, quest, or combat implementations.
+
+### Architectural test that remains decisive
+
+The Nakama decision must be based on whether its supported storage and runtime APIs can enforce the game's actual invariants under concurrent/retried commands. Versioned storage writes are not automatically proof of an atomic multi-object transaction. The proof must demonstrate the same command under concurrent delivery, receipt uniqueness, player inventory mutation and world-node depletion consistency, then repeat after process restart. If that invariant cannot be achieved cleanly with Nakama's supported model, record the workaround cost and reconsider the platform before any migration.
+
+This experiment does not authorize production adoption or replace the verified legacy/core baseline. No merge to main.
