@@ -11,6 +11,8 @@ test("composed game server authenticates real Better Auth sessions and enforces 
   const schemaName = `auth_composed_test_${randomUUID().replaceAll("-", "")}`;
   const targetId = `runtime-tree-${randomUUID()}`;
   const cleanupPool = new Pool({ connectionString: databaseUrl as string, max: 1 });
+  const idempotencyKey = `composed-runtime-gather-${randomUUID()}`;
+  let playerId: string | undefined;
   let closeRuntime: (() => Promise<void>) | undefined;
 
   try {
@@ -55,6 +57,9 @@ test("composed game server authenticates real Better Auth sessions and enforces 
       }),
     });
     assert.equal(signup.status, 200);
+    const signupBody = await signup.json() as { user?: { id?: string } };
+    assert.ok(signupBody.user?.id);
+    playerId = `character-${signupBody.user.id}`;
     const cookieHeader = signup.headers.getSetCookie()
       .map((cookie) => cookie.split(";")[0])
       .join("; ");
@@ -76,7 +81,7 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     const command = {
       targetId,
       expectedTargetVersion: interaction.targetVersion,
-      idempotencyKey: "composed-runtime-gather-001",
+      idempotencyKey,
     };
     const untrusted = await fetch(
       new URL(`/v1/interactions/${interaction.id}/execute`, runtime.address),
@@ -135,6 +140,10 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     assert.equal(await runtime.health(), false);
   } finally {
     await closeRuntime?.();
+    if (playerId) {
+      await cleanupPool.query("DELETE FROM world_idempotency_receipt WHERE player_id = $1", [playerId]).catch(() => undefined);
+      await cleanupPool.query("DELETE FROM player_inventory WHERE player_id = $1", [playerId]).catch(() => undefined);
+    }
     await cleanupPool.query("DELETE FROM world_resource_node WHERE id = $1", [targetId]).catch(() => undefined);
     await cleanupPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`).catch(() => undefined);
     await cleanupPool.end();
