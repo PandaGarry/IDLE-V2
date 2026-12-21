@@ -27,7 +27,11 @@ export class CapabilityRegistry {
       throw new Error("Capability domain and interaction metadata are required");
     }
     if (this.#capabilities.has(id)) throw new Error(`Duplicate capability: ${id}`);
-    this.#capabilities.set(id, capability as RegisteredCapability);
+    const descriptor = Object.freeze({
+      ...capability.descriptor,
+      interaction: Object.freeze({ ...capability.descriptor.interaction }),
+    });
+    this.#capabilities.set(id, Object.freeze({ descriptor, execute: capability.execute }) as RegisteredCapability);
   }
 
   get(id: string): RegisteredCapability | undefined {
