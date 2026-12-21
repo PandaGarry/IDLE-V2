@@ -1,54 +1,23 @@
 name: idle-nakama-proof
 
 services:
-  cockroach:
-    image: cockroachdb/cockroach:v25.4.24
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        /cockroach/cockroach start --insecure --store=/cockroach/cockroach-data --listen-addr=cockroach:26357 --advertise-addr=cockroach:26357 --sql-addr=0.0.0.0:26257 --advertise-sql-addr=cockroach:26257 --http-addr=0.0.0.0:8080 --join=cockroach:26357 --cache=256MiB --max-sql-memory=256MiB &
-        server_pid=$!
-        trap 'kill "$server_pid" 2>/dev/null || true' EXIT INT TERM
-        ready=0
-        for attempt in $(seq 1 40); do
-          if /cockroach/cockroach init --insecure --host=cockroach:26357 >/tmp/cockroach-init.log 2>&1; then
-            ready=1
-            break
-          fi
-          if /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="SELECT 1" >/dev/null 2>&1; then
-            ready=1
-            break
-          fi
-          sleep 2
-        done
-        if [ "$ready" -ne 1 ]; then
-          cat /tmp/cockroach-init.log
-          exit 1
-        fi
-        database_ready=0
-        for attempt in $(seq 1 40); do
-          if /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="CREATE DATABASE IF NOT EXISTS nakama" >/dev/null 2>&1; then
-            database_ready=1
-            break
-          fi
-          sleep 2
-        done
-        if [ "$database_ready" -ne 1 ]; then
-          echo "Cockroach SQL listener did not become ready for database initialization."
-          exit 1
-        fi
-        wait "$server_pid"
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: idle_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
+      CMS_DB_PASSWORD: ${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
     volumes:
-      - nakama_dbdata:/cockroach/cockroach-data
-    ports:
-      - "26257:26257"
-      - "8082:8080"
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
     healthcheck:
-      test: ["CMD", "/cockroach/cockroach", "sql", "--insecure", "--host=localhost:26257", "--execute=SELECT 1"]
+      test: ["CMD-SHELL", "pg_isready -U idle_admin -d postgres && pg_isready -U nakama -d nakama && pg_isready -U payload -d payload"]
       interval: 5s
       timeout: 5s
       retries: 30
-      start_period: 20s
+      start_period: 15s
     restart: unless-stopped
 
   nakama:
@@ -56,7 +25,7 @@ services:
       context: .
       dockerfile: nakama/Dockerfile
     depends_on:
-      cockroach:
+      postgres:
         condition: service_healthy
     environment:
       NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:-admin}
@@ -64,8 +33,8 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - >
-        /nakama/nakama migrate up --database.address "root@cockroach:26257/nakama?sslmode=disable" &&
-        exec /nakama/nakama --name idle-nakama-proof --database.address "root@cockroach:26257/nakama?sslmode=disable" --logger.level DEBUG --console.username "${NAKAMA_CONSOLE_USER:-admin}" --console.password "${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}" --session.token_expiry_sec 7200 --socket.server_key "${NAKAMA_SERVER_KEY:-local-dev-server-key}" --session.encryption_key "${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}" --runtime.http_key "${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}"
+        /nakama/nakama migrate up --database.address "nakama:${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" &&
+        exec /nakama/nakama --name idle-nakama-proof --database.address "nakama:${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" --logger.level DEBUG --console.username "${NAKAMA_CONSOLE_USER:-admin}" --console.password "${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}" --session.token_expiry_sec 7200 --socket.server_key "${NAKAMA_SERVER_KEY:-local-dev-server-key}" --session.encryption_key "${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}" --runtime.http_key "${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}"
     ports:
       - "7350:7350"
       - "7351:7351"
@@ -77,32 +46,18 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  cms-postgres:
-    image: postgres:17.12-alpine
-    environment:
-      POSTGRES_USER: ${CMS_DB_USER:-cms}
-      POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
-      POSTGRES_DB: payload
-    volumes:
-      - cms_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${CMS_DB_USER:-cms} -d payload"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  cms:
+  postgres:
+      cms:
     build:
       context: .
       dockerfile: cms/Dockerfile
     depends_on:
       nakama:
         condition: service_healthy
-      cms-postgres:
+      postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://${CMS_DB_USER:-cms}:${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}@cms-postgres:5432/payload
+      DATABASE_URL: postgresql://payload:${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}@postgres:5432/payload
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
       NAKAMA_URL: http://nakama:7350
       NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
@@ -121,6 +76,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  nakama_dbdata:
-  cms_pgdata:
+  
+  postgres_data:
   smoke_state:
