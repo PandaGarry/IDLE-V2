@@ -113,3 +113,16 @@ tabAuthority.ts использует localStorage lease, BroadcastChannel, heart
 - Не позволять неполному профилю затереть полный прогресс.
 - Отдельно нормализовать attribute state и gear-set presets.
 - Локальная игра должна продолжать работу при недоступности Supabase.
+
+
+### 8. Offline implementation — точное поведение
+
+Дополнительно прочитан полный core/offlineProgress.ts:
+- Функция calculateOfflineProgress не является pure: она сама вызывает playerStore.addXp и inventory.addItem.
+- Для каждого offline периода выбирается только первый элемент lootTable зоны через rollOfflineForaging; затем его количество умножается на общее число действий. Это не weighted roll и не имитация каждого цикла.
+- За весь период начисляется XP как zone.xp × xpMultiplier × actions.
+- Нет rare table, double loot, encounters, mob combat, loot variance, resource depletion, crafting и per-action RNG.
+- Если inventory.addItem не смог вместить суммарный предмет, XP всё равно начислен, а предмет не попадает в itemsGained/report. Это может быть допустимым правилом, но сейчас оно не объяснено пользователю и требует отдельного сценария.
+- Online rollForagingCycle использует weighted tables и injectable rng, но offline roll использует другой упрощённый путь. Следовательно, онлайн и офлайн экономики расходятся по распределению предметов.
+
+Это не ошибка для раннего MVP автоматически, но для полноценной idle RPG такая разница должна быть осознанной и сбалансированной. Новый simulator должен иметь отдельную offline policy, но использовать те же таблицы/правила, где это необходимо; если упрощение остаётся, его нужно явно определить как game design.
