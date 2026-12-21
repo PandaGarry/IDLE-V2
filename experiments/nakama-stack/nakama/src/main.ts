@@ -547,6 +547,15 @@ function executeFeatureCommand(
   const action = forcedAction || (typeof input.action === "string" ? input.action : "");
   const commandPayload = forcedAction ? { nodeId: input.nodeId } : input.payload;
 
+  if (!forcedAction) {
+    for (const key in input) {
+      if (Object.prototype.hasOwnProperty.call(input, key) &&
+          key !== "commandId" && key !== "action" && key !== "payload") {
+        throw fail("Unexpected command envelope field: " + key, nkruntime.Codes.INVALID_ARGUMENT);
+      }
+    }
+  }
+
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(commandId)) {
     throw fail("A unique commandId (8–80 safe characters) is required.", nkruntime.Codes.INVALID_ARGUMENT);
   }
