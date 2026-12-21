@@ -642,3 +642,154 @@ Before a live invasion or government system ships, test:
 - migration and regional incentives under adversarial exploitation.
 
 These are future acceptance requirements, not implemented or verified capabilities.
+
+
+## Foundation technology baseline — 2026-12-21
+
+**Status: APPROVED DIRECTION FOR FOUNDATION IMPLEMENTATION; compatibility and runtime acceptance remain pending.**
+
+This section makes the initial foundation choices explicit. It supersedes earlier generic candidates in this document where they conflict. A chosen technology is not a claim that it has been installed, integrated, load-tested or verified.
+
+### 1. Product architecture
+
+Build one TypeScript monorepo and begin with a **modular monolith**:
+- `apps/game`: player-facing web client.
+- `apps/server`: authoritative game API, command processing, WebSocket gateway and simulation orchestration.
+- `apps/admin`: isolated Payload CMS application/control plane.
+- `packages/game-domain`: pure domain rules and invariants.
+- `packages/game-runtime`: deterministic simulation, clocks, RNG ports and bounded offline evaluation.
+- `packages/content-contracts`: typed schemas, stable IDs, references and compatibility rules.
+- `packages/content-compiler`: whole-graph validation and deterministic immutable bundle compilation.
+- `packages/content-sdk`: typed access to published bundles.
+- `packages/world-state`: contracts for mutable shared-world state.
+- `packages/platform-* `: shared auth integration, audit, media, localization and observability adapters only when actual reuse exists.
+- `packages/test-fixtures`: canonical fixtures and contract-test helpers.
+
+This is a logical target, not a requirement to create every package on day one. Start with the smallest connected proof slice and extract packages along demonstrated ownership boundaries. Do not create a service/package per game block or entity.
+
+### 2. Initial technology baseline
+
+| Concern | Baseline | Status / guardrail |
+|---|---|---|
+| Runtime | Node.js 26 LTS | Target; verify Payload 4 and all native dependencies on this runtime |
+| Language | TypeScript, strict mode | Required across client, server and shared packages |
+| Package manager | pnpm 12 workspaces | Pin exact pnpm version in `packageManager`; commit lockfile |
+| Client | React 19.3 + Vite 8.x | Client-first; no Next.js requirement |
+| Server | Fastify 5.x | Modular HTTP server; keep domain independent of Fastify |
+| Realtime transport | WebSocket through a Fastify adapter | Define protocol and authorization; do not put game rules in socket handlers |
+| Database | PostgreSQL 19 | Initial shared database engine; confirm managed-host support before choosing a provider |
+| Spatial extension | PostGIS 3.7 | Adopt after spatial proof slice; do not force all game data into geometry |
+| Game DB access | Drizzle ORM stable 0.45.x + SQL migrations | Avoid Drizzle 1.0 RC until stable and migration compatibility is proven |
+| CMS | Payload 4.x | Beta-only isolated POC until stable release and all CMS/security gates pass |
+| CMS database adapter | Payload PostgreSQL adapter | Separate CMS database/credentials from game-owned data |
+| Player authentication | Better Auth 1.7.x candidate | Integration/security POC required; separate player identity from staff CMS accounts |
+| Admin authentication | Payload access control + staff roles | Server-enforced RBAC, least privilege, audited high-risk operations |
+| Shared validation | Zod stable line + database constraints | Validate untrusted inputs at boundaries; DB constraints remain authoritative for integrity |
+| Client state | Zustand 5 | UI/application state only; never the owner of game rules or authoritative state |
+| Server cache state | TanStack Query | API cache and request lifecycle only |
+| UI styling | Tailwind CSS 4 + CSS variables/design tokens | Responsive tokens and project-owned visual system |
+| Accessible primitives | Radix UI | Use selectively; build game-specific components in the UI kit |
+| Icons | Lucide | System actions only; world/game art follows asset pipeline |
+| Unit/integration | Vitest | Domain, adapters, schemas, migrations and deterministic simulation |
+| Browser E2E | Playwright | Critical user flows and responsive acceptance |
+| Quality | ESLint + Prettier + TypeScript checks | Enforced in CI |
+| CI | GitHub Actions | Frozen install, checks, tests, build and secret/diff review |
+| Local environment | Docker Compose + GitHub Codespaces | Reproducible PostgreSQL/PostGIS and app services |
+| Logging | Pino structured logs | Request/correlation IDs; never log secrets or sensitive payloads |
+| Telemetry | OpenTelemetry-compatible interfaces | Add exporters/backends after a real deployment target is selected |
+| Object storage | S3-compatible interface | Local MinIO for development if needed; production provider remains open |
+
+Exact patch versions must be resolved and pinned together when the foundation is installed. Do not use floating dependency ranges for the core toolchain. The versions above describe the target lines observed on 2026-12-21, not a tested compatibility matrix.
+
+### 3. Database ownership and isolation
+
+Start with one PostgreSQL cluster, but use separate databases and credentials:
+- `idle_game`: player identity integration references, characters, progression, inventory, economy, mutable world state and transactional records owned by the game backend.
+- `idle_cms`: Payload collections, staff/editorial data, drafts, versions and media metadata.
+
+The CMS must not own or directly mutate authoritative player inventory, currency, character progression, combat state, market settlement or live campaign state. Do not expose game database credentials to Payload. The compiler consumes an approved published snapshot through a narrow interface and emits an immutable bundle.
+
+Use explicit relational tables, foreign keys, unique/check constraints and migrations. JSONB is allowed only for bounded extensible attributes with runtime schema validation; do not create one universal JSON record for the whole game.
+
+PostGIS is intended for spatial geometry, indexing and spatial queries. Canonical game coordinates, units, axes, origin, precision and coordinate-system version must be explicit. Use normal relational columns for non-spatial domain values. Evaluate whether the first spatial slice actually needs PostGIS before making it a mandatory runtime dependency.
+
+### 4. Backend and simulation boundaries
+
+Fastify is the transport/hosting layer, not the game architecture. Keep the following separate:
+- domain rules and invariants;
+- application commands/use cases and transaction boundaries;
+- authoritative persistence;
+- simulation clock and deterministic RNG;
+- WebSocket/API delivery;
+- background workers and scheduled operations.
+
+All player actions that change authoritative state are validated and resolved server-side. Client state is presentation/cache, never proof of ownership or a trusted source of rewards. Commands that can be retried must be idempotent or carry explicit idempotency keys. Economy and inventory changes use transactional boundaries and auditable ledgers.
+
+Use a WebSocket gateway for live presence/updates where required, but do not introduce Socket.IO or a complex event broker until protocol needs justify it. A worker process/thread is introduced only for a measured workload; domain simulation must remain callable as deterministic functions.
+
+### 5. Queues, cache and scaling policy
+
+Do not add Redis, Kafka, RabbitMQ, Kubernetes or a microservice mesh to the initial foundation.
+
+Begin with PostgreSQL transactions, an outbox pattern and bounded worker processes for durable jobs. Add Redis only when a measured need exists for ephemeral coordination, rate limiting, cache or presence. Add a dedicated broker only when throughput, delivery semantics or operational isolation require it. Logical world partitions may be processed by multiple workers, but they must preserve canonical shared-world identity, economy and history.
+
+### 6. CMS and plugin policy
+
+Payload 4 is the selected target, but the current beta line is not a production foundation. As of 2026-12-21, Payload 4.0.0-beta.15 is pre-release and Payload 3.97.0 is the latest stable v3 line. Therefore:
+- beta POC runs in an isolated app/database with synthetic data only;
+- production content authoring/publishing remains blocked until Payload 4 stable and CMS/security acceptance gates pass;
+- verify Node compatibility, PostgreSQL migrations, RBAC, upload controls, draft/version access, export/restore, compiler integration and upgrade path;
+- if hard gates fail, evaluate Payload 3 stable or Strapi 5 against the documented fallback criteria rather than forcing the beta into production.
+
+Keep the initial Payload plugin surface deliberately small:
+- official PostgreSQL adapter;
+- official Lexical rich-text editor only where rich text is needed;
+- official S3 storage adapter when object storage is introduced;
+- official plugins only when a concrete authoring workflow requires them.
+
+Do not install a broad plugin collection pre-emptively. Avoid plugins that introduce an independent source of truth, arbitrary code execution, hidden runtime dependencies or unnecessary coupling to the player application.
+
+Payload is the authoring/control plane. It publishes validated immutable bundles; the game runtime consumes them without a live CMS dependency. New executable capabilities are code-reviewed, tested and released in the server/runtime; CMS configures only registered, typed capabilities.
+
+### 7. Deferred decisions — intentionally not selected yet
+
+- Production hosting/cloud vendor, CDN and object-storage provider.
+- Player account providers, social login and account recovery policy.
+- Redis/broker adoption and physical world partition topology.
+- 2D/2.5D/3D renderer and map-editor rendering technology (PixiJS, Canvas, SVG or other).
+- Pathfinding/routing engine and whether pgRouting is needed.
+- Payments, monetization and analytics vendors.
+- Error tracking and telemetry hosting.
+- Search engine beyond PostgreSQL search until scale and language requirements are measured.
+- Full localization platform and translation workflow.
+
+Do not add a dependency for a deferred item until a specific implementation slice requires it.
+
+### 8. Foundation acceptance gates
+
+Before calling the foundation verified:
+1. A clean Codespaces/container setup installs from the committed lockfile without manual hidden steps.
+2. TypeScript strict checks, lint and production builds pass for all created workspaces.
+3. PostgreSQL migrations run from an empty database and can be safely validated on a disposable test database.
+4. Game and CMS databases/credentials are demonstrably isolated.
+5. A server command validates and commits a minimal authoritative state change transactionally.
+6. A deterministic domain simulation returns the same result for the same snapshot, content version, clock and seed.
+7. A content fixture is validated, compiled reproducibly and loaded by a runtime consumer without CMS availability.
+8. A minimal browser flow works at mobile and desktop viewports.
+9. CI runs the same relevant gates on the current commit.
+10. Dependency, secret and license review has no unresolved critical blocker.
+
+Until these gates are actually executed on a recorded commit, status remains DESIGN APPROVED / IMPLEMENTING / BLOCKED as appropriate, never VERIFIED.
+
+### 9. Release references checked on 2026-12-21
+
+- Node.js 26 LTS: https://nodejs.org/en/blog/release/v26.13.0
+- React versions: https://react.dev/versions
+- Vite releases: https://vite.dev/releases
+- Fastify releases: https://github.com/fastify/fastify/releases
+- PostgreSQL: https://www.postgresql.org/
+- PostGIS 3.7: https://postgis.net/2026/10/PostGIS-3.7.0/
+- Drizzle releases: https://orm.drizzle.team/docs/latest-releases
+- pnpm 12: https://pnpm.io/blog/releases/12.0
+- Payload releases: https://github.com/payloadcms/payload/releases
+- Better Auth changelog: https://better-auth.com/changelog
