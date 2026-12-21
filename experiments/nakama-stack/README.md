@@ -1,75 +1,129 @@
-# Nakama + Godot + CMS proof
+# IDLE-RPG greenfield stack proof: Nakama + Godot + CMS
 
-This is an isolated greenfield integration experiment. It does not import or depend on the existing Fastify/Game Core. It is not production configuration and must not be merged into the main game stack until the owner reviews the evidence.
+This isolated experiment evaluates Nakama as a possible game foundation from a greenfield perspective. It does not import the existing Fastify/Game Core and is not approved for production or merge into `main`.
 
-## Current scope
+## Stack and responsibilities
 
-- Nakama 3.43.0 with CockroachDB 25.4.24. Nakama officially supports CockroachDB; PostgreSQL is documented as development-only, so it is intentionally not used for the Nakama database proof.
-- Nakama TypeScript runtime definitions pinned to nakama-common 1.50.0.
-- Godot 4.8 stable client project.
-- Nakama Godot SDK 3.4.0 is an external editor dependency and must be installed into the Godot addons/com.heroiclabs.nakama folder; its Godot 4.8 compatibility is an explicit test gate.
-- CMS integration (Payload 4 beta and Strapi 5 comparator) is the next implementation layer; the current server fixture is deliberately marked test-content-v1, not world canon.
+- **Nakama 3.43.0** — account/session, authoritative TypeScript runtime, RPC, game state and content bundle storage.
+- **CockroachDB 25.4.24** — Nakama database. The local Compose cluster is single-node and insecure for development only.
+- **Godot 4.8** — game client, presentation, input and UI.
+- **Heroic Labs Nakama Godot SDK 3.4.0** — client transport adapter; compatibility with Godot 4.8 is still an explicit test gate.
+- **Payload 4.0.0-beta.15** — first CMS authoring/publish candidate.
+- **PostgreSQL 17.12** — isolated Payload database. It is not shared with Nakama.
+- **Shared content contract** — JSON Schema, relationship validation, canonical ordering and SHA-256 hash. Both CMS candidates must export this same contract.
+
+Payload is not in the gameplay request path. Publishing sends a validated bundle to a server-to-server Nakama RPC. Nakama stores immutable bundles and an active-version pointer; Godot receives the active projection from Nakama.
 
 ## Prerequisites
 
-- Docker Desktop with Compose v2.
-- Node/npm is not required on the host for the Nakama TypeScript runtime build; Docker uses Node 22.23.5 to compile it.
+- Docker Desktop with Docker Compose v2.
 - Godot 4.8 stable.
-- Nakama Godot SDK 3.4.0 from the official [Heroic Labs releases](https://github.com/heroiclabs/nakama-godot/releases). Extract the addons/com.heroiclabs.nakama directory into godot/addons/com.heroiclabs.nakama.
+- Windows PowerShell 7 recommended.
+- No host Node/npm installation is required for the Docker builds.
 
-## Start the backend (Windows PowerShell)
+## Configure and start (Windows PowerShell)
+
+Run from the repository root:
+
+~~~powershell
+Copy-Item experiments/nakama-stack/.env.example experiments/nakama-stack/.env
+notepad experiments/nakama-stack/.env
+~~~
+
+Replace all values marked `replace-with` / `change-me` with unique local-only secrets. Do not commit `.env`. The local client key in Godot must match `NAKAMA_SERVER_KEY`. The `NAKAMA_HTTP_KEY` is a server-to-server secret and must never be included in Godot or browser code.
+
+Start the complete container stack:
+
+~~~powershell
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml logs -f nakama cms
+~~~
+
+Endpoints:
+
+- Nakama HTTP API: http://127.0.0.1:7350
+- Nakama Console: http://127.0.0.1:7351
+- Payload Content Studio: http://127.0.0.1:3000/admin
+- CockroachDB local UI: http://127.0.0.1:8082
+
+On the first Payload visit, create the initial administrator account. User creation is restricted to the first account or an authenticated administrator.
+
+## Author and publish content
+
+1. Open Payload at http://127.0.0.1:3000/admin.
+2. Open the **Game Content** collection and create a document.
+3. Set **Content Version** to `test-ethelia-slice-001`.
+4. Paste the complete JSON from `experiments/nakama-stack/content/test-content.json` into the **Bundle** field.
+5. Save the document. The JSON editor is backed by the shared content schema.
+6. Open the document's URL and copy its document ID.
+7. While signed in to Payload, open the browser developer console and run the following, replacing the ID:
+
+~~~javascript
+fetch('/api/game-content/REPLACE_WITH_DOCUMENT_ID/publish', {
+  method: 'POST',
+  credentials: 'include'
+}).then(async (response) => {
+  const result = await response.json()
+  console.log(response.status, result)
+})
+~~~
+
+The endpoint validates schema and cross-references, computes a canonical SHA-256 hash, calls Nakama using the private HTTP key, and marks the document published only after Nakama accepts it. A successful response contains the content version and hash.
+
+If CMS is stopped after a successful publish, Nakama continues serving the active bundle. A later publication creates another immutable bundle and switches the active pointer; rollback support is part of the next acceptance stage.
+
+## Install and run Godot client
 
 From the repository root:
 
 ~~~powershell
-Copy-Item experiments/nakama-stack/.env.example experiments/nakama-stack/.env
-# Edit .env and replace both local-only passwords with long unique values.
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
+pwsh -File experiments/nakama-stack/scripts/install-nakama-godot-sdk.ps1
 ~~~
 
-Nakama HTTP API: http://127.0.0.1:7350  
-Nakama Console: http://127.0.0.1:7351
+Then:
 
-The console credentials are the values in the local .env. Godot's local client key must match NAKAMA_SERVER_KEY. Payload-to-Nakama publishing will use the separate NAKAMA_HTTP_KEY; never expose it in Godot or browser code. The local CockroachDB cluster is insecure and single-node for development only, not a production deployment. Do not use these development credentials outside this isolated machine.
-
-## Run the Godot client
-
-1. Install the Nakama Godot SDK as described above.
-2. Open experiments/nakama-stack/godot/project.godot in Godot 4.8.
+1. Open `experiments/nakama-stack/godot/project.godot` in Godot 4.8.
+2. Allow the editor to import the project and confirm the Nakama autoload is available.
 3. Run the main scene.
-4. Enter a new email address and password (8+ characters), then click **Войти / создать тестовый аккаунт**.
-5. Create a character, gather berries, then click **Обновить состояние**.
-6. Close and reopen the client, authenticate with the same email/password and verify the character and inventory persist.
+4. Authenticate with a new test email and password of at least 8 characters.
+5. Create a character and gather from the berry resource node.
+6. Use **Обновить состояние** and verify the server returns the same inventory.
+7. Close the client, reopen it, authenticate again and verify persistence.
 
-## Current RPC contract
+The client calls `game.bootstrap`, `player.create_character` and `world.gather`. It does not send account IDs, character IDs, item quantities, reward totals or inventory totals as trusted values.
 
-- player.bootstrap: resolves the authenticated Nakama user and returns their player state.
-- player.create_character: accepts only a display name; server assigns the character ID and enforces one character.
-- world.gather_berries: accepts only a command ID and known node ID; server computes one berry, updates the shared test node and the player's inventory, and stores the command receipt for idempotent retries.
+## Shared content and command contracts
 
-The client never supplies a trusted account ID, character ID, reward quantity or inventory total.
+- `contracts/content-bundle.schema.json` defines the authoring/export shape for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
+- `contracts/command-envelope.schema.json` defines the planned feature command envelope.
+- `shared/content-compiler.cjs` validates schema and references, canonicalizes data and calculates SHA-256.
+- `scripts/build-content.cjs` compiles the test fixture into the Nakama runtime's initial bundle.
+- `content.publish` is server-to-server only; the public Godot client cannot publish content.
+- `game.bootstrap` returns the active content version, hash, content projection, world node state and player projection.
+- `world.gather` resolves the item and quantity from the active bundle on the server, checks location/stack/node constraints, and uses conditional writes for retries.
 
-## Safe stop/reset
+The fixture is test content, not approved Ethelia canon. The next gameplay feature modules will add travel, crafting, quests, combat, consumables and progression using the same contracts.
 
-Stop services without deleting persistent data:
+## Stop and reset
+
+Stop without deleting data:
 
 ~~~powershell
 docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down
 ~~~
 
-Destructive local reset (deletes only this experiment's PostgreSQL volume): do this only when you intentionally want to erase all test accounts and progress:
+Destructive local reset — removes only the isolated Nakama and Payload database volumes and all test accounts/content:
 
 ~~~powershell
 docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down -v
 ~~~
 
-## Not yet implemented / not yet verified
+## Verification status — do not overstate
 
-- Payload/Strapi authoring, validation, bundle publish/import and rollback.
-- Runtime consumption of CMS-authored resource node configuration.
-- SDK compatibility and Godot scene import/runtime.
-- Nakama image build, database migration/startup, TypeScript runtime compilation and RPC integration tests.
-- Duplicate command, forged reward/ID and concurrent gather negative tests.
-- GitHub Actions has validated the Compose YAML and compiled the Nakama TypeScript runtime to ES5 successfully (run 50907364578). Early CI attempts found and led to fixes for Compose interpolation, the missing git binary in the Alpine builder, and a TypeScript control-flow issue. The final Nakama image build is still in progress; the registry previously returned HTTP 429, so the image pull is retried a bounded number of times.
-- No successful runtime compilation, Nakama startup, Godot import/runtime or full-stack E2E result has been confirmed yet. No local shell/Codespaces runtime is attached to the assistant session. Treat the first local run as an integration test, not as a verified release.
+- Compose YAML has passed GitHub Actions validation.
+- Shared content fixture compiled successfully once in the runtime builder, producing a deterministic 64-character SHA-256 hash.
+- Content compiler tests are being added to the builder gate.
+- Nakama TypeScript compile has been iterated against the official runtime declarations; latest CI result must be checked before treating it as passed.
+- Nakama image startup, CockroachDB migrations/health, Payload build/start, CMS-to-Nakama publication, Godot SDK import/runtime and full end-to-end flow are not yet all verified.
+- The local insecure CockroachDB node is not a production topology. No HA, backup/restore, performance, security or production readiness claim is made.
