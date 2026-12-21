@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES5",
+    "module": "none",
+    "strict": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "outFile": "build/index.js",
+    "typeRoots": ["./node_modules"]
+  },
+  "files": [
+    "./node_modules/nakama-runtime/index.d.ts",
+    "./src/main.ts"
+  ]
+}
