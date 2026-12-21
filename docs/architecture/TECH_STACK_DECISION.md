@@ -126,3 +126,96 @@ The Game Design Bible defines one character and one world shared by Idle and act
 6. Server-authoritative validation is required before any shared-market, world-state or multiplayer mutation.
 
 These are architecture constraints derived from the proposed gameplay design. Exact limits, protocols and persistence schema remain OPEN until their system contracts are designed. No runtime implementation is implied by this section.
+
+
+## CMS as the full game control plane — design direction 2026-12-21
+
+**Design direction: APPROVED for architecture planning; implementation status: NOT IMPLEMENTED.**
+
+Payload is not merely a lore editor or a database-backed catalogue. It is intended to be the primary administrative control plane for the game: the place from which authorized staff can inspect, create, configure, balance, connect, schedule, publish and operate every game element that has been deliberately exposed as content, configuration, a world definition or an administrative operation.
+
+The target is broad: staff should be able to manage the game down to small authored details — individual objects and environmental props ("every stone"), their placement and variants, descriptions, interactions, conditions, availability, resource properties, NPC routines, spawn rules, encounter composition, loot, recipes, prices, progression tuning, event schedules, regional settings, UI-facing content and other supported game definitions — without editing application source code for routine changes.
+
+This is a stronger goal than a conventional CMS. Payload is the administrative product and control plane; the game runtime remains the authoritative execution environment.
+
+### What must be editable through administration
+
+The system should expose, through typed and validated admin interfaces:
+
+1. **World construction:** continents, regions, subregions, settlements, districts, locations, routes, points of interest, terrain/biomes, environmental objects, props, placement, variants and discoverability.
+2. **People and societies:** races/species, cultures, factions, NPC definitions, roles, schedules, relationships, dialogue, services, reputation and local rules.
+3. **Gameplay content:** skills, attributes, specializations, activities, encounters, enemies, bosses, quests, objectives, conditions, rewards, dungeons and events.
+4. **Items and production:** items, equipment, resources, gathering nodes, durability, qualities, tools, recipes, production chains, stations, inventories/templates and loot tables.
+5. **Economy and world tuning:** prices, sinks/sources, market parameters, resource regeneration, scarcity, taxes/fees, trade rules, regional modifiers and controlled balancing parameters.
+6. **Mechanic configuration:** supported formula parameters, thresholds, coefficients, caps, cooldowns, costs, durations, probabilities, state-machine transitions, eligibility rules and configurable action/effect definitions.
+7. **Presentation and communication:** text, localization, images, icons, audio references, UI labels, tutorial flows, announcements and content visibility.
+8. **Operations:** feature flags, event activation, maintenance notices, rollout windows, content versions, environment-specific overrides, emergency disable switches and operational dashboards.
+9. **Administration itself:** staff accounts, roles, granular permissions, review/publish rights, audit history and protected high-privilege actions.
+
+This inventory is a target capability map, not a claim that all collections or screens already exist. The exact collection model should be implemented incrementally around reusable schemas and admin patterns, not as one enormous bespoke collection.
+
+### Three levels of change — the critical boundary
+
+The goal is to eliminate routine source-code edits, not to pretend that software can invent arbitrary new executable behavior from database records.
+
+- **Level A — Content/data changes:** create or edit an item, NPC, settlement, prop, dialogue, quest, recipe, spawn group or world object. These should be fully admin-managed.
+- **Level B — Configuration and composition of existing mechanics:** tune supported parameters, combine approved conditions/effects, configure state machines and workflows, define schedules, balance formulas within supported expression capabilities, enable/disable features and compose existing behavior. These should be admin-managed and should cover the overwhelming majority of live-game tuning and content operations.
+- **Level C — New executable capability:** invent a mechanic the runtime does not know how to perform, add a new primitive action/effect, change a domain invariant, introduce a new persistence model or protocol, or alter core simulation algorithms. This still requires code, review, tests and a software release. The new capability should then become configurable through Payload so future content can use it without another code change.
+
+This distinction is not a retreat from full administration. It is how we make the promise reliable: **build a rich library of reusable mechanic primitives and a declarative rules/composition layer, then expose their safe parameters and combinations to administrators.**
+
+### Declarative mechanics and extension model
+
+The architecture should progressively provide:
+- a typed registry of runtime-supported actions, effects, conditions, triggers and selectors;
+- versioned, declarative rule definitions referencing only registered primitives;
+- constrained formula/expression support for approved numeric and conditional logic;
+- state-machine and workflow definitions with explicit transitions and bounded execution;
+- schema-aware editors, validation, dependency/reference checks and preview/simulation tools;
+- compatibility/version declarations so a content bundle cannot request capabilities unsupported by the deployed runtime;
+- a future extension interface for genuinely new primitives, implemented as reviewed code modules rather than arbitrary code pasted into CMS fields.
+
+Do **not** execute arbitrary JavaScript, TypeScript, SQL, shell commands or unrestricted scripts from CMS content inside the authoritative game server. An unrestricted script field is not a safe substitute for an extensible game engine: it bypasses type guarantees, makes behavior difficult to test and reproduce, expands the attack surface and can compromise server availability or player data. If a future sandboxed scripting runtime is justified, it requires a separate security and determinism decision, resource limits, capability restrictions, versioning and test gates.
+
+### Administration hierarchy and governance
+
+Role-based access control is necessary and is part of the product, not an afterthought. The design should support granular permissions by domain, collection, field, operation, environment and publication stage. Initial role concepts (names are provisional):
+
+- **Viewer / Analyst:** read-only access to permitted content, history and dashboards.
+- **Content Editor:** create and edit assigned content, but cannot publish protected/global changes.
+- **Domain Manager:** manage one or more domains (world, narrative, items, economy, combat, events) and submit/publish within assigned scope.
+- **Game Operator:** operate live events, feature flags, schedules and approved operational controls.
+- **Senior Administrator:** broad cross-domain control, advanced balancing, emergency controls and high-impact publishing.
+- **Owner / Root Administrator:** full administrative authority, role assignment, security policy and protected system-level operations.
+
+Do not rely on role names alone. Enforce permissions server-side, deny by default, separate publish rights from edit rights where appropriate, protect role escalation, and record the actor and before/after values for sensitive changes. High-impact actions should support re-authentication or explicit confirmation, optional second-person approval, staged rollout and rollback. A top-level administrator may have broad authority, but must not be able to bypass immutable safety invariants, database integrity or platform security through ordinary content editing.
+
+### Publishing, versioning and runtime delivery
+
+The operational path is:
+
+`Payload Admin → PostgreSQL → schema/reference validation → content compiler → immutable versioned bundle + manifest → distribution/API/CDN → game client and authoritative backend`
+
+Requirements:
+- Draft, review, preview, scheduled publication and rollback.
+- Immutable published versions; edits to a draft never mutate a bundle already used by live sessions.
+- Atomic publication: a release is either fully valid and activated or not activated.
+- Manifest records content version, schema version, required runtime capabilities, build/source revision and integrity hashes.
+- Runtime pins or explicitly adopts a content version; active sessions must not silently mix incompatible versions.
+- Environment separation (development/staging/production) and promotion of the same reviewed release between environments.
+- Validation of all references, IDs, localization keys, numeric ranges, dependency graphs and mechanic capabilities before publication.
+- Audit trail with actor, timestamp, reason, affected records, previous/new values and publication/rollback outcome.
+- Preview tools and representative simulations for balance-sensitive changes.
+- Emergency disable/rollback paths for harmful content or configuration releases.
+
+Payload uptime must not be required for the game to continue running. Published bundles are runtime inputs, not live database queries for every gameplay operation.
+
+### Mutable world state is not authored content
+
+A settlement's authored definition, starting services, NPC templates, resource-node definitions and allowed upgrade paths belong in content management. Its live stock, current danger, completed collective projects, player transactions and evolving shared state belong to authoritative backend/world simulation storage. The admin control plane may inspect and, with explicit high-level permission and audit, perform supported operational interventions — but it must not turn the CMS document into the authoritative transactional store.
+
+### Architectural consequence
+
+We are explicitly choosing **maximum practical administrative control** over all supported game content and mechanic configuration. We are not choosing arbitrary database-driven execution of unreviewed code. The codebase must be designed so new runtime capabilities are reusable, discoverable and configurable in Payload after they are implemented once.
+
+This section supersedes any narrower interpretation of Payload as only a content editor. It does not change the existing Payload 4 beta/stable production gate: beta remains isolated POC-only; production authoring/publishing waits for stable release and acceptance/security gates.
