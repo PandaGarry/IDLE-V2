@@ -18,3 +18,5 @@
 ## Дополнительные материалы
 - [CMS evaluation](../architecture/CMS_EVALUATION.md)
 - [Lore Bible](../lore/LORE_BIBLE.md)
+
+- [Combat 2.0 runtime integration](COMBAT_RUNTIME_REVIEW.md)
