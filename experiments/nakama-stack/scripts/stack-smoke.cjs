@@ -62,6 +62,7 @@ async function initialSmoke() {
   const schemaPath = path.resolve(__dirname, "../contracts/content-bundle.schema.json");
   const fixture = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+  fixture.contentVersion = "test-ethelia-slice-002";
   const compiled = compileContentBundle(fixture, schema);
 
   const tamperedBundle = JSON.parse(JSON.stringify(compiled.bundle));
