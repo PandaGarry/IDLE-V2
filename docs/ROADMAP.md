@@ -73,6 +73,62 @@ The project must not assume that every platform/game-runtime primitive needs to 
 - **Bevy** — retain as an exploratory option only if a Rust/ECS-heavy simulation or native client becomes a concrete requirement; adopting it would introduce a substantial language/runtime boundary.
 - **Existing IDLE-V2 core** — retain as the baseline comparator; it already contains bounded proofs for authoritative PostgreSQL transactions, idempotency, account/character integration and deterministic content compilation.
 
+### Preliminary technical findings — 2026-12-22 (STATIC REVIEW; no adoption approved)
+
+#### Godot as the presentation/game client
+
+Official Godot 4.5 documentation confirms a full cross-platform 2D/3D engine under the MIT license. It provides scene-based authoring, rendering, input, animation, audio and export workflows. It is technically capable of implementing a 2D client, an isometric/2.5D presentation (2D gameplay and sprites combined with 3D environments/camera, or a fully 3D scene presented with constrained perspective), and a fully 3D client. “2.5D” is a design/rendering arrangement, not a separate engine limitation.
+
+Relevant official references checked 2026-12-22:
+- Godot 4.5 introduction and platform scope: https://docs.godotengine.org/en/4.5/about/introduction.html
+- Godot renderers and platform support: https://docs.godotengine.org/en/4.5/about/list_of_features.html and https://docs.godotengine.org/en/4.5/tutorials/rendering/renderers.html
+- Web export and mobile caveats: https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_web.html
+- Headless server/export and resource stripping: https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_dedicated_servers.html
+- Command-line execution and CI export: https://docs.godotengine.org/en/4.5/tutorials/editor/command_line_tutorial.html
+- License and third-party notices: https://docs.godotengine.org/en/4.5/about/complying_with_licenses.html
+
+Important constraints:
+- Forward+ is the feature-rich desktop renderer; Mobile targets mobile/desktop; Compatibility is the broadest low-end/web-oriented option. Renderer choice is a product/platform decision and must be tested on actual target devices.
+- Godot Web export uses WebAssembly and has material CPU/GPU/loading constraints on mobile browsers; native Android/iOS builds are expected to perform significantly better than Web exports. The 4.5 renderer matrix also documents that Forward+ is not supported for Web. If browser access is a hard launch requirement, a representative Web build is an early gate, not a late packaging task.
+- iOS users cannot run the native Godot editor according to the system requirements. A phone-only authoring workflow is therefore not a realistic substitute for a desktop editor; source changes can still be reviewed through GitHub, but scene inspection and visual QA need a real Godot runtime/editor environment.
+- Headless Godot is useful for automated import, validation, tests and dedicated-server exports. It does not prove visual correctness, frame pacing, touch ergonomics or GPU behavior.
+- MIT applies to Godot engine code; every imported model, texture, font, sound, plugin and other third-party asset retains its own license/provenance obligations.
+
+#### Godot integration boundary proposed for IDLE-V2
+
+Godot should be evaluated as a replaceable client/presentation layer, not as the owner of authoritative player/world state. It should consume versioned API contracts and published immutable content bundles. The existing TypeScript/PostgreSQL game domain remains the authority for account identity, the one-character-per-account rule, inventory/economy/progression, transactions, idempotency, world state and future offline settlement.
+
+Proposed direction if the proof passes:
+- Godot owns scenes, cameras, input, animation, audiovisual presentation, client-side navigation and presentation-only state.
+- The server owns all valuable state and validates every command; the client sends intent, never authoritative rewards, inventory totals, character identity or final combat/economy outcomes.
+- Keep a transport adapter between Godot and the existing HTTP/API boundary. Do not let GDScript/C# scenes issue SQL or duplicate domain rules.
+- Define a stable API/content contract independent of the client engine so a browser UI, Godot client or future client can coexist without duplicating game logic.
+- Use CMS-produced immutable content bundles as the data source for world/entity presentation. CMS remains authoring/control plane; it is not queried per frame or used as a gameplay server.
+- Avoid moving the existing TypeScript domain into Godot merely because Godot can run headless. That would create a second authoritative implementation and weaken the current verified transaction/auth boundary.
+
+#### 2D / 2.5D / 3D decision
+
+Godot can support all three directions, but choosing 3D is not automatically a productivity saving. 3D introduces asset production, rigging, animation, camera, lighting, collision/navigation, optimization and device-compatibility work. 2.5D can provide depth and spatial presentation while constraining camera, movement and art scope. A browser-first UI and a native Godot client are not mutually exclusive if both consume the same server contracts, but they are two presentation surfaces with ongoing QA cost.
+
+No visual style, camera model, movement model, target renderer, platform priority or 3D scope is approved by this technical evaluation. Those are game/product decisions and should be derived from the Game Design Bible and the intended first playable slice rather than selected because an engine supports them.
+
+#### Backend candidates — fit against the current proof
+
+- **Nakama** is a broader game backend with identity/social/storage/realtime capabilities and custom server logic in TypeScript/JavaScript, Go and Lua. Its authoritative multiplayer mode validates and broadcasts gameplay through server runtime code and fixed-tick matches. This is valuable if we need its integrated social/realtime ecosystem, but adopting it would require proving that existing Better Auth/account ownership, PostgreSQL transaction semantics, idempotency receipts, content bundles and current domain contracts can be retained or cleanly adapted. It is not a reason to discard the existing domain core. Official references: https://heroiclabs.com/docs/nakama/getting-started/ ; https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/ ; https://heroiclabs.com/docs/nakama/server-framework/introduction/ .
+- **Colyseus** is a focused Node.js/TypeScript authoritative realtime framework. Server-owned room state is mutated on the server and synchronized to clients; its room model is naturally suited to bounded live sessions, lobbies and shared realtime interactions. Rooms are ephemeral by default and persistent data must be stored separately. Its current Godot SDK is marked Alpha in the official platform matrix; this is a maturity risk for a production Godot client integration. Colyseus should therefore be tested only if the game slice requires live shared state/rooms, not inserted into the persistent idle core pre-emptively. Official references: https://docs.colyseus.io/ ; https://docs.colyseus.io/state ; https://docs.colyseus.io/faq ; https://colyseus.io/framework/ .
+- **Existing IDLE-V2 core** already has bounded proofs for PostgreSQL authoritative transactions, idempotency, account/character ownership and content compilation. Those guarantees are directly aligned with persistent idle-world requirements. Any candidate must pass the same baseline acceptance scenarios; feature count or vendor benchmarks are not a substitute.
+
+#### Recommended evaluation sequence (not an adoption decision)
+
+1. Keep the current TypeScript/PostgreSQL core as the authoritative baseline. Do not migrate or remove verified code.
+2. First build a thin Godot client proof that logs in through the existing auth boundary, loads the server-resolved single character, reads a world/content projection and submits one existing authoritative interaction. Verify that a modified client cannot select another character or invent a reward.
+3. Build one representative scene with the intended camera and art direction. Compare a 2D/2.5D slice and a small 3D slice only if both are credible options; record asset effort, frame behavior, input/touch behavior, load time and actual target-device compatibility.
+4. Run the same proof in the intended browser/native targets. For browser, test Compatibility renderer and real mobile browsers early; for mobile native, test exported Android/iOS builds on actual devices.
+5. Evaluate Nakama and Colyseus separately against the existing baseline only for requirements not already met. Use the same account/character, authoritative command, duplicate retry, concurrent action, persistence/reload and deterministic-fixture scenarios. Add a realtime-room scenario only if the gameplay slice requires it.
+6. Make a decision only after the proof reports implementation effort, operational cost, compatibility, data portability, security and exit path. No benchmark or feature comparison alone authorizes replacement.
+
+**Current assessment:** Godot is a credible candidate for a full 2D/2.5D/3D presentation client and is technically compatible with an API-driven authoritative backend. It can remove the need for us to build a rendering/scene engine ourselves. It does not remove the need to build the game's domain mechanics, content pipeline, persistence rules or server authority. Nakama and Colyseus remain backend/realtime candidates with different scopes; neither is approved as a wholesale replacement. This assessment is STATIC REVIEW based on official documentation, not a local installation, runtime prototype, performance benchmark or visual QA.
+
 ### Mandatory evaluation criteria
 1. Functional fit against approved gameplay: persistent shared world, Idle progression, occasional active interaction, one character per account for launch, future extensibility, authoritative state and content-driven world.
 2. Ownership and portability: PostgreSQL/data export, migration strategy, ability to retain our domain contracts and avoid vendor-specific game rules.
