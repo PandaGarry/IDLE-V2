@@ -312,3 +312,67 @@ test("unexpected authentication failures return a sanitized server error", async
     await server.close();
   }
 });
+
+test("cookie-authenticated commands enforce trusted origins but allow non-browser clients", async () => {
+  const application = createGameApplication();
+  const server = createGameHttpServer({
+    application,
+    authenticate: validAuthenticator,
+    isTrustedOrigin: (origin) => origin === "https://game.example",
+  });
+
+  try {
+    const command = {
+      targetId: "node.oak-01",
+      expectedTargetVersion: 1,
+      idempotencyKey: "origin-check-001",
+    };
+    const untrusted = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        origin: "https://evil.example",
+      },
+      payload: command,
+    });
+    assert.equal(untrusted.statusCode, 403);
+    assert.deepEqual(untrusted.json(), { error: { code: "UNTRUSTED_ORIGIN" } });
+
+    const malformed = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        origin: "null",
+      },
+      payload: command,
+    });
+    assert.equal(malformed.statusCode, 403);
+
+    const trusted = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        origin: "https://game.example",
+      },
+      payload: command,
+    });
+    assert.equal(trusted.statusCode, 200);
+
+    const nonBrowser = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: { authorization: "Bearer player-1" },
+      payload: {
+        targetId: "node.oak-01",
+        expectedTargetVersion: 2,
+        idempotencyKey: "origin-check-002",
+      },
+    });
+    assert.equal(nonBrowser.statusCode, 200);
+  } finally {
+    await server.close();
+  }
+});
