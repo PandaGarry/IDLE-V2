@@ -1008,7 +1008,7 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 - Content is a typed fixture standing in for validated CMS output. Payload authoring, publishing, immutable bundle distribution and CMS-offline runtime are not yet integrated.
 - The registry does not yet implement dependency graphs, permission policies, budgets, migrations or general workflow composition.
 - The domain example omits spatial range, tool/skill requirements, resource regeneration, inventory capacity and concurrent multi-process conflict handling.
-- No production claim is made. The fingerprint is not a signature. The current bootstrap does not yet include a committed pnpm lockfile.
+- No production claim is made. The fingerprint is not a signature. The pnpm lockfile is committed and verified with frozen installation.
 
 ### Focused verification cases authored
 
@@ -1040,7 +1040,7 @@ This is not a PostgreSQL durability, HTTP/auth integration, Payload CMS, browser
 
 ## Core reliability hardening — 2026-12-21
 
-**Status: IMPLEMENTING; focused regression tests added; CI result pending for the current branch head.**
+**Status: VERIFIED for the scoped in-memory reliability refinement on code commit `8f400f8ca8bd6ee06ed70927e48af0265a609f26` (GitHub Actions run 50858097204, 2026-12-21).**
 
 ### Correctness issue found and addressed
 
@@ -1067,7 +1067,7 @@ The in-memory adapter is a reference implementation only. PostgreSQL must prove 
 - Replaying an earlier command after a later world mutation returns the latest snapshot, not the historical one.
 - A simulated concurrent identical commit resolves through the persisted receipt and does not double-award the resource.
 
-These new tests must pass in CI on the exact commit before this refinement is VERIFIED.
+CI on the exact code commit passed frozen dependency installation, strict typecheck, TypeScript build and all 9 tests (9 passed, 0 failed). The evidence covers the in-memory adapter and simulated duplicate-commit race, not real multi-process PostgreSQL concurrency. Run: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858097204
 
 ### Technical refinement plan (T3)
 
