@@ -547,3 +547,28 @@ These contention loops are benchmark harnesses, not a production retry policy. T
 - No additional gameplay capabilities, CMS admin UI, map editor, Redis, queues, microservices or distributed simulation until the relevant foundation gates pass.
 - Optimize only measured hot paths; correctness, data integrity and clear ownership come first.
 - main remains untouched; PR #1 remains Draft until explicitly authorized otherwise.
+
+
+## Owner decision — one playable character per account — 2026-12-21
+
+**Status: APPROVED DESIGN RULE / NOT IMPLEMENTED.**
+
+- One account may create one playable character.
+- Character selection shows three slots: one available slot and two empty locked slots.
+- The two locked slots are presentation/reserved capacity only; they are not characters and cannot accrue offline progress or receive rewards.
+- Only the single owned character can be played and progressed. No character switching or parallel character progression is allowed under the current policy.
+- Offline simulation and reward settlement must be scoped to that one character, with bounded time, deterministic results, and idempotent settlement.
+- Server-side ownership and database constraints must enforce the rule; UI-only restrictions are insufficient.
+- Unlocking the other slots, future multi-character support, character deletion/recreation/transfer and exceptional support flows remain undecided and are not to be implemented speculatively.
+
+### Next T3 implementation slice
+
+After the current branch/PR state is reviewed, implement durable account-to-character ownership as a focused T3 slice:
+1. Define the account, game-player and character identity boundary.
+2. Add the unique account-to-character ownership invariant and atomic/idempotent character creation.
+3. Resolve the authenticated account to its sole character on the server; reject client-selected character IDs.
+4. Add focused sequential/concurrent creation, ownership isolation, command authorization and retry tests.
+5. Wire offline evaluation to the same owned character only; do not add multi-character scheduling.
+6. Record the exact CI commit and results. Keep production auth/deployment gates separate and do not claim them complete from the ownership proof.
+
+The design decision is now recorded in the Game Design Bible and technical architecture. Implementation status remains pending; the existing Better Auth/HTTP proof and its recorded 55-test CI result are unchanged.
