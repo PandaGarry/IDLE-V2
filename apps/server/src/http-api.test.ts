@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createGameApplication } from "./game-application.js";
 import { createGameHttpServer } from "./http-api.js";
 
-const validAuthenticator = async (authorization: string | undefined) =>
-  authorization === "Bearer player-1" ? { playerId: "player-1" } : undefined;
+const validAuthenticator = async (headers: { authorization?: string }) =>
+  headers.authorization === "Bearer player-1" ? { playerId: "player-1" } : undefined;
 
 test("game interaction discovery requires an authenticated actor", async () => {
   const server = createGameHttpServer({
@@ -182,9 +182,9 @@ test("authenticated player identifiers are normalized and bounded", async () => 
   const application = createGameApplication();
   const server = createGameHttpServer({
     application,
-    authenticate: async (authorization) => {
-      if (authorization === "Bearer padded") return { playerId: "  player-1  " };
-      if (authorization === "Bearer oversized") return { playerId: "x".repeat(129) };
+    authenticate: async (headers) => {
+      if (headers.authorization === "Bearer padded") return { playerId: "  player-1  " };
+      if (headers.authorization === "Bearer oversized") return { playerId: "x".repeat(129) };
       return undefined;
     },
   });
