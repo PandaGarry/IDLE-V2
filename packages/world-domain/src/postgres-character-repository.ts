@@ -20,7 +20,7 @@ function normalizeCharacterName(displayName: string): string {
 
 type CharacterRow = { id: string; slot_index: number; display_name: string; created_at: Date };
 function toCharacter(row: CharacterRow): CharacterSummary {
-  return Object.freeze({ id: row.id, slotIndex: Number(row.slot_index), displayName: row.display_name, createdAt: new Date(row.created_at) });
+  return Object.freeze({ id: row.id, slotIndex: Number(row.slot_index), displayName: row.display_name, createdAt: new Date(row.created_at.getTime()) });
 }
 
 async function ensureGameAccount(client: Pool | PoolClient, accountId: string): Promise<void> {
