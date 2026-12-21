@@ -85,6 +85,17 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     assert.equal(created.status, 200);
     const createdBody = await created.json() as { character: { id: string } };
     playerId = createdBody.character.id;
+    const repeatedCreate = await fetch(new URL("/v1/account/characters", runtime.address), {
+      method: "POST", headers: { cookie: cookieHeader, "content-type": "application/json" },
+      body: JSON.stringify({ displayName: "Ignored Retry Name" }),
+    });
+    assert.equal(repeatedCreate.status, 200);
+    const repeatedBody = await repeatedCreate.json() as { character: { id: string }; created: boolean };
+    assert.equal(repeatedBody.created, false);
+    assert.equal(repeatedBody.character.id, playerId);
+    const occupiedSlots = await fetch(new URL("/v1/account/characters", runtime.address), { headers: { cookie: cookieHeader } });
+    const occupiedBody = await occupiedSlots.json() as { slots: Array<{ status: string }> };
+    assert.deepEqual(occupiedBody.slots.map((slot) => slot.status), ["occupied", "locked", "locked"]);
 
     const discovery = await fetch(
       new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address),
