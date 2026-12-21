@@ -2,11 +2,18 @@ import { CapabilityRegistry } from "../../../packages/game-core/src/capability-r
 import { compileContent, type AuthoredWorldContent } from "../../../packages/game-content/src/compiler.js";
 import { gatherResource, InMemoryWorldRepository, type GatherCommand, type WorldState } from "../../../packages/world-domain/src/world.js";
 
-type GatherInput = Readonly<{ playerId: string; targetId: string; expectedWorldVersion: number; idempotencyKey: string }>;
+type GatherInput = Readonly<{
+  capabilityId: string;
+  targetId: string;
+  expectedWorldVersion: number;
+  idempotencyKey: string;
+}>;
+type AuthenticatedActor = Readonly<{ playerId: string }>;
+type PlayerCommand = Omit<GatherInput, "capabilityId">;
 
 const isGatherInput = (value: unknown): value is GatherInput =>
   typeof value === "object" && value !== null &&
-  typeof (value as Record<string, unknown>).playerId === "string" &&
+  typeof (value as Record<string, unknown>).capabilityId === "string" &&
   typeof (value as Record<string, unknown>).targetId === "string" &&
   Number.isInteger((value as Record<string, unknown>).expectedWorldVersion) &&
   typeof (value as Record<string, unknown>).idempotencyKey === "string";
@@ -21,19 +28,6 @@ export const fixtureContent: AuthoredWorldContent = Object.freeze({
 });
 
 export function createGameApplication(initialState?: WorldState) {
-  const registry = new CapabilityRegistry();
-  const registerGather = (id: string, title: string, kind: "tree" | "berry-bush") => registry.register({
-    descriptor: {
-      id, version: 1, domain: "world.resources", title,
-      inputGuard: isGatherInput,
-      interaction: { id: `${id}.interaction`, label: title },
-    },
-    execute: () => undefined,
-  });
-  registerGather("world.gather-wood", "Gather wood", "tree");
-  registerGather("world.gather-berries", "Gather berries", "berry-bush");
-
-  const bundle = compileContent(fixtureContent, registry);
   const initial: WorldState = initialState ?? {
     version: 1,
     nodes: {
@@ -43,6 +37,23 @@ export function createGameApplication(initialState?: WorldState) {
     inventory: {},
   };
   const repository = new InMemoryWorldRepository(initial);
+  const registry = new CapabilityRegistry();
+
+  const registerGather = (id: string, title: string) => registry.register<GatherInput>({
+    descriptor: {
+      id, version: 1, domain: "world.resources", title,
+      inputGuard: isGatherInput,
+      interaction: { id: `${id}.interaction`, label: title },
+    },
+    execute: (input, context) => {
+      const command: GatherCommand = { ...input, playerId: context.actorId };
+      return gatherResource(repository, command);
+    },
+  });
+  registerGather("world.gather-wood", "Gather wood");
+  registerGather("world.gather-berries", "Gather berries");
+
+  const bundle = compileContent(fixtureContent, registry);
 
   return Object.freeze({
     bundle,
@@ -54,14 +65,16 @@ export function createGameApplication(initialState?: WorldState) {
         .filter((item) => item.targetKind === node.kind)
         .map((item) => Object.freeze({ id: item.id, title: item.title, capabilityId: item.capabilityId, targetId, worldVersion: world.version })));
     },
-    executeInteraction(interactionId: string, command: GatherCommand) {
+    executeInteraction(interactionId: string, actor: AuthenticatedActor, command: PlayerCommand) {
+      if (!actor.playerId.trim()) throw new Error("UNAUTHENTICATED");
       const definition = bundle.interactions.find((item) => item.id === interactionId);
       if (!definition) throw new Error("INTERACTION_NOT_PUBLISHED");
-      if (definition.capabilityId !== command.capabilityId) throw new Error("CAPABILITY_MISMATCH");
-      if (definition.targetKind !== repository.read().nodes[command.targetId]?.kind) throw new Error("TARGET_NOT_SUPPORTED");
+      const node = repository.read().nodes[command.targetId];
+      if (!node || definition.targetKind !== node.kind) throw new Error("TARGET_NOT_SUPPORTED");
       const capability = registry.get(definition.capabilityId);
-      if (!capability || !capability.descriptor.inputGuard(command)) throw new Error("INVALID_COMMAND");
-      return gatherResource(repository, command);
+      const input: GatherInput = { ...command, capabilityId: definition.capabilityId };
+      if (!capability || !capability.descriptor.inputGuard(input)) throw new Error("INVALID_COMMAND");
+      return capability.execute(input, { actorId: actor.playerId }) as ReturnType<typeof gatherResource>;
     },
     readWorld: () => repository.read(),
     registeredCapabilities: () => registry.list(),
