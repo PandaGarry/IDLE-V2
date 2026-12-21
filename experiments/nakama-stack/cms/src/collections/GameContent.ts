@@ -1,5 +1,4 @@
 import type { CollectionConfig } from 'payload'
-import contentBundleSchema from '../../../contracts/content-bundle.schema.json'
 
 const isAdmin = ({ req }: { req: { user?: unknown } }) => {
   const user = req.user as { role?: string } | undefined
@@ -32,13 +31,8 @@ export const GameContent: CollectionConfig = {
       name: 'bundle',
       type: 'json',
       required: true,
-      jsonSchema: {
-        uri: 'https://idle-rpg.local/contracts/content-bundle.v1.schema.json',
-        fileMatch: ['https://idle-rpg.local/contracts/content-bundle.v1.schema.json'],
-        schema: contentBundleSchema,
-      },
       admin: {
-        description: 'The shared contract is also validated by the publish compiler. Keep all entity IDs stable.',
+        description: 'The shared JSON Schema is enforced by the publish compiler before any bundle reaches Nakama. Keep all entity IDs stable.',
       },
     },
     {
