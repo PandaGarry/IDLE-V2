@@ -29,8 +29,13 @@ export type GatherReceipt = Readonly<{
   committedTargetVersion: number;
 }>;
 
+export type GatherReadModel = Readonly<{
+  node: ResourceNode | undefined;
+  inventory: PlayerInventory | undefined;
+}>;
+
 export type GatherResult = Readonly<{
-  world: WorldState;
+  current: GatherReadModel;
   gathered: GatherReceipt["gathered"];
   replayed: boolean;
 }>;
@@ -48,7 +53,11 @@ export type GatherCommit = Readonly<{
 export type RepositoryCommitResult = "committed" | "duplicate" | "conflict";
 
 export interface WorldRepository {
+  /** Full snapshot for diagnostics/admin proofs; never use on a hot gameplay path. */
   read(): Promise<WorldState>;
+  readResourceNode(targetId: string): Promise<ResourceNode | undefined>;
+  /** Read the affected node and player inventory from one consistent snapshot. */
+  readGatherState(targetId: string, playerId: string): Promise<GatherReadModel>;
   /** Atomically compare-and-update one node, one inventory and its receipt. */
   commitGather(command: GatherCommit): Promise<RepositoryCommitResult>;
   getReceipt(idempotencyKey: string): Promise<GatherReceipt | undefined>;
@@ -100,6 +109,18 @@ export class InMemoryWorldRepository implements WorldRepository {
     return structuredClone(this.#state);
   }
 
+  async readResourceNode(targetId: string): Promise<ResourceNode | undefined> {
+    const node = this.#state.nodes[targetId];
+    return node ? structuredClone(node) : undefined;
+  }
+
+  async readGatherState(targetId: string, playerId: string): Promise<GatherReadModel> {
+    return structuredClone({
+      node: this.#state.nodes[targetId],
+      inventory: this.#state.inventories[playerId],
+    });
+  }
+
   async commitGather(command: GatherCommit): Promise<RepositoryCommitResult> {
     if (this.#receipts.has(command.idempotencyKey)) return "duplicate";
     if (!command.playerId.trim() || !command.itemId.trim() || !Number.isSafeInteger(command.amount) ||
@@ -135,7 +156,11 @@ export class InMemoryWorldRepository implements WorldRepository {
 }
 
 async function replay(repository: WorldRepository, receipt: GatherReceipt): Promise<GatherResult> {
-  return Object.freeze({ world: await repository.read(), gathered: receipt.gathered, replayed: true });
+  return Object.freeze({
+    current: await repository.readGatherState(receipt.request.targetId, receipt.request.playerId),
+    gathered: receipt.gathered,
+    replayed: true,
+  });
 }
 
 export async function gatherResource(repository: WorldRepository, command: GatherCommand): Promise<GatherResult> {
@@ -149,8 +174,7 @@ export async function gatherResource(repository: WorldRepository, command: Gathe
         prior.request.resourceKind !== command.resourceKind) throw new Error("IDEMPOTENCY_KEY_REUSED");
     return replay(repository, prior);
   }
-  const current = await repository.read();
-  const node = current.nodes[command.targetId];
+  const node = await repository.readResourceNode(command.targetId);
   if (!node || node.remaining < 1) throw new Error("RESOURCE_UNAVAILABLE");
   if (node.version !== command.expectedTargetVersion) throw new Error("STALE_TARGET_VERSION");
   const expectedKind = command.resourceKind === "wood" ? "tree" :
@@ -168,7 +192,11 @@ export async function gatherResource(repository: WorldRepository, command: Gathe
     itemId, amount, idempotencyKey: command.idempotencyKey, receipt,
   });
   if (outcome === "committed") {
-    return Object.freeze({ world: await repository.read(), gathered: receipt.gathered, replayed: false });
+    return Object.freeze({
+      current: await repository.readGatherState(command.targetId, command.playerId),
+      gathered: receipt.gathered,
+      replayed: false,
+    });
   }
   const concurrentReceipt = await repository.getReceipt(command.idempotencyKey);
   if (concurrentReceipt) {
