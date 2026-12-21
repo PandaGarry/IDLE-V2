@@ -53,8 +53,8 @@ jobs:
       - name: Wait for database readiness
         run: |
           for attempt in $(seq 1 40); do
-            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres pg_isready -U nakama -d nakama >/dev/null 2>&1 &&
-               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres pg_isready -U payload -d payload >/dev/null 2>&1; then
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U nakama -d nakama -Atqc "SELECT 1" >/dev/null 2>&1 &&
+               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U payload -d payload -Atqc "SELECT 1" >/dev/null 2>&1; then
               echo "Single PostgreSQL server is ready; Nakama and Payload have separate databases and roles."
               exit 0
             fi
