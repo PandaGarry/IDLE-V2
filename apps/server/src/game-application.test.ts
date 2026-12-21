@@ -95,6 +95,11 @@ test("stale, forged, unsupported and unauthenticated requests are rejected", asy
   await assert.rejects(app.executeInteraction(interaction.id, { playerId: "" }, {
     targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "unauthenticated",
   }), /UNAUTHENTICATED/);
+  await assert.rejects(app.executeInteraction(interaction.id, actor, {
+    targetId: interaction.targetId,
+    expectedTargetVersion: Number.MAX_SAFE_INTEGER + 1,
+    idempotencyKey: "unsafe-version",
+  }), /INVALID_COMMAND/);
 });
 
 test("a second capability is added by registration and content, not by changing Game Core", async () => {
