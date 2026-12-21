@@ -21,12 +21,6 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-      - name: Preserve generated dependency lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: pnpm-lockfile-bootstrap
-          path: pnpm-lock.yaml
-          if-no-files-found: error
+        run: pnpm install --frozen-lockfile
       - name: Typecheck and tests
         run: pnpm verify
