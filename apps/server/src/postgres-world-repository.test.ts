@@ -261,6 +261,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
     await t.test("terminating a backend mid-transaction rolls back and the pool reconnects", async () => {
       await reset([{ id: "node-connection-drop", kind: "tree", remaining: 2, version: 1 }]);
       const client = await pool.connect();
+      // A backend termination is expected to emit a client error after the query rejects.
+      client.on("error", () => undefined);
       try {
         await client.query("BEGIN");
         await client.query(
@@ -274,7 +276,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         assert.equal(terminated.rows[0]?.terminated, true);
         await assert.rejects(client.query("SELECT 1"));
       } finally {
-        client.release(new Error("integration test terminated the PostgreSQL backend"));
+        client.release(true);
       }
       const recovered = await pool.query("SELECT 1 AS value");
       assert.equal(recovered.rows[0]?.value, 1);
