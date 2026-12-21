@@ -46,6 +46,7 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 - The packages are MIT-licensed; node-postgres supports the current Node runtime. References: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg.
 - Direct parameterized SQL is intentional for this first authoritative transaction proof. We are not adding an ORM until a concrete need exists and it can preserve explicit transaction boundaries. This is not a rejection of Drizzle for other bounded data-access use cases.
 - PostgreSQL 19 is the target database major. The initial baseline passed on PostgreSQL 17; the upgraded PostgreSQL 19.0 CI proof has also passed.
+- `fast-check@4.11.0` is pinned as a dev-only property-testing dependency (MIT). Its Node/TypeScript compatibility covers the current Node 22 / TypeScript 5.9 toolchain; it is used only by test code, never by runtime packages. Reference: https://www.npmjs.com/package/fast-check.
 
 ### Adapter contract
 
@@ -66,6 +67,10 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 **T3.3 process, connection and migration recovery proof — VERIFIED (bounded proof scope).** Code/test commit `98771edb512f37804080207a20bc8d14de42d850`; PostgreSQL 19.0 GitHub Actions run [50863158123](https://github.com/PandaGarry/IDLE-V2/actions/runs/50863158123). Strict typecheck, build and 27 tests passed. A child process commits a gather and exits; a fresh process retries and receives the durable receipt without a second grant. Another child exits with an open transaction; PostgreSQL rolls it back. A forced backend termination during a transaction also rolls back the resource update, and the Pool establishes a healthy connection for a follow-up query and gather.
 
 **T3.3 managed PostgreSQL runtime lifecycle — VERIFIED (bounded composition proof).** Implementation commit `e4368aa58e3a775dadd4be31d5d077018bf3f505`, test commit `63e96c05ec2324e406cbb9f82c575cfbcf50c07f`; PostgreSQL 19.0 GitHub Actions run [50863646533](https://github.com/PandaGarry/IDLE-V2/actions/runs/50863646533). Strict typecheck, build and 29 tests passed. `startPostgresGameRuntime` validates options, owns the Pool, verifies connectivity, applies ordered migrations before exposing the application, injects `PostgresWorldRepository`, exposes a database health check and returns an idempotent close promise. Startup migration failure closes the Pool. This is a runtime composition primitive, not yet an HTTP/realtime server or production deployment.
+
+**T3.4 generated invariant proof — VERIFIED (property-test sub-slice).** Code/test commit `9f35305c99585c0c005c79cac5ba4e55be52bc8b`; PostgreSQL 19 GitHub Actions run [50864146289](https://github.com/PandaGarry/IDLE-V2/actions/runs/50864146289). Strict typecheck, build and 30 tests passed. A deterministic `fast-check` property suite runs 100 generated sequences (up to 100 commands each) and checks resource conservation, valid/nonnegative state, node version increments, player inventory version/item totals, idempotent replay and rejection of mismatched idempotency-key reuse. Test files sharing the CI database are run serially.
+
+Performance benchmarking remains NOT STARTED: the current full-world `read()` snapshot is explicitly proof/debug oriented. First define bounded aggregate reads/read models, then benchmark realistic query and transaction shapes; do not use measurements from the temporary full-snapshot interface as production performance claims.
 
 ### Transactional migration runner
 
