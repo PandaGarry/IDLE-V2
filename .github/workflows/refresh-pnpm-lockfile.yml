@@ -3,7 +3,7 @@ name: Refresh pnpm lockfile
 on:
   workflow_dispatch:
   push:
-    branches: [audit/source-repositories]
+    branches: [audit/source-repositories, experiment/platform-integration]
     paths:
       - package.json
 
