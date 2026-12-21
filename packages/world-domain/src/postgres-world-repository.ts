@@ -48,11 +48,15 @@ export class PostgresWorldRepository implements WorldRepository {
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
       transactionOpen = true;
-      const [nodesResult, inventoriesResult, itemsResult] = await Promise.all([
-        client.query("SELECT id, kind, remaining, version FROM world_resource_node ORDER BY id"),
-        client.query("SELECT player_id, version FROM player_inventory ORDER BY player_id"),
-        client.query("SELECT player_id, item_id, quantity FROM player_inventory_item ORDER BY player_id, item_id"),
-      ]);
+      const nodesResult = await client.query(
+        "SELECT id, kind, remaining, version FROM world_resource_node ORDER BY id",
+      );
+      const inventoriesResult = await client.query(
+        "SELECT player_id, version FROM player_inventory ORDER BY player_id",
+      );
+      const itemsResult = await client.query(
+        "SELECT player_id, item_id, quantity FROM player_inventory_item ORDER BY player_id, item_id",
+      );
       const nodes: Record<string, ResourceNode> = {};
       const inventories: Record<string, { version: number; items: Record<string, number> }> = {};
       for (const raw of nodesResult.rows as DbRow[]) {
