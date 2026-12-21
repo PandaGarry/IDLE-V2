@@ -48,7 +48,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
         ...input,
         resourceKind,
         playerId: context.actorId,
-        idempotencyKey: `${context.actorId}:${input.idempotencyKey}`,
+        idempotencyKey: JSON.stringify([context.actorId, input.idempotencyKey]),
       };
       return gatherResource(repository, command);
     },
