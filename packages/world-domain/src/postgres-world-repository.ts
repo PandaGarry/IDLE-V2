@@ -18,6 +18,15 @@ function safeInteger(value: unknown, field: string): number {
   return parsed;
 }
 
+function mapResourceNode(row: DbRow): ResourceNode {
+  return Object.freeze({
+    id: String(row.id),
+    kind: row.kind as ResourceNode["kind"],
+    remaining: safeInteger(row.remaining, "node.remaining"),
+    version: safeInteger(row.version, "node.version"),
+  });
+}
+
 function mapReceipt(row: DbRow): GatherReceipt {
   return Object.freeze({
     request: Object.freeze({
@@ -61,12 +70,7 @@ export class PostgresWorldRepository implements WorldRepository {
       const inventories: Record<string, { version: number; items: Record<string, number> }> = {};
       for (const raw of nodesResult.rows as DbRow[]) {
         const id = String(raw.id);
-        nodes[id] = Object.freeze({
-          id,
-          kind: raw.kind as ResourceNode["kind"],
-          remaining: safeInteger(raw.remaining, "node.remaining"),
-          version: safeInteger(raw.version, "node.version"),
-        });
+        nodes[id] = mapResourceNode(raw);
       }
       for (const raw of inventoriesResult.rows as DbRow[]) {
         const playerId = String(raw.player_id);
@@ -86,6 +90,70 @@ export class PostgresWorldRepository implements WorldRepository {
       await client.query("COMMIT");
       transactionOpen = false;
       return structuredClone(state);
+    } catch (error) {
+      if (transactionOpen) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          // Preserve the original read failure.
+        }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async readResourceNode(targetId: string): Promise<ResourceNode | undefined> {
+    const result = await this.pool.query(
+      "SELECT id, kind, remaining, version FROM world_resource_node WHERE id = $1",
+      [targetId],
+    );
+    return result.rows[0] ? mapResourceNode(result.rows[0] as DbRow) : undefined;
+  }
+
+  async readGatherState(
+    targetId: string,
+    playerId: string,
+  ): Promise<{ node: ResourceNode | undefined; inventory: PlayerInventory | undefined }> {
+    const client = await this.pool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      transactionOpen = true;
+      const nodeResult = await client.query(
+        "SELECT id, kind, remaining, version FROM world_resource_node WHERE id = $1",
+        [targetId],
+      );
+      const inventoryResult = await client.query(
+        `SELECT inventory.version, item.item_id, item.quantity
+           FROM player_inventory AS inventory
+           LEFT JOIN player_inventory_item AS item ON item.player_id = inventory.player_id
+          WHERE inventory.player_id = $1
+          ORDER BY item.item_id`,
+        [playerId],
+      );
+
+      let inventory: PlayerInventory | undefined;
+      if (inventoryResult.rows.length > 0) {
+        const items: Record<string, number> = {};
+        for (const raw of inventoryResult.rows as DbRow[]) {
+          if (raw.item_id !== null) {
+            items[String(raw.item_id)] = safeInteger(raw.quantity, "item.quantity");
+          }
+        }
+        inventory = Object.freeze({
+          version: safeInteger((inventoryResult.rows[0] as DbRow).version, "inventory.version"),
+          items: Object.freeze(items),
+        });
+      }
+
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return Object.freeze({
+        node: nodeResult.rows[0] ? mapResourceNode(nodeResult.rows[0] as DbRow) : undefined,
+        inventory,
+      });
     } catch (error) {
       if (transactionOpen) {
         try {
