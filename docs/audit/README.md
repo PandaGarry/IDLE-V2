@@ -5,3 +5,7 @@
 - [План аудита и перехода к разработке](../ROADMAP.md)
 
 Статус: аудит продолжается. Выводы предварительные до проверки полного кода, истории решений, тестов и визуальных ресурсов.
+- [Review Combat 2.0 в открытом PR #21](PR21_COMBAT_REVIEW.md)
+- [Runtime, offline progress и save boundary](RUNTIME_SAVE_REVIEW.md)
+- [Технологический стек](../architecture/TECH_STACK_DECISION.md)
+- [Доступ и работа через Codespaces](../architecture/CODESPACES_ACCESS.md)
