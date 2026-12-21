@@ -296,6 +296,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       const request = command("player-a", "node-lost-response", "lost-response");
       const responseLostRepository = {
         read: () => repository.read(),
+        readResourceNode: (targetId: string) => repository.readResourceNode(targetId),
+        readGatherState: (targetId: string, playerId: string) => repository.readGatherState(targetId, playerId),
         getReceipt: (key: string) => repository.getReceipt(key),
         commitGather: async (value: Parameters<typeof repository.commitGather>[0]) => {
           await repository.commitGather(value);
