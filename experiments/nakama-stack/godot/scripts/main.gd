@@ -33,7 +33,7 @@ var general_actions: VBoxContainer
 
 func _ready() -> void:
     _build_ui()
-    if not ClassDB.class_exists("NakamaClient"):
+    if not ResourceLoader.exists("res://addons/com.heroiclabs.nakama/Nakama.gd"):
         _set_status("Nakama Godot SDK не найден. Запустите scripts/install-nakama-godot-sdk.ps1.")
         _set_controls(false)
         return
