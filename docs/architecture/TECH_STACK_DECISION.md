@@ -1032,7 +1032,7 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 
 ### Deliberate limits of this proof
 
-- Both in-memory and PostgreSQL repository adapters now exist. PostgreSQL 19 CI verifies atomic resource/inventory/receipt transactions, contention and rollback on the bounded gathering proof. OS-process crash recovery, production pool lifecycle, migration rollout/rollback, failover and load remain unverified.
+- Both in-memory and PostgreSQL repository adapters now exist. PostgreSQL 17 CI verifies atomic resource/inventory/receipt transactions, contention and rollback on the bounded gathering proof; PostgreSQL 19 revalidation is pending. OS-process crash recovery, production pool lifecycle, migration rollout/rollback, failover and load remain unverified.
 - The actor is supplied by the trusted application boundary; HTTP transport, session authentication and authorization middleware are not connected.
 - Content is a typed fixture standing in for validated CMS output. Payload authoring, publishing, immutable bundle distribution and CMS-offline runtime are not yet integrated.
 - The registry does not yet implement dependency graphs, permission policies, budgets, migrations or general workflow composition.
