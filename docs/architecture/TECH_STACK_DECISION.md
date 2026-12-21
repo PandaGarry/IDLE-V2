@@ -52,7 +52,7 @@ Required player journey:
 1. Godot authenticates through Nakama and receives a server-issued session.
 2. Player creates one character; Nakama resolves all trusted identity and character state.
 3. CMS authors and publishes a new immutable content version. Nakama validates and stores it; Godot obtains the active bundle through `game.bootstrap`.
-4. Godot renders a schematic map and dynamically creates actions from published locations, connections, resource nodes, recipes, quests, enemies and consumables.
+4. Godot renders a schematic map and dynamically creates actions from published locations, connections, resource nodes, recipes, quests, enemies and consumables. A separate headless SDK smoke authenticates a second player, creates a character, executes a quest command and verifies state again after Nakama restart.
 5. Player gathers berries, herbs and branches; server checks location, resource availability, item definitions and stack limits.
 6. Player accepts a supply quest, completes its collect objectives and claims server-computed XP, coins and item rewards.
 7. Player crafts a field tonic from the published recipe, travels between connected locations, starts a location-bound PvE encounter, attacks and receives server-calculated damage/rewards, then uses the consumable.
