@@ -41,7 +41,7 @@ test("Better Auth persists cookie sessions across runtime restart and supports r
     assert.ok(cookieHeader.includes("better-auth.session_token="));
 
     const firstActor = await first.authenticate({ cookie: cookieHeader });
-    assert.ok(firstActor?.playerId.startsWith("character-for-"));
+    assert.ok(firstActor?.playerId?.startsWith("character-for-"));
 
     await first.close();
     closeRuntime = undefined;
