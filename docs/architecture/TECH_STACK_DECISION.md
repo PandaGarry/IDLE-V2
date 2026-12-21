@@ -130,6 +130,7 @@ Security/contract rules:
 - Request body limit is 16 KiB.
 - Domain errors map to stable HTTP status/error codes; parser errors and not-found responses use sanitized envelopes; unexpected errors return `INTERNAL_ERROR` without leaking details.
 - Tests use Fastify `inject()`; no public network listener is required for the proof.
+- **Transport proof VERIFIED:** code/test commit `e7712c619c11535b89769894029ad6ce007ef6e7`; PostgreSQL 19 CI run [50869021613](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869021613); strict typecheck, build and 45 tests passed, 0 failed, 0 skipped. Tests cover auth-required routes, normalized/bounded actor IDs, spoofed actor/capability fields, unsafe versions, stale conflicts, idempotency reuse, malformed JSON, unknown routes and sanitized internal failures.
 
 Not implemented/approved yet: real identity provider/session lifecycle, Better Auth integration, API/runtime production bootstrap, CORS and trusted-origin policy, rate limiting, cookie/CSRF policy, API versioning/deprecation policy, deployment readiness and production load. Do not treat the test authenticator as a production auth implementation.
 
