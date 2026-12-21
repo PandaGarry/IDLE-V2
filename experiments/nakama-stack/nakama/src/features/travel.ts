@@ -5,6 +5,7 @@ const handleTravel: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["locationId"]);
   const targetId = typeof payload.locationId === "string" ? payload.locationId : "";
   const current = bundle.locations.filter(function(location) { return location.id === player.locationId; })[0];
   const target = bundle.locations.filter(function(location) { return location.id === targetId; })[0];
