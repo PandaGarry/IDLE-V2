@@ -176,6 +176,7 @@ export class PostgresWorldRepository implements WorldRepository {
     if (!command.idempotencyKey.trim() || !command.playerId.trim() || !command.targetId.trim() ||
         !command.itemId.trim() || !Number.isSafeInteger(command.amount) || command.amount < 1 ||
         !Number.isSafeInteger(command.expectedTargetVersion) || command.expectedTargetVersion < 1 ||
+        command.expectedTargetVersion >= Number.MAX_SAFE_INTEGER ||
         command.receipt.request.playerId !== command.playerId ||
         command.receipt.request.targetId !== command.targetId ||
         command.receipt.gathered.itemId !== command.itemId ||
@@ -211,18 +212,27 @@ export class PostgresWorldRepository implements WorldRepository {
         return concurrentReceipt ? "duplicate" : "conflict";
       }
 
-      await client.query(
+      const inventoryUpdate = await client.query(
         `INSERT INTO player_inventory (player_id, version) VALUES ($1, 1)
-         ON CONFLICT (player_id) DO UPDATE SET version = player_inventory.version + 1`,
+         ON CONFLICT (player_id) DO UPDATE
+           SET version = player_inventory.version + 1
+         WHERE player_inventory.version < 9007199254740991
+         RETURNING version`,
         [command.playerId],
       );
-      await client.query(
+      if (inventoryUpdate.rowCount !== 1) throw new Error("INVENTORY_VERSION_EXHAUSTED");
+
+      const itemUpdate = await client.query(
         `INSERT INTO player_inventory_item (player_id, item_id, quantity)
          VALUES ($1, $2, $3)
          ON CONFLICT (player_id, item_id)
-         DO UPDATE SET quantity = player_inventory_item.quantity + EXCLUDED.quantity`,
+         DO UPDATE
+           SET quantity = player_inventory_item.quantity + EXCLUDED.quantity
+         WHERE player_inventory_item.quantity <= 9007199254740991 - EXCLUDED.quantity
+         RETURNING quantity`,
         [command.playerId, command.itemId, command.amount],
       );
+      if (itemUpdate.rowCount !== 1) throw new Error("INVENTORY_QUANTITY_EXHAUSTED");
       const receiptInsert = await client.query(
         `INSERT INTO world_idempotency_receipt
           (idempotency_key, player_id, target_id, resource_kind, item_id, amount, committed_target_version)
