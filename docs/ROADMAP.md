@@ -588,9 +588,8 @@ The design decision and implementation status are recorded in the Game Design Bi
 - This is a bounded ownership/authenticated-HTTP proof, not production authentication approval or offline simulation verification.
 
 ### Remaining
-1. Add a second-account HTTP isolation assertion and finalize stable public error mapping for future character-limit conflicts.
-2. Implement authoritative time and offline progression; settlement must resolve and affect only the authenticated account's owned character, with bounded deterministic and idempotent rewards.
-3. Keep production auth/deployment hardening as a separate release gate.
+1. Implement authoritative time and offline progression; settlement must resolve and affect only the authenticated account's owned character, with bounded deterministic and idempotent rewards.
+2. Keep production auth/deployment hardening as a separate release gate.
 
 ### T3.6 verification evidence update — 2026-12-21
 - GitHub Actions Game core proof run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), source commit `7be18988db870c1b523ffbaf680214752e62f9d3`: frozen install, strict typecheck/build and **57 tests passed, 0 failed, 0 skipped**. This run includes the new PostgreSQL character ownership integration test.
@@ -612,4 +611,4 @@ The durable ownership slice previously recorded above is now being connected to 
 
 **CI VERIFIED:** final code commit `ca1d224560b4458e2fa988fee1838c5812976eb6`; PostgreSQL 19 GitHub Actions run [50882393893](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882393893): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path and locked-slot checks. Earlier repository-only verification remains recorded above.
 
-**Remaining T3.6 work:** add a second-account HTTP isolation assertion and finalize stable public error mapping for future character-limit conflicts. Offline progression remains a later gameplay-system responsibility and must use only the resolved owned character. The current HTTP slice does not claim production auth readiness or offline settlement.
+**Remaining T3.6 work:** offline progression remains a later gameplay-system responsibility and must use only the resolved owned character. Production authentication/deployment readiness is a separate release gate.
