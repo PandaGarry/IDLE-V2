@@ -74,3 +74,26 @@ Hard blockers override score: access-control bypass, unreliable relations, inabi
 - POC model and acceptance plan: READY.
 - Runtime installation and test execution: BLOCKED in this assistant environment: GitHub repository API is available, but no shell/terminal or live Codespace session is attached.
 - Next executable step: run the isolated Payload 4 beta POC from an attached terminal/Codespace; commit lockfiles, logs and CMS-01..18 results. Do not expose secrets in logs.
+
+
+## Дополнение: интеграция с greenfield Nakama + Godot proof (2026-12-22)
+
+CMS POC остаётся сравнительным: Payload 4 beta и Strapi 5 Community используют одинаковую модель, fixtures, CMS-01..18 acceptance matrix и export contract. Для end-to-end эксперимента добавить fixture-сущность **ResourceNode** (stable ID, location ref, localized name/description, resource/item ref, bounded yield configuration, interaction tags, status). Она является declarative content, а не исполняемой логикой.
+
+Интеграционный путь:
+1. CMS authoring → published snapshot → независимая runtime validation/compiler → immutable JSON bundle + manifest/hash/version.
+2. Публикация должна создавать новый immutable content version; rollback переключает активную версию без переписывания истории.
+3. Bundle доставляется в Godot и в доверенный Nakama runtime context через явно описанный import/delivery adapter. Godot не может объявлять собственный bundle authoritative: Nakama сверяет content version/node ID и сам вычисляет награду по опубликованным server-approved параметрам.
+4. Не выполнять CMS API-запросы внутри игрового RPC/tick. При недоступной CMS последняя опубликованная версия продолжает работать.
+5. Не передавать клиенту право менять yield, item IDs, resource depletion, ownership или published version.
+
+Integration acceptance:
+- [ ] CMS ResourceNode fixture отображается в Godot с ru locale.
+- [ ] Невалидный node/item/location ref блокирует publish.
+- [ ] Повторный экспорт того же snapshot даёт тот же contentHash.
+- [ ] Новая публикация даёт новую версию и меняет клиентскую проекцию после reload.
+- [ ] Nakama отклоняет неизвестную/устаревшую версию и forged reward payload.
+- [ ] CMS выключена после publish: опубликованный сценарий продолжает работать.
+- [ ] Rollback возвращает предыдущую версию без изменения player save.
+
+Runtime integration status: NOT STARTED. This addition is a test contract, not evidence that the integration has been implemented.
