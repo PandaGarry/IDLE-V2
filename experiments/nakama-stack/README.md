@@ -4,7 +4,7 @@ This is an isolated greenfield integration experiment. It does not import or dep
 
 ## Current scope
 
-- Nakama 3.43.0 with PostgreSQL 17.12.
+- Nakama 3.43.0 with CockroachDB 25.4.24 (the supported database family for a production-oriented Nakama evaluation).
 - Nakama TypeScript runtime definitions pinned to nakama-common 1.50.0.
 - Godot 4.8 stable client project.
 - Nakama Godot SDK 3.4.0 is an external editor dependency and must be installed into the Godot addons/com.heroiclabs.nakama folder; its Godot 4.8 compatibility is an explicit test gate.
