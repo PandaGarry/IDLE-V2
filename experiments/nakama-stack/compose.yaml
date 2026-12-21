@@ -2,15 +2,15 @@ name: idle-nakama-proof
 
 services:
   postgres:
-    image: postgres:16.11-alpine
+    image: postgres:17.12-alpine
     environment:
-      POSTGRES_USER: \${NAKAMA_DB_USER:-nakama}
-      POSTGRES_PASSWORD: \${NAKAMA_DB_PASSWORD:?Copy .env.example to .env and set NAKAMA_DB_PASSWORD}
+      POSTGRES_USER: ${NAKAMA_DB_USER:-nakama}
+      POSTGRES_PASSWORD: ${NAKAMA_DB_PASSWORD:?Copy .env.example to .env and set NAKAMA_DB_PASSWORD}
       POSTGRES_DB: nakama
     volumes:
       - nakama_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \${NAKAMA_DB_USER:-nakama} -d nakama"]
+      test: ["CMD-SHELL", "pg_isready -U ${NAKAMA_DB_USER:-nakama} -d nakama"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -24,21 +24,21 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      NAKAMA_DB_USER: \${NAKAMA_DB_USER:-nakama}
-      NAKAMA_DB_PASSWORD: \${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
-      NAKAMA_CONSOLE_USER: \${NAKAMA_CONSOLE_USER:-admin}
-      NAKAMA_CONSOLE_PASSWORD: \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
+      NAKAMA_DB_USER: ${NAKAMA_DB_USER:-nakama}
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
+      NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:-admin}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
     command:
       - --name
       - idle-nakama-proof
       - --database.address
-      - \${NAKAMA_DB_USER:-nakama}:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama
+      - ${NAKAMA_DB_USER:-nakama}:${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama
       - --logger.level
       - DEBUG
       - --console.username
-      - \${NAKAMA_CONSOLE_USER:-admin}
+      - ${NAKAMA_CONSOLE_USER:-admin}
       - --console.password
-      - \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
+      - ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
       - --session.token_expiry_sec
       - "7200"
     ports:
