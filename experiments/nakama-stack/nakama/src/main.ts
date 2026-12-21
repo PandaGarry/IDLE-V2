@@ -197,7 +197,7 @@ const FEATURE_COMMANDS: { [action: string]: FeatureHandler } = {
   },
 
   "world.travel": function(player, world, bundle, payload): FeatureResult {
-    const destinationId = typeof payload.destinationId === "string" ? payload.destinationId : "";
+    const destinationId = typeof payload.destinationId === "string" ? payload.destinationId : (typeof payload.locationId === "string" ? payload.locationId : "");
     const current = findContentById(bundle.locations, player.locationId || "");
     const destination = findContentById(bundle.locations, destinationId);
     if (!current || !destination || current.connections.indexOf(destinationId) === -1) {
@@ -259,6 +259,57 @@ const FEATURE_COMMANDS: { [action: string]: FeatureHandler } = {
     };
   },
 
+  "quests.accept": function(player, world, bundle, payload): FeatureResult {
+    return FEATURE_COMMANDS["quest.accept"](player, world, bundle, payload, "");
+  },
+
+  "quests.claim": function(player, world, bundle, payload): FeatureResult {
+    const questId = typeof payload.questId === "string" ? payload.questId : "";
+    const quest = findContentById(bundle.quests, questId);
+    const current = player.quests[questId];
+    if (!quest || !current || current.status !== "accepted") {
+      throw fail("Quest is not active.", nkruntime.Codes.FAILED_PRECONDITION);
+    }
+    for (let i = 0; i < (quest.objectives || []).length; i++) {
+      const objective = quest.objectives[i];
+      if (objective.type !== "collect" || (player.inventory[objective.itemId] || 0) < objective.quantity) {
+        throw fail("Quest objectives are not complete.", nkruntime.Codes.FAILED_PRECONDITION);
+      }
+    }
+    const nextPlayer = clonePlayerState(player);
+    applyRewards(nextPlayer, bundle, quest.rewards || {});
+    nextPlayer.quests[questId] = { status: "claimed", progress: {} };
+    return {
+      player: nextPlayer,
+      response: { questId: questId, status: "claimed", inventory: nextPlayer.inventory, xp: nextPlayer.xp, coins: nextPlayer.coins }
+    };
+  },
+
+  "combat.start": function(player, world, bundle, payload, commandId): FeatureResult {
+    const enemyId = typeof payload.enemyId === "string" ? payload.enemyId : "";
+    const enemy = findContentById(bundle.enemies, enemyId);
+    if (!enemy || enemy.locationId !== player.locationId) {
+      throw fail("Enemy is unknown or not present at this location.", nkruntime.Codes.FAILED_PRECONDITION);
+    }
+    if (player.combat) throw fail("An encounter is already active.", nkruntime.Codes.FAILED_PRECONDITION);
+    const nextPlayer = clonePlayerState(player);
+    nextPlayer.combat = { enemyId: enemyId, enemyHp: enemy.maxHp, startedByCommandId: commandId };
+    return { player: nextPlayer, response: { enemyId: enemyId, started: true, enemyHp: enemy.maxHp } };
+  },
+
+  "items.use": function(player, world, bundle, payload): FeatureResult {
+    const itemId = typeof payload.itemId === "string" ? payload.itemId : "";
+    const item = requireItem(bundle, itemId);
+    if (!item.effect || item.effect.type !== "heal" || typeof item.effect.amount !== "number" ||
+        !isFinite(item.effect.amount) || item.effect.amount < 1) {
+      throw fail("This item has no supported usable effect.", nkruntime.Codes.FAILED_PRECONDITION);
+    }
+    const nextPlayer = clonePlayerState(player);
+    removeItems(nextPlayer.inventory, [{ itemId: itemId, quantity: 1 }]);
+    nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + item.effect.amount);
+    return { player: nextPlayer, response: { itemId: itemId, hp: nextPlayer.hp, inventory: nextPlayer.inventory } };
+  },
+
   "combat.attack": function(player, world, bundle, payload, commandId): FeatureResult {
     const enemyId = typeof payload.enemyId === "string" ? payload.enemyId : "";
     const enemy = findContentById(bundle.enemies, enemyId);
@@ -280,7 +331,7 @@ const FEATURE_COMMANDS: { [action: string]: FeatureHandler } = {
       nextPlayer.combat = null;
       return {
         player: nextPlayer,
-        response: { enemyId: enemyId, enemyDefeated: true, enemyHp: 0, hp: nextPlayer.hp, xp: nextPlayer.xp, coins: nextPlayer.coins, inventory: nextPlayer.inventory }
+        response: { enemyId: enemyId, enemyDefeated: true, victory: true, enemyHp: 0, hp: nextPlayer.hp, xp: nextPlayer.xp, coins: nextPlayer.coins, inventory: nextPlayer.inventory }
       };
     }
     const received = Math.max(1, enemy.attack - nextPlayer.defense);
