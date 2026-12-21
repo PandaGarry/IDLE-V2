@@ -1106,3 +1106,22 @@ The next work is deliberately a hardening sequence, not feature expansion.
 - Exit: HTTP integration tests cover authentication, authorization, stale commands, duplicate requests and error mapping.
 
 **Explicitly out of scope until these gates pass:** more gameplay capabilities, CMS admin UI, map editor, distributed simulation, Redis/queues/microservices and large-scale load claims.
+
+
+### Aggregate-boundary refinement — CI verified 2026-12-21
+
+**Status: VERIFIED for the in-memory contract on code commit `9abbd73408d5f7be8a61ba40793cfc0f3f8f27c4`.** GitHub Actions: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858641456
+
+The first proof used one global world version. That would create false conflicts: an unrelated action on one resource node could stale a command against another node. The model now uses:
+
+- a version per resource node, so optimistic concurrency is scoped to the contested resource;
+- a version per player inventory, so inventory ownership and update history are explicit;
+- atomic repository operation semantics that update one node and increment one player's item count without replacing unrelated node or inventory records.
+
+Idempotency receipts now bind the result to the original player, target and resource kind. Reusing the same key for a different command is rejected. Player-scoped keys are encoded as a JSON tuple rather than concatenated with a delimiter, avoiding ambiguous key collisions.
+
+The in-memory adapter validates persisted world snapshots on construction, including stable node IDs, supported node kinds, non-negative integer quantities, positive node versions, and valid player inventory versions/items.
+
+**CI evidence:** frozen dependency install, strict TypeScript typecheck, TypeScript build and 11 tests passed (11 passed, 0 failed). The suite includes target-local version behavior, current-snapshot replay, simulated concurrent duplicate resolution, mismatched idempotency-key reuse rejection and invalid persisted-state rejection.
+
+**Limit:** this proves the in-memory contract and deterministic test doubles only. It does not prove real database transaction isolation, process-level concurrency, crash recovery or PostgreSQL durability. Those remain T3.2/T3.3 gates.
