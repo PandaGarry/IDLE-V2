@@ -32,10 +32,10 @@ test("Better Auth adapter resolves cookie-backed account sessions into server-ow
   assert.equal(observedHeaders?.get("cookie"), "better-auth.session_token=valid");
   assert.equal(observedHeaders?.get("user-agent"), "IDLE-V2 test");
   assert.equal(resolvedAccountId, "account-42");
-  assert.deepEqual(actor, { playerId: "character-42" });
+  assert.deepEqual(actor, { accountId: "account-42", playerId: "character-42" });
 });
 
-test("Better Auth adapter rejects missing sessions and missing or invalid player mappings", async () => {
+test("Better Auth adapter preserves authenticated accounts without a character and rejects missing sessions", async () => {
   let resolveCalls = 0;
   const authenticate = createBetterAuthAuthenticator({
     auth: {
@@ -48,12 +48,12 @@ test("Better Auth adapter rejects missing sessions and missing or invalid player
     },
     resolvePlayerId: async () => {
       resolveCalls += 1;
-      return "x".repeat(129);
+      return undefined;
     },
   });
 
   assert.equal(await authenticate({ cookie: "better-auth.session_token=missing" }), undefined);
   assert.equal(resolveCalls, 0);
-  assert.equal(await authenticate({ cookie: "better-auth.session_token=valid" }), undefined);
+  assert.deepEqual(await authenticate({ cookie: "better-auth.session_token=valid" }), { accountId: "account-42" });
   assert.equal(resolveCalls, 1);
 });
