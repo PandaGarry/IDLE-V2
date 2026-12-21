@@ -68,19 +68,15 @@ export function createGameHttpServer(options: {
 
   const authenticate = async (
     authorizationHeader: string | undefined,
-    reply: Parameters<Parameters<FastifyInstance["get"]>[1]>[1],
   ): Promise<AuthenticatedGameActor | undefined> => {
     const actor = await options.authenticate(authorizationHeader);
-    if (!actor || typeof actor.playerId !== "string" || !actor.playerId.trim()) {
-      reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
-      return undefined;
-    }
+    if (!actor || typeof actor.playerId !== "string" || !actor.playerId.trim()) return undefined;
     return actor;
   };
 
   server.get("/v1/world/targets/:targetId/interactions", async (request, reply) => {
-    const actor = await authenticate(request.headers.authorization, reply);
-    if (!actor) return reply;
+    const actor = await authenticate(request.headers.authorization);
+    if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     const params = targetParamsSchema.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
     return options.application.discoverInteractions(params.data.targetId);
