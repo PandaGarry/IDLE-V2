@@ -201,6 +201,37 @@ function ensurePlayer(nk: nkruntime.Nakama, userId: string): PlayerState {
   }
 }
 
+function sortCanonicalValue(value: any): any {
+  if (Array.isArray(value)) {
+    return value.map(sortCanonicalValue).sort(function(a: any, b: any): number {
+      const key = function(item: any): string {
+        return item && typeof item === "object" ? (item.id || item.itemId || item.type || "") : String(item);
+      };
+      return String(key(a)).localeCompare(String(key(b)));
+    });
+  }
+  if (value && typeof value === "object") {
+    const result: { [key: string]: any } = {};
+    Object.keys(value).sort().forEach(function(key: string): void {
+      result[key] = sortCanonicalValue(value[key]);
+    });
+    return result;
+  }
+  return value;
+}
+
+function verifyContentHash(nk: nkruntime.Nakama, bundle: any): void {
+  const source: { [key: string]: any } = {};
+  Object.keys(bundle).forEach(function(key: string): void {
+    if (key !== "contentHash") source[key] = bundle[key];
+  });
+  const canonicalJson = JSON.stringify(sortCanonicalValue(source));
+  const calculatedHash = nk.sha256Hash(canonicalJson);
+  if (calculatedHash !== bundle.contentHash) {
+    throw fail("Content bundle SHA-256 does not match its canonical payload.", nkruntime.Codes.INVALID_ARGUMENT);
+  }
+}
+
 function validateRuntimeBundle(bundle: any): void {
   if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) {
     throw fail("Content bundle must be a JSON object.", nkruntime.Codes.INVALID_ARGUMENT);
@@ -264,6 +295,7 @@ function validateRuntimeBundle(bundle: any): void {
 
 function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void {
   validateRuntimeBundle(bundle);
+  verifyContentHash(nk, bundle);
   const bundleKey = "bundle-" + bundle.contentHash;
   nk.storageWriteRetry(
     [
