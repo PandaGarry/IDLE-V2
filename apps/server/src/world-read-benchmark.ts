@@ -248,6 +248,62 @@ try {
     },
   };
 
+  const sameNodeBackoffSamples: number[] = [];
+  let sameNodeBackoffAttempts = 0;
+  let sameNodeBackoffMaxAttempts = 0;
+  const sameNodeBackoffStartedAt = performance.now();
+  await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
+    const playerId = `${prefix}-player-${worker + 1}`;
+    for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
+      const operationStartedAt = performance.now();
+      let committed = false;
+      let attempts = 0;
+      while (!committed) {
+        attempts += 1;
+        if (attempts > 1_000) throw new Error("BENCHMARK_SAME_NODE_BACKOFF_RETRY_LIMIT");
+        const currentNode = await repository.readResourceNode(sharedNodeId);
+        if (!currentNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${sharedNodeId}`);
+        try {
+          const result = await gatherResource(repository, {
+            playerId,
+            resourceKind: sharedNodeResourceKind,
+            targetId: sharedNodeId,
+            expectedTargetVersion: currentNode.version,
+            idempotencyKey: `${prefix}-same-node-backoff-${worker}-${index}`,
+          });
+          if (result.replayed) throw new Error("UNEXPECTED_BENCHMARK_REPLAY");
+          committed = true;
+        } catch (error) {
+          if (error instanceof Error &&
+              (error.message === "STALE_TARGET_VERSION" || error.message === "WORLD_CONFLICT")) {
+            const backoffMs = Math.min(20, 2 ** Math.min(attempts, 5)) + (worker % 3);
+            await new Promise<void>((resolve) => setTimeout(resolve, backoffMs));
+            continue;
+          }
+          throw error;
+        }
+      }
+      sameNodeBackoffAttempts += attempts;
+      sameNodeBackoffMaxAttempts = Math.max(sameNodeBackoffMaxAttempts, attempts);
+      sameNodeBackoffSamples.push(performance.now() - operationStartedAt);
+    }
+  }));
+  const sameNodeContentionWithBackoff = {
+    ...summarize(
+      "gatherResource_same_node_optimistic_concurrency_with_backoff",
+      sameNodeBackoffSamples,
+      performance.now() - sameNodeBackoffStartedAt,
+    ),
+    contention: {
+      successfulOperations: sameNodeBackoffSamples.length,
+      totalAttempts: sameNodeBackoffAttempts,
+      conflictRetries: sameNodeBackoffAttempts - sameNodeBackoffSamples.length,
+      averageAttemptsPerSuccess: Number((sameNodeBackoffAttempts / sameNodeBackoffSamples.length).toFixed(2)),
+      maxAttemptsPerOperation: sameNodeBackoffMaxAttempts,
+      retryBackoff: "exponential 2–20ms plus worker jitter 0–2ms",
+    },
+  };
+
   const sharedInventoryPlayer = `${prefix}-shared-inventory-player`;
   await pool.query(
     "INSERT INTO player_inventory (player_id, version) VALUES ($1, 0)",
@@ -298,7 +354,7 @@ try {
       writeConcurrency: WRITE_CONCURRENCY,
       writesPerWorker: WRITES_PER_WORKER,
     },
-    measurements: [fullSnapshot, targetedNode, playerProjection, writeTransaction, sameNodeContention, sharedInventoryContention],
+    measurements: [fullSnapshot, targetedNode, playerProjection, writeTransaction, sameNodeContention, sameNodeContentionWithBackoff, sharedInventoryContention],
     notes: [
       "Informational microbenchmark, not a production capacity guarantee or SLO.",
       "Requires a fresh dedicated database whose name ends in _bench or -bench.",
