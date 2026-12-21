@@ -80,7 +80,7 @@ services:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
       NAKAMA_URL: http://nakama:7350
       NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
-      NODE_ENV: production
+      NODE_ENV: development
     ports:
       - "3000:3000"
     healthcheck:
