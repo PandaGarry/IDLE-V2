@@ -1,0 +1,12 @@
+{
+  "name": "idle-nakama-proof-runtime",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "nakama-runtime": "github:heroiclabs/nakama-common#v1.50.0",
+    "typescript": "5.9.3"
+  }
+}
