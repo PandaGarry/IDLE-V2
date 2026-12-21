@@ -1,8 +1,10 @@
-import { createGameHttpServer, type AuthenticateGameRequest } from "./http-api.js";
+import { createGameHttpServer, type AuthenticateGameRequest, type GameAuthHttpHandler } from "./http-api.js";
 import { startPostgresGameRuntime, type PostgresRuntimeOptions } from "./postgres-runtime.js";
 
 export type GameServerRuntimeOptions = Omit<PostgresRuntimeOptions, "onPoolError"> & Readonly<{
   authenticate: AuthenticateGameRequest;
+  authHandler?: GameAuthHttpHandler;
+  additionalHealthCheck?: () => Promise<boolean>;
   host?: string;
   port: number;
   logger?: boolean;
@@ -21,10 +23,16 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
     ...(options.maxConnections === undefined ? {} : { maxConnections: options.maxConnections }),
     onPoolError: options.onPoolError,
   });
+  const healthCheck = async (): Promise<boolean> => {
+    if (!(await postgres.health())) return false;
+    if (options.additionalHealthCheck && !(await options.additionalHealthCheck())) return false;
+    return true;
+  };
   const server = createGameHttpServer({
     application: postgres.application,
     authenticate: options.authenticate,
-    healthCheck: postgres.health,
+    healthCheck,
+    ...(options.authHandler === undefined ? {} : { authHandler: options.authHandler }),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
   });
 
@@ -35,7 +43,7 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
       address,
       async health(): Promise<boolean> {
         try {
-          return await postgres.health();
+          return await healthCheck();
         } catch {
           return false;
         }
