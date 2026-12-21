@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { startBetterAuthRuntime } from "./better-auth-runtime.js";
+import { createGameApplication } from "./game-application.js";
+import { createGameHttpServer } from "./http-api.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -77,4 +79,117 @@ test("Better Auth runtime rejects unsafe schema names and weak secrets before co
     }),
     /INVALID_AUTH_SCHEMA_NAME/,
   );
+});
+
+test("Better Auth HTTP routes issue cookie sessions and game commands enforce trusted origins", { skip: !databaseUrl }, async () => {
+  const schemaName = `auth_http_test_${randomUUID().replaceAll("-", "")}`;
+  const cleanupPool = new Pool({ connectionString: databaseUrl as string, max: 1 });
+  let closeAuth: (() => Promise<void>) | undefined;
+  let closeServer: (() => Promise<void>) | undefined;
+
+  try {
+    const auth = await startBetterAuthRuntime({
+      connectionString: databaseUrl as string,
+      secret: "idle-v2-http-test-secret-long-enough-2026",
+      baseURL: "http://localhost:3000",
+      trustedOrigins: ["http://localhost:3000"],
+      schemaName,
+      useSecureCookies: false,
+      resolvePlayerId: async (accountId) => `character-for-${accountId}`,
+    });
+    closeAuth = auth.close;
+
+    const server = createGameHttpServer({
+      application: createGameApplication(),
+      authenticate: auth.authenticate,
+      authHandler: auth.handler,
+      isTrustedOrigin: auth.isTrustedOrigin,
+    });
+    closeServer = () => server.close();
+
+    const signup = await server.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      payload: {
+        name: "IDLE HTTP Test",
+        email: `idle-http-${randomUUID()}@example.test`,
+        password: "TestPassword-2026!",
+      },
+    });
+    assert.equal(signup.statusCode, 200);
+    const rawCookies = signup.headers["set-cookie"];
+    const cookieHeader = (Array.isArray(rawCookies) ? rawCookies : [rawCookies])
+      .filter((cookie): cookie is string => typeof cookie === "string")
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
+    assert.ok(cookieHeader.includes("better-auth.session_token="));
+
+    const discovery = await server.inject({
+      method: "GET",
+      url: "/v1/world/targets/node.oak-01/interactions",
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(discovery.statusCode, 200);
+    const [interaction] = discovery.json();
+    assert.equal(interaction.id, "interaction.gather-wood");
+
+    const command = {
+      targetId: interaction.targetId,
+      expectedTargetVersion: interaction.targetVersion,
+      idempotencyKey: "better-auth-http-gather",
+    };
+    const untrusted = await server.inject({
+      method: "POST",
+      url: `/v1/interactions/${interaction.id}/execute`,
+      headers: {
+        cookie: cookieHeader,
+        origin: "https://attacker.example",
+        "content-type": "application/json",
+      },
+      payload: command,
+    });
+    assert.equal(untrusted.statusCode, 403);
+    assert.deepEqual(untrusted.json(), { error: { code: "UNTRUSTED_ORIGIN" } });
+
+    const trusted = await server.inject({
+      method: "POST",
+      url: `/v1/interactions/${interaction.id}/execute`,
+      headers: {
+        cookie: cookieHeader,
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      payload: command,
+    });
+    assert.equal(trusted.statusCode, 200);
+    assert.equal(trusted.json().current.inventory.items["item.wood"], 1);
+
+    const signout = await server.inject({
+      method: "POST",
+      url: "/api/auth/sign-out",
+      headers: {
+        cookie: cookieHeader,
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      payload: {},
+    });
+    assert.equal(signout.statusCode, 200);
+
+    const revoked = await server.inject({
+      method: "GET",
+      url: "/v1/world/targets/node.oak-01/interactions",
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(revoked.statusCode, 401);
+  } finally {
+    await closeServer?.();
+    await closeAuth?.();
+    await cleanupPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`).catch(() => undefined);
+    await cleanupPool.end();
+  }
 });
