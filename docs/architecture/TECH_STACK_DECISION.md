@@ -45,7 +45,7 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 - `pg@8.23.1` is the selected direct PostgreSQL driver for this proof slice; `@types/pg@8.23.1` supplies TypeScript declarations. Both are pinned exactly in `package.json` and `pnpm-lock.yaml`.
 - The packages are MIT-licensed; node-postgres supports the current Node runtime. References: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg.
 - Direct parameterized SQL is intentional for this first authoritative transaction proof. We are not adding an ORM until a concrete need exists and it can preserve explicit transaction boundaries. This is not a rejection of Drizzle for other bounded data-access use cases.
-- PostgreSQL 19 is the target database major. The first integration proof ran on PostgreSQL 17; CI has now been upgraded to PostgreSQL 19 for final compatibility revalidation.
+- PostgreSQL 19 is the target database major. The initial baseline passed on PostgreSQL 17; the upgraded PostgreSQL 19.0 CI proof has also passed.
 
 ### Adapter contract
 
@@ -61,7 +61,7 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.2 async port — VERIFIED.** Strict typecheck, build and 11 domain/application tests passed on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)).
 
-**T3.2 PostgreSQL adapter proof — VERIFIED on PostgreSQL 17 (bounded proof scope).** Code commit `762c44632680895cebe063eb403ecd90b63193c0`; GitHub Actions run [50861813443](https://github.com/PandaGarry/IDLE-V2/actions/runs/50861813443). PostgreSQL 17 CI passed strict typecheck, build and 20 Node test assertions/cases (11 domain/application tests plus 8 PostgreSQL integration subtests and the suite container). PostgreSQL 19 is the target major; the upgraded CI revalidation is pending. Verified cases include independent-node concurrency, shared-inventory concurrent increments, idempotency-key collision across different commands, last-resource contention, duplicate concurrent requests, forced mid-transaction rollback, repository/pool recreation with durable receipt replay, and retry after simulated lost response following commit. The final PostgreSQL 17 run had no node-postgres concurrent-query deprecation warning. PostgreSQL 19 revalidation remains pending.
+**T3.2 PostgreSQL adapter proof — VERIFIED on PostgreSQL 19.0 (bounded proof scope).** Repository implementation commit `762c44632680895cebe063eb403ecd90b63193c0`; PostgreSQL 19 CI verification commit `a860bbd68f1853c5b961158d9efc183c6fcad550`; GitHub Actions run [50862142842](https://github.com/PandaGarry/IDLE-V2/actions/runs/50862142842). PostgreSQL 19.0 CI passed strict typecheck, build and 20 Node test assertions/cases (11 domain/application tests plus 8 PostgreSQL integration subtests and the suite container). An earlier baseline also passed on PostgreSQL 17. Verified cases include independent-node concurrency, shared-inventory concurrent increments, idempotency-key collision across different commands, last-resource contention, duplicate concurrent requests, forced mid-transaction rollback, repository/pool recreation with durable receipt replay, and retry after simulated lost response following commit. The final PostgreSQL 19 run had no node-postgres concurrent-query deprecation warning.
 
 This does **not** yet prove OS-process crash recovery (the recreation test creates a new Pool in the same process), production failover, multi-host deployment, authenticated API integration, migration rollout/rollback, or representative load/performance. The adapter is not yet wired into a production server bootstrap and pool shutdown lifecycle. Its full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
@@ -1032,7 +1032,7 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 
 ### Deliberate limits of this proof
 
-- Both in-memory and PostgreSQL repository adapters now exist. PostgreSQL 17 CI verifies atomic resource/inventory/receipt transactions, contention and rollback on the bounded gathering proof; PostgreSQL 19 revalidation is pending. OS-process crash recovery, production pool lifecycle, migration rollout/rollback, failover and load remain unverified.
+- Both in-memory and PostgreSQL repository adapters now exist. PostgreSQL 19 CI verifies atomic resource/inventory/receipt transactions, contention and rollback on the bounded gathering proof. OS-process crash recovery, production pool lifecycle, migration rollout/rollback, failover and load remain unverified.
 - The actor is supplied by the trusted application boundary; HTTP transport, session authentication and authorization middleware are not connected.
 - Content is a typed fixture standing in for validated CMS output. Payload authoring, publishing, immutable bundle distribution and CMS-offline runtime are not yet integrated.
 - The registry does not yet implement dependency graphs, permission policies, budgets, migrations or general workflow composition.
