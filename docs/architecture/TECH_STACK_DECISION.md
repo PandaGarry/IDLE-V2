@@ -42,7 +42,7 @@ The WorldRepository port is explicitly asynchronous: reads, commits and idempote
 
 The in-memory adapter remains a deterministic test adapter, not evidence of database concurrency or durability. A PostgreSQL implementation must use one checked-out node-postgres Client for every statement in a transaction, release it in `finally`, and atomically persist the resource-node conditional update, inventory aggregate/item update and idempotency receipt. No pool-level query may split a multi-statement transaction across connections.
 
-Status: implementation in progress; CI for the current head must pass before this contract is considered verified. PostgreSQL integration evidence is still required.
+Status: async port and in-memory adapter are VERIFIED by strict typecheck, build and 11 passing tests on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (GitHub Actions run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)). PostgreSQL integration evidence, transaction isolation, crash recovery and durable receipts remain NOT VERIFIED.
 
 ## Что не выбираем заранее
 
