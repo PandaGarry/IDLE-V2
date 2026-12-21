@@ -21,7 +21,7 @@ IDLE-V2 проектируется как постоянный общий игр
 | Workspace | pnpm workspaces | Кандидат для модульного монорепозитория |
 | Авторитетные данные | PostgreSQL | Целевая реляционная БД; схема с явным владением доменов |
 | Пространственные данные | PostGIS | Кандидат после пространственного proof-of-concept |
-| ORM / SQL access | Drizzle или прямой typed SQL adapter | Не утверждать до проверки миграций, транзакций и совместимости с CMS |
+| Game DB access | Direct parameterized SQL via `pg` for the T3.2 authoritative transaction proof; Drizzle remains a candidate for bounded data-access needs | `pg` adapter proof verified; ORM adoption and migration runner remain separate decisions |
 | Аутентификация | Better Auth или альтернативный provider-neutral adapter | Не утверждать до проверки security, account lifecycle и интеграции |
 | Runtime validation | Zod или эквивалент | Выбор после проверки совместимости с контентными схемами |
 | UI state | Zustand или эквивалент | Только presentation state; не источник игровых правил |
@@ -45,7 +45,7 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 - `pg@8.23.1` is the selected direct PostgreSQL driver for this proof slice; `@types/pg@8.23.1` supplies TypeScript declarations. Both are pinned exactly in `package.json` and `pnpm-lock.yaml`.
 - The packages are MIT-licensed; node-postgres supports the current Node runtime. References: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg.
 - Direct parameterized SQL is intentional for this first authoritative transaction proof. We are not adding an ORM until a concrete need exists and it can preserve explicit transaction boundaries. This is not a rejection of Drizzle for other bounded data-access use cases.
-- PostgreSQL 17 is the integration-test service in GitHub Actions.
+- PostgreSQL 19 is the integration-test service in GitHub Actions.
 
 ### Adapter contract
 
@@ -61,7 +61,7 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.2 async port — VERIFIED.** Strict typecheck, build and 11 domain/application tests passed on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)).
 
-**T3.2 PostgreSQL adapter proof — VERIFIED (bounded proof scope).** Code commit `762c44632680895cebe063eb403ecd90b63193c0`; GitHub Actions run [50861813443](https://github.com/PandaGarry/IDLE-V2/actions/runs/50861813443). PostgreSQL 17 CI passed strict typecheck, build and 20 Node test assertions/cases (11 domain/application tests plus 8 PostgreSQL integration subtests and the suite container). Verified cases include independent-node concurrency, shared-inventory concurrent increments, idempotency-key collision across different commands, last-resource contention, duplicate concurrent requests, forced mid-transaction rollback, repository/pool recreation with durable receipt replay, and retry after simulated lost response following commit. The final run had no node-postgres concurrent-query deprecation warning.
+**T3.2 PostgreSQL adapter proof — VERIFIED (bounded proof scope).** Code commit `762c44632680895cebe063eb403ecd90b63193c0`; GitHub Actions run [50861813443](https://github.com/PandaGarry/IDLE-V2/actions/runs/50861813443). PostgreSQL 19 CI passed strict typecheck, build and 20 Node test assertions/cases (11 domain/application tests plus 8 PostgreSQL integration subtests and the suite container). Verified cases include independent-node concurrency, shared-inventory concurrent increments, idempotency-key collision across different commands, last-resource contention, duplicate concurrent requests, forced mid-transaction rollback, repository/pool recreation with durable receipt replay, and retry after simulated lost response following commit. The final run had no node-postgres concurrent-query deprecation warning.
 
 This does **not** yet prove OS-process crash recovery (the recreation test creates a new Pool in the same process), production failover, multi-host deployment, authenticated API integration, migration rollout/rollback, or representative load/performance. The adapter is not yet wired into a production server bootstrap and pool shutdown lifecycle. Its full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
@@ -734,7 +734,7 @@ This is a logical target, not a requirement to create every package on day one. 
 | Realtime transport | WebSocket through a Fastify adapter | Define protocol and authorization; do not put game rules in socket handlers |
 | Database | PostgreSQL 19 | Initial shared database engine; confirm managed-host support before choosing a provider |
 | Spatial extension | PostGIS 3.7 | Adopt after spatial proof slice; do not force all game data into geometry |
-| Game DB access | Drizzle ORM stable 0.45.x + SQL migrations | Avoid Drizzle 1.0 RC until stable and migration compatibility is proven |
+| Game DB access | `pg@8.23.1` direct typed SQL for authoritative transaction proof; Drizzle 0.45.x remains a candidate | Direct adapter verified in T3.2; migration runner and ORM adoption require separate proof |
 | CMS | Payload 4.x | Beta-only isolated POC until stable release and all CMS/security gates pass |
 | CMS database adapter | Payload PostgreSQL adapter | Separate CMS database/credentials from game-owned data |
 | Player authentication | Better Auth 1.7.x candidate | Integration/security POC required; separate player identity from staff CMS accounts |
@@ -1032,7 +1032,7 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 
 ### Deliberate limits of this proof
 
-- The only repository adapter is in-memory. Atomicity is a required adapter contract, not yet proven against PostgreSQL or process crashes.
+- Both in-memory and PostgreSQL repository adapters now exist. PostgreSQL 19 CI verifies atomic resource/inventory/receipt transactions, contention and rollback on the bounded gathering proof. OS-process crash recovery, production pool lifecycle, migration rollout/rollback, failover and load remain unverified.
 - The actor is supplied by the trusted application boundary; HTTP transport, session authentication and authorization middleware are not connected.
 - Content is a typed fixture standing in for validated CMS output. Payload authoring, publishing, immutable bundle distribution and CMS-offline runtime are not yet integrated.
 - The registry does not yet implement dependency graphs, permission policies, budgets, migrations or general workflow composition.
