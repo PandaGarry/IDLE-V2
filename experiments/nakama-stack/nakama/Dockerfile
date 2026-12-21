@@ -5,6 +5,7 @@ COPY nakama/package.json nakama/tsconfig.json ./
 RUN npm install --ignore-scripts
 COPY nakama/src ./src
 COPY scripts ../scripts
+COPY shared ../shared
 COPY contracts ../contracts
 COPY content ../content
 RUN mkdir -p build && npm run build:content && npm run build
