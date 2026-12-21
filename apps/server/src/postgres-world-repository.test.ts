@@ -172,6 +172,27 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(retry.world.inventories["process-player"]?.items["item.wood"], 1);
     });
 
+    await t.test("a broken client connection rolls back its open transaction and the pool recovers", async () => {
+      await reset([{ id: "node-disconnect", kind: "tree", remaining: 2, version: 1 }]);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(
+          "UPDATE world_resource_node SET remaining = remaining - 1, version = version + 1 WHERE id = $1 AND version = 1",
+          ["node-disconnect"],
+        );
+      } finally {
+        // Destroy the socket instead of returning a connection with an open transaction.
+        client.release(true);
+      }
+      const stateAfterDisconnect = await repository.read();
+      assert.equal(stateAfterDisconnect.nodes["node-disconnect"]?.remaining, 2);
+      assert.equal(stateAfterDisconnect.nodes["node-disconnect"]?.version, 1);
+      const retry = await gatherResource(repository, command("disconnect-player", "node-disconnect", "after-disconnect"));
+      assert.equal(retry.world.nodes["node-disconnect"]?.remaining, 1);
+      assert.equal(retry.world.inventories["disconnect-player"]?.items["item.wood"], 1);
+    });
+
     await t.test("an ungraceful process exit before COMMIT rolls back the open transaction", async () => {
       await reset([{ id: "node-process-crash", kind: "tree", remaining: 2, version: 1 }]);
       const crashScript = `
