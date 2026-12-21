@@ -24,6 +24,7 @@ export type GatherCommand = Readonly<{
 }>;
 
 export type GatherReceipt = Readonly<{
+  request: Readonly<{ playerId: string; targetId: string; resourceKind: "wood" | "berries" }>;
   gathered: Readonly<{ itemId: string; amount: number }>;
   committedTargetVersion: number;
 }>;
@@ -57,11 +58,47 @@ export interface WorldRepository {
   getReceipt(idempotencyKey: string): GatherReceipt | undefined;
 }
 
+export function assertValidWorldState(value: unknown): asserts value is WorldState {
+  if (typeof value !== "object" || value === null) throw new Error("INVALID_WORLD_STATE");
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.nodes !== "object" || candidate.nodes === null ||
+      typeof candidate.inventories !== "object" || candidate.inventories === null) {
+    throw new Error("INVALID_WORLD_STATE");
+  }
+
+  for (const [id, rawNode] of Object.entries(candidate.nodes)) {
+    if (typeof rawNode !== "object" || rawNode === null) throw new Error("INVALID_WORLD_NODE");
+    const node = rawNode as Record<string, unknown>;
+    if (node.id !== id || (node.kind !== "tree" && node.kind !== "berry-bush") ||
+        !Number.isSafeInteger(node.remaining) || (node.remaining as number) < 0 ||
+        !Number.isSafeInteger(node.version) || (node.version as number) < 1) {
+      throw new Error("INVALID_WORLD_NODE");
+    }
+  }
+
+  for (const [playerId, rawInventory] of Object.entries(candidate.inventories)) {
+    if (!playerId.trim() || typeof rawInventory !== "object" || rawInventory === null) {
+      throw new Error("INVALID_PLAYER_INVENTORY");
+    }
+    const inventory = rawInventory as Record<string, unknown>;
+    if (!Number.isSafeInteger(inventory.version) || (inventory.version as number) < 0 ||
+        typeof inventory.items !== "object" || inventory.items === null || Array.isArray(inventory.items)) {
+      throw new Error("INVALID_PLAYER_INVENTORY");
+    }
+    for (const [itemId, amount] of Object.entries(inventory.items as Record<string, unknown>)) {
+      if (!itemId.trim() || !Number.isSafeInteger(amount) || (amount as number) < 0) {
+        throw new Error("INVALID_PLAYER_INVENTORY");
+      }
+    }
+  }
+}
+
 export class InMemoryWorldRepository implements WorldRepository {
   #state: WorldState;
   readonly #receipts = new Map<string, GatherReceipt>();
 
   constructor(initial: WorldState) {
+    assertValidWorldState(initial);
     this.#state = structuredClone(initial);
   }
 
@@ -71,6 +108,15 @@ export class InMemoryWorldRepository implements WorldRepository {
 
   commitGather(command: GatherCommit): RepositoryCommitResult {
     if (this.#receipts.has(command.idempotencyKey)) return "duplicate";
+
+    if (!command.playerId.trim() || !command.itemId.trim() || !Number.isSafeInteger(command.amount) ||
+        command.amount < 1 || command.receipt.committedTargetVersion !== command.expectedTargetVersion + 1 ||
+        command.receipt.request.playerId !== command.playerId ||
+        command.receipt.request.targetId !== command.targetId ||
+        command.receipt.gathered.itemId !== command.itemId ||
+        command.receipt.gathered.amount !== command.amount) {
+      throw new Error("INVALID_GATHER_COMMIT");
+    }
 
     const node = this.#state.nodes[command.targetId];
     if (!node || node.version !== command.expectedTargetVersion || node.remaining < command.amount) {
@@ -123,7 +169,13 @@ export function gatherResource(repository: WorldRepository, command: GatherComma
   }
 
   const prior = repository.getReceipt(command.idempotencyKey);
-  if (prior) return replay(repository, prior);
+  if (prior) {
+    if (prior.request.playerId !== command.playerId || prior.request.targetId !== command.targetId ||
+        prior.request.resourceKind !== command.resourceKind) {
+      throw new Error("IDEMPOTENCY_KEY_REUSED");
+    }
+    return replay(repository, prior);
+  }
 
   const current = repository.read();
   const node = current.nodes[command.targetId];
@@ -140,6 +192,11 @@ export function gatherResource(repository: WorldRepository, command: GatherComma
   const itemId = expectedKind === "tree" ? "item.wood" : "item.berries";
   const amount = 1;
   const receipt: GatherReceipt = Object.freeze({
+    request: Object.freeze({
+      playerId: command.playerId,
+      targetId: command.targetId,
+      resourceKind: command.resourceKind,
+    }),
     gathered: Object.freeze({ itemId, amount }),
     committedTargetVersion: node.version + 1,
   });
@@ -157,6 +214,13 @@ export function gatherResource(repository: WorldRepository, command: GatherComma
     return Object.freeze({ world: repository.read(), gathered: receipt.gathered, replayed: false });
   }
   const concurrentReceipt = repository.getReceipt(command.idempotencyKey);
-  if (concurrentReceipt) return replay(repository, concurrentReceipt);
+  if (concurrentReceipt) {
+    if (concurrentReceipt.request.playerId !== command.playerId ||
+        concurrentReceipt.request.targetId !== command.targetId ||
+        concurrentReceipt.request.resourceKind !== command.resourceKind) {
+      throw new Error("IDEMPOTENCY_KEY_REUSED");
+    }
+    return replay(repository, concurrentReceipt);
+  }
   throw new Error(outcome === "duplicate" ? "IDEMPOTENCY_RECEIPT_MISSING" : "WORLD_CONFLICT");
 }
