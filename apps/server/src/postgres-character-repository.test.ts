@@ -17,7 +17,7 @@ test("PostgreSQL character ownership enforces one current character and keeps th
     max: 4,
     options: `-c search_path=${schemaName}`
   });
-  const migration = readFileSync(new URL("../../../packages/world-domain/migrations/0002_account_characters.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../../../../packages/world-domain/migrations/0002_account_characters.sql", import.meta.url), "utf8");
   const repository = new PostgresCharacterRepository(pool);
   const accountId = `account-${randomUUID()}`;
   const otherAccountId = `account-${randomUUID()}`;
