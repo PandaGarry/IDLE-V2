@@ -7,7 +7,7 @@ export type ResourceNode = Readonly<{
 export type WorldState = Readonly<{
   version: number;
   nodes: Readonly<Record<string, ResourceNode>>;
-  inventory: Readonly<Record<string, number>>;
+  inventories: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }>;
 
 export type GatherCommand = Readonly<{
@@ -44,7 +44,7 @@ export class InMemoryWorldRepository implements WorldRepository {
 
   commit(expectedVersion: number, next: WorldState, idempotencyKey: string, receipt: GatherResult): boolean {
     if (this.#receipts.has(idempotencyKey) || this.#state.version !== expectedVersion) return false;
-    // State and idempotency receipt are committed together by this adapter.
+    // World depletion, player inventory and the idempotency receipt commit together.
     this.#state = structuredClone(next);
     this.#receipts.set(idempotencyKey, structuredClone(receipt));
     return true;
@@ -56,10 +56,7 @@ export class InMemoryWorldRepository implements WorldRepository {
   }
 }
 
-export function gatherResource(
-  repository: InMemoryWorldRepository,
-  command: GatherCommand,
-): GatherResult {
+export function gatherResource(repository: WorldRepository, command: GatherCommand): GatherResult {
   const prior = repository.getReceipt(command.idempotencyKey);
   if (prior) return Object.freeze({ ...prior, replayed: true });
   if (!command.playerId.trim() || !command.idempotencyKey.trim()) throw new Error("Invalid player or idempotency key");
@@ -78,15 +75,19 @@ export function gatherResource(
 
   const itemId = expectedKind === "tree" ? "item.wood" : "item.berries";
   const amount = 1;
+  const playerInventory = current.inventories[command.playerId] ?? {};
   const next: WorldState = Object.freeze({
     version: current.version + 1,
     nodes: Object.freeze({
       ...current.nodes,
       [node.id]: Object.freeze({ ...node, remaining: node.remaining - amount }),
     }),
-    inventory: Object.freeze({
-      ...current.inventory,
-      [itemId]: (current.inventory[itemId] ?? 0) + amount,
+    inventories: Object.freeze({
+      ...current.inventories,
+      [command.playerId]: Object.freeze({
+        ...playerInventory,
+        [itemId]: (playerInventory[itemId] ?? 0) + amount,
+      }),
     }),
   });
   const receipt: GatherResult = Object.freeze({
