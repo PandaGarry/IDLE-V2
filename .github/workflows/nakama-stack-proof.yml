@@ -28,7 +28,7 @@ jobs:
 
       - name: Validate Compose configuration
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml config --quiet
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml config --quiet
 
       - name: Compile Nakama TypeScript runtime
         run: |
@@ -37,7 +37,7 @@ jobs:
       - name: Build pinned Nakama runtime image (retry registry throttling)
         run: |
           for attempt in 1 2 3; do
-            if docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml build nakama; then
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml build nakama; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -49,24 +49,24 @@ jobs:
 
       - name: Start isolated databases
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d postgres
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d postgres
 
       - name: Wait for database readiness
         run: |
           for attempt in $(seq 1 40); do
-            if docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U nakama -d nakama -Atqc "SELECT 1" >/dev/null 2>&1 &&
-               docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U payload -d payload -Atqc "SELECT 1" >/dev/null 2>&1; then
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U nakama -d nakama -Atqc "SELECT 1" >/dev/null 2>&1 &&
+               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres psql -U payload -d payload -Atqc "SELECT 1" >/dev/null 2>&1; then
               echo "Single PostgreSQL server is ready; Nakama and Payload have separate databases and roles."
               exit 0
             fi
             sleep 3
           done
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color postgres
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color postgres
           exit 1
 
       - name: Start Nakama after database readiness
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d nakama
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d nakama
 
       - name: Wait for Nakama health endpoint
         run: |
@@ -77,12 +77,12 @@ jobs:
             fi
             sleep 3
           done
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
           exit 1
 
       - name: Start Payload CMS after Nakama is healthy
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d cms
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d cms
 
       - name: Wait for Payload CMS
         run: |
@@ -93,7 +93,7 @@ jobs:
             fi
             sleep 3
           done
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cms
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cms
           exit 1
       - name: Install Godot 4.8 and pinned Nakama SDK
         run: |
@@ -115,15 +115,15 @@ jobs:
           "$GODOT" --headless --path experiments/nakama-stack/godot --quit-after 2
       - name: Run CMS-to-Nakama gameplay smoke
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms node /app/scripts/stack-smoke.cjs
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms node /app/scripts/stack-smoke.cjs
 
       - name: Stop CMS to prove runtime independence
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml stop cms
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml stop cms
 
       - name: Restart Nakama
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml restart nakama
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml restart nakama
 
       - name: Wait for Nakama after restart
         run: |
@@ -134,19 +134,19 @@ jobs:
             fi
             sleep 3
           done
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama postgres
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama postgres
           exit 1
 
       - name: Verify player and world persistence with CMS offline
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml run --rm --no-deps cms node /app/scripts/stack-smoke.cjs --verify-restart
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml run --rm --no-deps cms node /app/scripts/stack-smoke.cjs --verify-restart
 
       - name: Capture Nakama startup logs
         if: always()
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
 
       - name: Stop and remove isolated test volume
         if: always()
         run: |
-          docker compose --project-directory . --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml down -v
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml down -v
