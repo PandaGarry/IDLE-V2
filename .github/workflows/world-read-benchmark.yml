@@ -1,12 +1,14 @@
 name: World read benchmark
 
 on:
+  workflow_dispatch:
   push:
     branches: [audit/source-repositories]
     paths:
       - apps/server/src/world-read-benchmark.ts
       - package.json
       - pnpm-lock.yaml
+      - .github/workflows/world-read-benchmark.yml
 
 permissions:
   contents: read
