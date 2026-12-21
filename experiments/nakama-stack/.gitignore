@@ -1,0 +1,7 @@
+.env
+.godot/
+.import/
+.export/
+**/node_modules/
+**/build/
+**/.DS_Store
