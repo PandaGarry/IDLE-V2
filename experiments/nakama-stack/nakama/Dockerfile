@@ -3,6 +3,7 @@ WORKDIR /runtime/nakama
 RUN apk add --no-cache git
 COPY nakama/package.json nakama/tsconfig.json ./
 RUN npm install --ignore-scripts
+ENV NODE_PATH=/runtime/nakama/node_modules
 COPY nakama/src ./src
 COPY scripts ../scripts
 COPY shared ../shared
