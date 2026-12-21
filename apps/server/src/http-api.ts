@@ -46,6 +46,8 @@ const executeBodySchema = z.object({
 const statusByCode: Readonly<Record<string, number>> = Object.freeze({
   UNAUTHENTICATED: 401,
   CHARACTER_REQUIRED: 409,
+  CHARACTER_LIMIT_REACHED: 409,
+  CHARACTER_SLOT_LOCKED: 409,
   INVALID_REQUEST: 400,
   INVALID_COMMAND: 400,
   INVALID_GATHER_COMMIT: 400,
