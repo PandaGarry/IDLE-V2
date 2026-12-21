@@ -14,7 +14,7 @@
     "test": "pnpm build && node --test --test-concurrency=1 dist/apps/server/src/*.test.js",
     "verify": "pnpm typecheck && pnpm test",
     "test:postgres": "pnpm build && node --test dist/apps/server/src/postgres-world-repository.test.js",
-    "bench:world": "pnpm build && node scripts/bench-world-repository.mjs"
+    "bench:world": "pnpm build && node dist/apps/server/src/world-read-benchmark.js"
   },
   "devDependencies": {
     "@types/node": "22.19.3",
