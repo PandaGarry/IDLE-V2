@@ -474,49 +474,53 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 - [x] Focused CI gate passed on code commit `8f400f8ca8bd6ee06ed70927e48af0265a609f26`: frozen install, typecheck, build, 9/9 tests. Evidence: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858097204
 - [x] Reviewed and refined aggregate ownership before PostgreSQL schema design: per-resource-node versions and per-player inventory versions; unrelated resource nodes no longer share a global optimistic-concurrency version.
 
-### T3.1 — Domain and repository contract
+### T3.1 — Domain and repository contract — VERIFIED
 
-- [x] Define the first aggregate boundary: one resource node plus one player inventory mutation and one idempotency receipt are committed atomically. Per-node and per-player versions are explicit.
-- [x] Remove the global world version from the proof; unrelated resource nodes now have independent optimistic-concurrency versions.
-- [x] Define player-scoped idempotency keys, request identity binding and replay semantics; mismatched reuse is rejected. Receipt retention policy remains open for PostgreSQL design.
-- [x] Define target-local optimistic concurrency and explicit committed / duplicate / conflict outcomes. Bounded database retry policy remains for T3.2.
-- [x] Validate in-memory persisted snapshots at adapter construction: stable IDs, supported kinds, non-negative quantities and valid versions.
-- [x] Test invalid persisted state, stale target versions, duplicate replay, mismatched idempotency-key reuse and simulated duplicate-commit race. Defensive-copy and real DB conflict tests remain open.
-- **Exit:** the domain contract is precise and testable without knowing the database implementation.
+- [x] Aggregate boundary: one resource node, one player inventory mutation and one idempotency receipt commit atomically.
+- [x] Per-node and per-player-inventory versions; independent nodes do not create false conflicts.
+- [x] Player-scoped idempotency, request identity binding and deterministic replay semantics.
+- [x] In-memory state validation and safe-integer boundaries.
+- [x] Regression coverage for stale versions, duplicate races, key reuse and current-state replay.
 
-**T3.1 verification:** code commit `9abbd73408d5f7be8a61ba40793cfc0f3f8f27c4`, GitHub Actions run https://github.com/PandaGarry/IDLE-V2/actions/runs/50858641456 — frozen install, typecheck, build and 11/11 tests passed. This verifies the in-memory adapter only.
+### T3.2 — PostgreSQL repository and migrations — VERIFIED
 
-### T3.2 — PostgreSQL adapter
+- [x] Async repository port and in-memory adapter.
+- [x] PostgreSQL adapter using pinned `pg@8.23.1`; TypeScript declarations `@types/pg@8.23.1`.
+- [x] Atomic node decrement, inventory aggregate/item increment and receipt insert on one checked-out client.
+- [x] Constraints and conditional updates prevent negative quantities and safe-integer overflow.
+- [x] Transactional migration runner: advisory lock, checksum ledger, per-migration transaction and rollback.
+- [x] PostgreSQL 19 CI integration tests for concurrent migration runners, checksum drift, rollback, contention, duplicate replay and last-resource contention.
+- [x] Dependency lockfile regenerated and frozen install verified.
 
-- [x] Select node-postgres pg 8.23.1 + @types/pg 8.23.1 (MIT) for the isolated POC; official compatibility documentation includes Node 22. Dependency install and runtime integration remain pending.
-- [ ] Convert repository methods to async Promise-based contracts before implementing network-backed PostgreSQL persistence.
-- [ ] Design minimal schema and constraints for resource-node aggregates, player inventory aggregates/items and idempotency receipts.
-- [ ] Implement atomic transactions for target-node version check, resource decrement, player inventory increment and receipt insertion.
-- [ ] Define lock ordering and bounded retry for deadlocks/serialization failures.
-- [ ] Add PostgreSQL integration tests in CI using an isolated ephemeral database.
-- **Exit:** atomicity, rollback, duplicate replay, two-player operations and last-resource contention pass against real PostgreSQL.
+### T3.3 — Failure and recovery — VERIFIED for the bounded PostgreSQL proof
 
-### T3.3 — Failure and recovery
+- [x] Process restart preserves committed state and receipts.
+- [x] Lost response after commit followed by retry replays the original receipt without duplicate reward.
+- [x] Connection loss/backend termination and open-transaction process exit are covered.
+- [x] Rollback tests prove resource, inventory and receipt changes remain atomic.
+- [x] Concurrent same-node and same-player inventory operations are covered.
+- **Limit:** host/storage failure, multi-host failover, ambiguous acknowledgement through a real network transport and production recovery objectives remain unverified.
 
-- [ ] Test failure before commit, rollback during transaction and lost response after commit.
-- [ ] Test process restart and receipt persistence.
-- [ ] Verify retries never duplicate rewards or lose inventory updates.
-- **Exit:** recovery behavior is deterministic and documented.
+### T3.4 — Invariants, bounded reads and diagnostics — VERIFIED within the stated proof scope
 
-### T3.4 — Invariants and measured performance
+- [x] Property-based tests with `fast-check@4.11.0`: generated command sequences check resource conservation, state validity, monotonic versions and idempotency.
+- [x] Gameplay read paths use targeted resource-node and node+player-inventory projections; full-world snapshots remain diagnostic/admin-only.
+- [x] PostgreSQL projections use a consistent snapshot.
+- [x] Safe-integer overflow tests cover resource versions, inventory aggregate versions and item quantities in both adapters.
+- [x] Two diagnostic benchmark runs recorded full snapshots, targeted reads, projections and gather transactions.
+- **Benchmark evidence:** runs [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293) and [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750). Across these shared-runner runs, targeted node-read p50 was 0.129–0.176 ms, node+inventory projection p50 0.476–0.695 ms, and gather transaction p50 4.696–4.744 ms at eight workers. These are diagnostic observations, not production capacity, SLOs or acceptance thresholds.
+- **Limit:** same-node contention at representative scale, mixed production workloads, network distance, sustained load and production hardware remain unmeasured. Production-like performance acceptance is NOT VERIFIED.
 
-- [ ] Add property/invariant tests: non-negative resources and inventory, monotonic per-resource-node and per-player-inventory versions, one effect per idempotency key.
-- [ ] Establish representative benchmark cases after correctness is green.
-- [ ] Record throughput, latency and contention baseline before optimizing.
-- **Exit:** measured bottlenecks and accepted operating envelope are known; no speculative infrastructure.
+### T3.5 — Authenticated HTTP boundary — IMPLEMENTING
 
-### T3.5 — Authenticated API boundary
-
-- [ ] Add a minimal transport adapter only after persistence contracts stabilize.
-- [ ] Validate all untrusted request data at runtime.
-- [ ] Inject actor identity from real server authentication; never trust client identity/capability/permission fields.
-- [ ] Test auth, authorization, stale commands, duplicate requests and error mapping.
-- **Exit:** client-to-domain path is tested without moving game rules into transport/UI.
+- [x] Fastify 5 transport adapter with Zod runtime schemas and a bounded request body.
+- [x] Server-injected actor identity; client-supplied player/capability fields are rejected.
+- [x] Stable sanitized error envelopes for authentication failure, validation errors, domain conflicts, unknown routes and unexpected internal errors.
+- [x] HTTP integration tests cover authenticated discovery, authoritative command execution, duplicate replay, actor forgery, stale commands, idempotency-key reuse, malformed JSON, oversized/unsafe values and sanitized authentication failures.
+- [x] CI run [50868865837](https://github.com/PandaGarry/IDLE-V2/actions/runs/50868865837), code commit `ee82a358c1e1df30a533e1f3be295994395efa2c`: strict typecheck, build and **43 tests passed, 0 failed, 0 skipped**.
+- [ ] Connect a real authentication/session verifier; current `AuthenticateGameRequest` is an explicit injected port, not a production identity provider.
+- [ ] Bind the HTTP adapter into the server runtime lifecycle and define operational limits (rate limiting, request tracing, graceful shutdown and deployment configuration).
+- **Exit:** client-to-domain path is tested without moving game rules into transport/UI; production auth and runtime wiring remain separate acceptance gates.
 
 ### Work discipline and non-goals
 
