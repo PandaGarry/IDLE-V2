@@ -4,7 +4,7 @@ This is an isolated greenfield integration experiment. It does not import or dep
 
 ## Current scope
 
-- Nakama 3.43.0 with CockroachDB 25.4.24 (the supported database family for a production-oriented Nakama evaluation).
+- Nakama 3.43.0 with CockroachDB 25.4.24. Nakama officially supports CockroachDB; PostgreSQL is documented as development-only, so it is intentionally not used for the Nakama database proof.
 - Nakama TypeScript runtime definitions pinned to nakama-common 1.50.0.
 - Godot 4.8 stable client project.
 - Nakama Godot SDK 3.4.0 is an external editor dependency and must be installed into the Godot addons/com.heroiclabs.nakama folder; its Godot 4.8 compatibility is an explicit test gate.
@@ -31,7 +31,7 @@ docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-st
 Nakama HTTP API: http://127.0.0.1:7350  
 Nakama Console: http://127.0.0.1:7351
 
-The console credentials are the values in the local .env. Do not use these development credentials outside this isolated machine.
+The console credentials are the values in the local .env. Godot's local client key must match NAKAMA_SERVER_KEY. Payload-to-Nakama publishing will use the separate NAKAMA_HTTP_KEY; never expose it in Godot or browser code. The local CockroachDB cluster is insecure and single-node for development only, not a production deployment. Do not use these development credentials outside this isolated machine.
 
 ## Run the Godot client
 
