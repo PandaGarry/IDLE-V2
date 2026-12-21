@@ -31,7 +31,7 @@ jobs:
 
       - name: Compile Nakama TypeScript runtime
         run: |
-          docker build --target runtime-builder -f experiments/nakama-stack/nakama/Dockerfile experiments/nakama-stack/nakama
+          docker build --target runtime-builder -f experiments/nakama-stack/nakama/Dockerfile experiments/nakama-stack
 
       - name: Build pinned Nakama runtime image (retry registry throttling)
         run: |
