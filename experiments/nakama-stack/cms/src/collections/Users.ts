@@ -5,6 +5,12 @@ const isAdmin = ({ req }: { req: { user?: unknown } }) => {
   return user?.role === 'admin'
 }
 
+const canCreateUser = async ({ req }: { req: any }) => {
+  if (req.user) return isAdmin({ req })
+  const result = await req.payload.count({ collection: 'users', overrideAccess: true })
+  return result.totalDocs === 0
+}
+
 export const Users: CollectionConfig = {
   slug: 'users',
   auth: true,
@@ -13,7 +19,7 @@ export const Users: CollectionConfig = {
     defaultColumns: ['email', 'role'],
   },
   access: {
-    create: isAdmin,
+    create: canCreateUser,
     read: isAdmin,
     update: isAdmin,
     delete: isAdmin,
@@ -25,10 +31,7 @@ export const Users: CollectionConfig = {
       required: true,
       defaultValue: 'admin',
       options: [{ label: 'Administrator', value: 'admin' }],
-      access: {
-        create: isAdmin,
-        update: isAdmin,
-      },
+      access: { update: isAdmin },
     },
   ],
 }
