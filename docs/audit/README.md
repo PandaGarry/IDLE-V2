@@ -11,3 +11,4 @@
 - [Доступ и работа через Codespaces](../architecture/CODESPACES_ACCESS.md)
 - [Сравнительная матрица систем двух поколений](SYSTEM_COMPARISON.md)
  - [Прогрессия и баланс](PROGRESSION_BALANCE_REVIEW.md)
+ - [UI / UX review Combat 2.0](UI_REVIEW_PR21.md)
