@@ -156,12 +156,14 @@ try {
   const writeStartedAt = performance.now();
   await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
     const playerId = `${prefix}-player-${worker + 1}`;
-    const targetId = `${prefix}-node-${worker + 1}`;
+    const targetNumber = worker + 1;
+    const targetId = `${prefix}-node-${targetNumber}`;
+    const resourceKind = targetNumber % 2 === 0 ? "wood" : "berries";
     for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
       const operationStartedAt = performance.now();
       await gatherResource(repository, {
         playerId,
-        resourceKind: "wood",
+        resourceKind,
         targetId,
         expectedTargetVersion: index + 1,
         idempotencyKey: `${prefix}-write-${worker}-${index}`,
