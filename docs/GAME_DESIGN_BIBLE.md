@@ -436,7 +436,7 @@ IDLE-RPG проектируется так, чтобы разработчика�
 
 ## Executable foundation proof — 2026-12-21
 
-**Status: IMPLEMENTING / TESTS WRITTEN; runtime verification pending.** The first implementation slice is deliberately a technical proof, not a new lore or balance decision.
+**Status: VERIFIED as a technical proof on commit `fbb27bc29baa34d3bbbb5f431914988504160f4c` (GitHub Actions, 2026-12-21).** This verifies the narrow resource-interaction fixture only; it does not approve new lore, balance or the full gathering feature. The first implementation slice is deliberately a technical proof, not a new lore or balance decision.
 
 A neutral world fixture contains a tree and a berry bush. The player can discover the matching interaction, submit it, and receive a resource. The slice exercises two registered capabilities — `world.gather-wood` and `world.gather-berries` — using the same interaction lifecycle. This is intended to demonstrate that new content can select an already registered behavior without teaching Game Core a new special case.
 
