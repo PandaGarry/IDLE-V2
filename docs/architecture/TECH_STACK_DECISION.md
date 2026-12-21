@@ -17,13 +17,13 @@ IDLE-V2 проектируется как постоянный общий игр
 | Язык и типизация | TypeScript strict | Целевое направление; контракты проверяются compile-time и runtime |
 | Игровой клиент | React + Vite | Кандидат; UI не владеет авторитетными правилами |
 | Административная платформа | Payload CMS 4 | Целевое направление; beta только изолированный POC, production после stable/security gates |
-| Серверное приложение | Node.js + Fastify | Кандидаты для API/orchestration; проверить поддержку долгих сессий и runtime workload |
+| Серверное приложение | Node.js + Fastify 5.12.10 | Fastify 5.12.10 pinned for the T3.5 HTTP API proof; production deployment still requires auth, lifecycle, rate-limit and load gates |
 | Workspace | pnpm workspaces | Кандидат для модульного монорепозитория |
 | Авторитетные данные | PostgreSQL | Целевая реляционная БД; схема с явным владением доменов |
 | Пространственные данные | PostGIS | Кандидат после пространственного proof-of-concept |
 | Game DB access | Direct parameterized SQL via `pg` for the T3.2 authoritative transaction proof; Drizzle remains a candidate for bounded data-access needs | `pg` adapter proof verified; ORM adoption and migration runner remain separate decisions |
-| Аутентификация | Better Auth или альтернативный provider-neutral adapter | Не утверждать до проверки security, account lifecycle и интеграции |
-| Runtime validation | Zod или эквивалент | Выбор после проверки совместимости с контентными схемами |
+| Аутентификация | Provider-neutral authenticator port; Better Auth remains a candidate | HTTP boundary requires an injected authenticator; no identity provider/session system selected or production-integrated yet |
+| Runtime validation | Zod 4.6.7 | Pinned for strict HTTP request validation; content compiler schemas remain separately owned |
 | UI state | Zustand или эквивалент | Только presentation state; не источник игровых правил |
 | Server/cache state | TanStack Query или эквивалент | Только серверные проекции/кэш |
 | UI primitives | Tailwind CSS + Radix UI | Кандидаты; игровой UI kit остаётся нашим |
@@ -108,6 +108,30 @@ Representative production-like load/performance validation remains NOT STARTED.
 PostgreSQL 19 tests prove concurrent runners apply one migration exactly once, checksum drift is rejected, and failed migration SQL rolls back both schema changes and ledger advancement. The SQL migration remains supplied by the caller; production packaging must supply the ordered migration list and deployment must coordinate schema compatibility across rolling application versions.
 
 This does **not** yet prove host/kernel crash recovery, physical storage failure, network partition or ambiguous socket-level commit acknowledgement, production failover, multi-host deployment, authenticated API integration, backwards-compatible rolling schema deployment, a down-migration/restore strategy, or representative load/performance. The runtime factory now owns Pool startup/health/shutdown for the proof composition, but it is not connected to an HTTP/realtime server or deployment orchestration. The full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
+
+## T3.5 authenticated HTTP command boundary
+
+**Status: IMPLEMENTING; transport proof only, not production deployment.**
+
+Pinned dependencies:
+- `fastify@5.12.10` (MIT), Node 22-compatible, selected as the HTTP server for the first API proof. The stable Fastify 5 line is used; do not move to an alpha/next major without a separate compatibility review. References: https://github.com/fastify/fastify/releases/tag/v5.12.10 and https://fastify.dev/docs/latest/Reference/LTS/.
+- `zod@4.6.7` (MIT), selected for strict runtime request validation. Current TypeScript 5.9.3 meets Zod 4's TypeScript 5.5+ baseline. References: https://zod.dev/v4 and https://www.npmjs.com/package/zod.
+
+`createGameHttpServer` requires both the game application and an injected authenticator; there is no anonymous/default bypass. The authenticator receives the Authorization header and returns a canonical player ID or no actor. The API normalizes and bounds that ID before it becomes the authoritative actor context.
+
+Initial routes:
+- `GET /v1/world/targets/:targetId/interactions` — authenticated interaction discovery.
+- `POST /v1/interactions/:interactionId/execute` — authenticated authoritative command execution.
+
+Security/contract rules:
+- Zod schemas are strict and bounded; unexpected body keys are rejected.
+- The client cannot submit `playerId`, `actorId` or `capabilityId`; identity comes only from the authenticator, and capability is resolved from published content.
+- Expected versions must be positive safe integers; idempotency keys and IDs have explicit length bounds.
+- Request body limit is 16 KiB.
+- Domain errors map to stable HTTP status/error codes; parser errors and not-found responses use sanitized envelopes; unexpected errors return `INTERNAL_ERROR` without leaking details.
+- Tests use Fastify `inject()`; no public network listener is required for the proof.
+
+Not implemented/approved yet: real identity provider/session lifecycle, Better Auth integration, API/runtime production bootstrap, CORS and trusted-origin policy, rate limiting, cookie/CSRF policy, API versioning/deprecation policy, deployment readiness and production load. Do not treat the test authenticator as a production auth implementation.
 
 ## Что не выбираем заранее
 
