@@ -9,7 +9,6 @@
     "commandId": { "type": "string", "minLength": 8, "maxLength": 80, "pattern": "^[A-Za-z0-9_-]+$" },
     "action": {
       "enum": [
-        "player.create",
         "player.rest",
         "world.travel",
         "world.gather",
