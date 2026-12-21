@@ -592,3 +592,8 @@ The design decision is now recorded in the Game Design Bible and technical archi
 3. Make game-command authentication resolve the durable character owned by the Better Auth account; accounts without a character may create one but cannot execute character gameplay commands.
 4. Extend the composed PostgreSQL E2E test to cover signup → three-slot view → create character → game command → sign-out/revocation.
 5. Run the focused CI gate once, fix observed failures, rerun the affected gate, and record exact run/commit evidence.
+
+### T3.6 verification evidence update — 2026-12-21
+- GitHub Actions Game core proof run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), source commit `7be18988db870c1b523ffbaf680214752e62f9d3`: frozen install, strict typecheck/build and **57 tests passed, 0 failed, 0 skipped**. This run includes the new PostgreSQL character ownership integration test.
+- Follow-up commit `f448ea463caa83a9311f5c49735c5e2f2686a100` only clones the PostgreSQL timestamp value when building the immutable read model. Its own CI run is pending; do not mark the current branch head VERIFIED until that run completes successfully.
+- An earlier run on `72f625d3` failed because the new test referenced the compiled migration path instead of the repository-root SQL file. The path was corrected in `7be18988`, whose complete CI run passed. A separate intermediate compile failure from a duplicate local declaration was corrected before the passing run.
