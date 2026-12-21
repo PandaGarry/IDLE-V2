@@ -73,23 +73,26 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.4 bounded read models — VERIFIED.** Initial bounded-read commit `7f5491b357c643255da12738ef351434eca780ed`; retired-target replay regression commit `efca8de98603095672c3fbc70e724367ee567cd7`; PostgreSQL 19 GitHub Actions run [50866071913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866071913). Strict typecheck, build and 33 tests passed. Tests prove gameplay interaction paths do not request a full-world snapshot, targeted node/player-inventory projections use a consistent database snapshot, and a durable idempotency receipt still replays after its world target is retired. Test files sharing the CI database are run serially.
 
-**T3.4 diagnostic benchmark — EXECUTED THREE TIMES (informational only).** The isolated `pnpm bench:world` harness ran on PostgreSQL 19.0 / Node v22.24.0 / Ubuntu GitHub Actions:
+**T3.4 diagnostic benchmark — EXECUTED FOUR TIMES (informational only).** The isolated `pnpm bench:world` harness ran on PostgreSQL 19.0 / Node v22.24.0 / Ubuntu GitHub Actions:
 - [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), initial read/independent-write baseline.
-- [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750), refined fixture cleanup/resource-kind handling.
-- [50867113338](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867113338), same-node and shared-inventory contention workloads.
+- [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750), refined fixture cleanup and resource-kind handling.
+- [50867113338](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867113338), first same-node/shared-inventory contention workload.
+- [50867426218](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867426218), retry counters added; benchmark code commit `6464577cefd90d68cb22bded12145e2f9f5c102f`.
 
 The dataset contained 5,000 resource nodes, 500 player inventories and 10,000 inventory items; pool max 12. Read tests used 10 full snapshots and 250 samples per targeted projection. Write tests used 800 operations across 8 workers.
 
 | Operation | p50 | p95 | p99 | Throughput |
 |---|---:|---:|---:|---:|
-| Full-world diagnostic snapshot (three-run range) | 71–92 ms | 79–104 ms | 79–104 ms | 10.6–13.8/s |
-| Targeted resource-node read (three-run range) | 0.129–0.198 ms | 0.211–0.240 ms | 0.269–0.391 ms | 5,049–6,766/s |
-| Node + player-inventory projection (three-run range) | 0.476–0.695 ms | 0.719–0.882 ms | 0.934–1.503 ms | 1,468–1,770/s |
-| Independent-node gather transactions (three-run range) | 4.696–5.025 ms | 9.598–12.112 ms | 12.993–20.017 ms | 1,284–1,465/s |
-| Eight workers contending on one resource node (one run) | 19.340 ms | 84.129 ms | 141.212 ms | 265.52/s |
-| Eight workers updating one inventory aggregate across distinct nodes (one run) | 4.881 ms | 17.927 ms | 26.438 ms | 1,149.27/s |
+| Full-world diagnostic snapshot (four-run range) | 71–134 ms | 79–145 ms | 79–145 ms | 7.4–13.8/s |
+| Targeted resource-node read (four-run range) | 0.129–0.305 ms | 0.211–0.372 ms | 0.269–0.439 ms | 3,145–6,766/s |
+| Node + player-inventory projection (four-run range) | 0.476–1.039 ms | 0.719–1.206 ms | 0.934–1.503 ms | 926–1,770/s |
+| Independent-node gather transactions (four-run range) | 4.696–9.093 ms | 9.598–16.462 ms | 12.993–20.182 ms | 797–1,465/s |
+| Eight workers contending on one resource node (latest run) | 35.458 ms | 156.260 ms | 247.981 ms | 151.81/s |
+| Eight workers updating one inventory aggregate across distinct nodes (latest run) | 10.790 ms | 27.075 ms | 38.816 ms | 601.45/s |
 
-The contention run shows the cost of a hot resource node: optimistic conflicts cause retries and increase successful-operation latency. Shared-inventory contention is also measurable but lower in this workload. The current harness records successful-operation latency; retry counts are being added separately. These are diagnostic shared-runner measurements, not production capacity, SLOs or acceptance thresholds. Runner hardware is uncontrolled and ranges are not confidence intervals. Mixed production workloads, network distance, sustained load and production hardware remain unmeasured.
+The latest same-node workload completed 800 successful gathers in 5,936 attempts: 5,136 optimistic-conflict retries, 7.42 attempts per success on average, maximum 50 attempts for one operation. This is an intentionally aggressive immediate-retry stress workload, not a proposed player-client retry policy. It demonstrates that a hot resource node is a serialization hotspot; production interaction handling needs state refresh/revalidation and a bounded backoff/retry policy rather than busy-looping.
+
+Shared-inventory contention is measurable because eight workers update one player's aggregate across distinct nodes. All numbers are diagnostic shared-runner measurements, not production capacity, SLOs or acceptance thresholds. Runner hardware is uncontrolled and ranges are not confidence intervals. Mixed production workloads, network distance, sustained load and production hardware remain unmeasured.
 
 The harness requires a fresh dedicated `BENCH_DATABASE_URL` database ending in `_bench` or `-bench`, refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs and cleans up only its own rows. Dataset sizes, sample counts and concurrency are configurable.
 
