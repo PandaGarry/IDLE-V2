@@ -63,7 +63,6 @@ export class PostgresCharacterRepository {
         return Object.freeze({ character: toCharacter(existing.rows[0]), created: false });
       }
       const occupiedSlots = new Set(existing.rows.map((row) => Number(row.slot_index)));
-      const occupiedSlots = new Set(existing.rows.map((row) => Number(row.slot_index)));
       let slotIndex = 0;
       for (let candidate = 1; candidate <= limit; candidate += 1) if (!occupiedSlots.has(candidate)) { slotIndex = candidate; break; }
       if (slotIndex === 0) throw new Error("CHARACTER_LIMIT_REACHED");
