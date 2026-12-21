@@ -99,3 +99,6 @@ IDLE-Test содержит более поздние решения: 4 стол�
 - Не использовать floating dependencies без необходимости.
 - Секреты и service-role credentials не попадают в client bundle.
 - GitHub Actions выполняет install, lint, typecheck, unit, build и выбранные E2E smoke.
+
+## CMS integration decision
+CMS evaluation is maintained separately in docs/architecture/CMS_EVALUATION.md. Preferred candidate is Strapi 5 Community as an isolated authoring service, pending a proof-of-concept. Do not make the game runtime dependent on CMS availability. Published content must be exported as immutable, validated, versioned bundles.
