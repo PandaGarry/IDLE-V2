@@ -1,3 +1,16 @@
+function validateFeaturePayload(payload: { [key: string]: any }, requiredKeys: string[]): void {
+  for (const key in payload) {
+    if (Object.prototype.hasOwnProperty.call(payload, key) && requiredKeys.indexOf(key) < 0) {
+      throw fail("Unexpected gameplay payload field: " + key, nkruntime.Codes.INVALID_ARGUMENT);
+    }
+  }
+  for (let i = 0; i < requiredKeys.length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(payload, requiredKeys[i])) {
+      throw fail("Missing gameplay payload field: " + requiredKeys[i], nkruntime.Codes.INVALID_ARGUMENT);
+    }
+  }
+}
+
 function cloneFeaturePlayer(player: PlayerState): PlayerState {
   const inventory: { [itemId: string]: number } = {};
   for (const itemId in player.inventory) {
