@@ -60,8 +60,9 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     });
     assert.equal(signup.status, 200);
     const signupBody = await signup.json() as { user?: { id?: string } };
-    assert.ok(signupBody.user?.id);
-    accountId = signupBody.user.id;
+    const signupAccountId = signupBody.user?.id;
+    assert.ok(signupAccountId);
+    accountId = signupAccountId;
     const cookieHeader = signup.headers.getSetCookie()
       .map((cookie) => cookie.split(";")[0])
       .join("; ");
@@ -111,8 +112,9 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     });
     assert.equal(secondSignup.status, 200);
     const secondSignupBody = await secondSignup.json() as { user?: { id?: string } };
-    assert.ok(secondSignupBody.user?.id);
-    secondAccountId = secondSignupBody.user.id;
+    const secondSignupAccountId = secondSignupBody.user?.id;
+    assert.ok(secondSignupAccountId);
+    secondAccountId = secondSignupAccountId;
     const secondCookies = secondSignup.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
     const secondSlotsResponse = await fetch(new URL("/v1/account/characters", runtime.address), { headers: { cookie: secondCookies } });
     assert.equal(secondSlotsResponse.status, 200);
