@@ -819,3 +819,12 @@ The durable ownership slice previously recorded above is now being connected to 
 5. Сверить Storage Engine concurrency/atomicity с фактическими тестами; не полагаться на optimistic retry как на доказательство multi-object transaction.
 
 No production approval, no merge, no main changes. Existing verified Game Core results remain separate from this experiment.
+
+
+## Runtime content-integrity gate (2026-12-22)
+
+The Nakama runtime now independently recomputes SHA-256 over the same canonical JSON representation used by the shared compiler before accepting any bundle through `content.publish`. It strips the supplied `contentHash`, canonicalizes object keys and stable array keys, calls Nakama's built-in `nk.sha256Hash`, and rejects mismatches. This avoids trusting a well-formed 64-character hash supplied by the publisher without checking the actual payload. The API is present in the pinned Nakama Common `v1.50.0` type definition and documented by Heroic Labs: https://heroiclabs.com/docs/nakama/server-framework/typescript-runtime/function-reference/.
+
+The integration smoke now submits a deliberately modified bundle with the original hash and expects Nakama to reject it before the normal CMS publication path. Code commit: `09fb7b67513cafde1bdffa0d66e7defdd88ef5e6`; smoke-test commit: `117fda523e379154bc2c8215c07ea17b91b61b03`.
+
+CI run `50912150574` (run #98, commit `09fb7b6`) has passed Compose validation, TypeScript runtime compilation and Nakama image build; isolated database startup succeeded and readiness is still running at the time of this note. The exact smoke-test commit has its own run `50912150574` only if its head is included; otherwise use the later run attached to `117fda5`. Do not record the end-to-end test as passed until the run's CMS publish, gameplay smoke and restart-persistence steps all complete successfully.
