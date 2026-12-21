@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createGameHttpServer, type AuthenticateGameRequest, type GameAuthHttpHandler } from "./http-api.js";
 import { startPostgresGameRuntime, type PostgresRuntimeOptions } from "./postgres-runtime.js";
 
@@ -18,9 +19,13 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
     throw new Error("INVALID_HTTP_RUNTIME_OPTIONS");
   }
 
+  const characterMigration = readFileSync(new URL("../../../../packages/world-domain/migrations/0002_account_characters.sql", import.meta.url), "utf8");
+  const migrations = options.migrations.some((migration) => migration.id === "0002_account_characters")
+    ? options.migrations
+    : [...options.migrations, { id: "0002_account_characters", sql: characterMigration }];
   const postgres = await startPostgresGameRuntime({
     connectionString: options.connectionString,
-    migrations: options.migrations,
+    migrations,
     ...(options.maxConnections === undefined ? {} : { maxConnections: options.maxConnections }),
     onPoolError: options.onPoolError,
   });
