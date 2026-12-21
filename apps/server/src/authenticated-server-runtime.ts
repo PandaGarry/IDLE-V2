@@ -3,7 +3,7 @@ import { startGameServerRuntime, type GameServerRuntimeOptions } from "./server-
 
 export type AuthenticatedGameServerRuntimeOptions = Omit<
   GameServerRuntimeOptions,
-  "authenticate" | "authHandler" | "additionalHealthCheck"
+  "authenticate" | "authHandler" | "isTrustedOrigin" | "additionalHealthCheck"
 > & Readonly<{
   betterAuth: Omit<BetterAuthRuntimeOptions, "connectionString">;
 }>;
@@ -23,6 +23,7 @@ export async function startAuthenticatedGameServerRuntime(
       ...(options.maxConnections === undefined ? {} : { maxConnections: options.maxConnections }),
       authenticate: auth.authenticate,
       authHandler: auth.handler,
+      isTrustedOrigin: auth.isTrustedOrigin,
       additionalHealthCheck: auth.health,
       ...(options.host === undefined ? {} : { host: options.host }),
       port: options.port,
