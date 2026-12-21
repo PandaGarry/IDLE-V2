@@ -121,9 +121,18 @@ async function initialSmoke() {
 
   const playerName = "Stack Tester";
   await rpc("player.create_character", token, { displayName: playerName });
-  const commandId = crypto.randomUUID().replace(/-/g, "");
+
+  const execute = async (action, commandPayload, commandId) => rpc("game.execute", token, {
+    commandId: commandId || crypto.randomUUID().replace(/-/g, ""),
+    action,
+    payload: commandPayload || {}
+  });
+
+  await execute("quests.accept", { questId: "quest.first-supplies" });
+
+  const duplicateCommandId = crypto.randomUUID().replace(/-/g, "");
   const forged = {
-    commandId,
+    commandId: duplicateCommandId,
     nodeId: "node.berry-patch",
     quantity: 999,
     itemId: "item.forged"
@@ -136,9 +145,29 @@ async function initialSmoke() {
   assert(retried.inventory["item.wild-berries"] === 1, "Duplicate command changed the inventory.");
   assert(retried.nodeRemaining === 11, "Duplicate command consumed the resource node twice.");
 
+  for (let i = 0; i < 3; i++) await execute("world.gather", { nodeId: "node.berry-patch" });
+  for (let i = 0; i < 3; i++) await execute("world.gather", { nodeId: "node.bitter-herb-patch" });
+  const questReward = await execute("quests.claim", { questId: "quest.first-supplies" });
+  assert(questReward.status === "claimed", "Quest did not reach its claimed state.");
+
+  await execute("crafting.craft", { recipeId: "recipe.field-tonic" });
+  await execute("world.travel", { locationId: "location.old-road" });
+  await execute("world.travel", { locationId: "location.forest-edge" });
+  await execute("combat.start", { enemyId: "enemy.forest-wolf" });
+  let combatResult = null;
+  for (let i = 0; i < 5; i++) combatResult = await execute("combat.attack", {});
+  assert(combatResult && combatResult.victory === true, "Server-authoritative combat did not resolve the wolf encounter.");
+  const tonic = await execute("items.use", { itemId: "item.field-tonic" });
+  assert(tonic.hp === 20, "Consumable healing did not restore the expected health.");
+
   const after = await rpc("game.bootstrap", token);
   assert(after.character && after.character.displayName === playerName, "Character did not persist after command execution.");
-  assert(after.inventory["item.wild-berries"] === 1, "Inventory did not persist after command execution.");
+  assert(after.inventory["item.wild-berries"] === 2, "Gathering/crafting inventory result is incorrect.");
+  assert(after.inventory["item.bitter-herb"] === 2, "Herb gathering/crafting inventory result is incorrect.");
+  assert(after.inventory["item.field-tonic"] === undefined, "Consumed tonic remains in inventory.");
+  assert(after.quests["quest.first-supplies"].status === "claimed", "Quest state did not persist.");
+  assert(after.combat === null, "Combat state was not cleared after victory.");
+  assert(after.progression.xp === 45 && after.progression.coins === 16, "Quest/combat rewards were not applied correctly.");
 
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify({
@@ -147,11 +176,17 @@ async function initialSmoke() {
     playerName,
     contentHash: compiled.contentHash,
     contentVersion: compiled.bundle.contentVersion,
-    berries: 1,
-    nodeRemaining: 11
+    berries: 2,
+    herbs: 2,
+    hp: 20,
+    xp: 45,
+    coins: 16,
+    questStatus: "claimed",
+    berryNodeRemaining: 8,
+    herbNodeRemaining: 5
   }, null, 2), "utf8");
 
-  process.stdout.write("PASS: Payload first-admin → authoring → schema validation → publish → Nakama content projection → character → authoritative gather → forged reward ignored → duplicate retry idempotent.\n");
+  process.stdout.write("PASS: Payload publish → Nakama content → character → gather/idempotency/forged payload → quest → crafting → travel → PvE combat → consumable healing.\n");
 }
 
 async function verifyRestart() {
@@ -161,9 +196,13 @@ async function verifyRestart() {
   const state = await rpc("game.bootstrap", token);
   assert(state.contentHash === saved.contentHash, "Active content bundle changed after Nakama restart.");
   assert(state.character && state.character.displayName === saved.playerName, "Character was not preserved after Nakama restart.");
-  assert(state.inventory["item.wild-berries"] === saved.berries, "Inventory was not preserved after Nakama restart.");
-  assert(state.world.nodes["node.berry-patch"].remaining === saved.nodeRemaining, "World resource state was not preserved after Nakama restart.");
-  process.stdout.write("PASS: Nakama restart preserved active content, character, inventory and shared world resource state while CMS was offline.\n");
+  assert(state.inventory["item.wild-berries"] === saved.berries, "Berry inventory was not preserved after Nakama restart.");
+  assert(state.inventory["item.bitter-herb"] === saved.herbs, "Herb inventory was not preserved after Nakama restart.");
+  assert(state.progression.hp === saved.hp && state.progression.xp === saved.xp && state.progression.coins === saved.coins, "Progression was not preserved after Nakama restart.");
+  assert(state.quests["quest.first-supplies"].status === saved.questStatus, "Quest state was not preserved after Nakama restart.");
+  assert(state.world.nodes["node.berry-patch"].remaining === saved.berryNodeRemaining, "Berry node state was not preserved after Nakama restart.");
+  assert(state.world.nodes["node.bitter-herb-patch"].remaining === saved.herbNodeRemaining, "Herb node state was not preserved after Nakama restart.");
+  process.stdout.write("PASS: Nakama restart preserved active content, character, inventory, quest, progression and shared world state while CMS was offline.\n");
 }
 
 (async () => {
