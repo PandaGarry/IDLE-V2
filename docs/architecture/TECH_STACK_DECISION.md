@@ -1263,3 +1263,34 @@ The `startGameServerRuntime` composition waits for PostgreSQL connectivity and m
 
 **Benchmark interpretation:** the earlier isolated workflow attempt on the pre-refresh lockfile commit failed during frozen dependency installation, before benchmark execution; it was a dependency-lock mismatch, not a benchmark assertion or runtime failure. The lockfile has since been regenerated and the expanded benchmark completed successfully on the corrected lockfile. All figures remain diagnostic shared-runner observations, not production capacity, SLOs or acceptance thresholds.
 
+
+
+### Authentication provider decision — 2026-12-21
+
+**Status: APPROVED FOR AN ISOLATED PROOF OF CONCEPT; NOT YET PRODUCTION-APPROVED.**
+
+Select **Better Auth 1.7.31** as the preferred authentication/session candidate for the first integrated proof. This is a bounded POC decision, not permission to couple the Game Domain to Better Auth.
+
+Reasons:
+- The official integration guide documents Fastify request handling and server-side session lookup through `auth.api.getSession`.
+- The official PostgreSQL adapter supports a direct `pg.Pool`, matching the current database driver without introducing another ORM solely for authentication.
+- The default model is database-backed cookie sessions with session revocation and origin/CSRF protections. This fits a browser-first game client better than making bearer tokens the default.
+- The current provider-neutral HTTP boundary can remain the only point where the session becomes an authenticated game principal.
+
+**POC integration constraints:**
+1. Pass the complete incoming Node request headers to the auth adapter; do not limit the contract to `Authorization`, because cookie sessions are the default.
+2. Resolve the Better Auth user/account ID to a game-owned player/character identity on the server. Never equate `user.id` with a character ID by assumption, and never accept the selected player ID from an untrusted body.
+3. Keep authentication tables in a dedicated PostgreSQL `auth` schema. Better Auth owns its schema generation/migrations; game-domain migrations must not alter auth-owned tables. A dedicated pool/search path or explicit schema-qualified Kysely dialect must prevent auth queries from leaking into the game schema.
+4. Keep cookie sessions HTTP-only, Secure in production and SameSite=Lax unless a documented client requirement proves otherwise. Keep CSRF and origin validation enabled. Use exact trusted-origin/CORS allowlists; never wildcard credentialed origins.
+5. Do not enable the Better Auth Bearer plugin by default. Its own documentation warns that bearer-token handling requires careful security design. Native-client token support is a separate review.
+6. Do not add Redis/session cache or stateless JWT sessions in this POC. First verify database-backed session validation, expiry, revocation and multi-instance behavior.
+
+**Production approval gates:** real session creation and validation; expiry/revocation; account-to-character ownership mapping; trusted-origin and CSRF tests; secret configuration/rotation; auth-schema migration and rollback ownership; reverse-proxy IP/header trust; rate limits; and graceful lifecycle under multiple server instances.
+
+Official references checked 2026-12-21:
+- Better Auth Fastify integration: https://better-auth.com/docs/integrations/fastify
+- Better Auth PostgreSQL adapter: https://better-auth.com/docs/adapters/postgresql
+- Better Auth session management: https://better-auth.com/docs/concepts/session-management
+- Better Auth security/CSRF/trusted origins: https://better-auth.com/docs/reference/security
+- Better Auth changelog (1.7.31 released 2026-12-18): https://better-auth.com/changelog
+
