@@ -5,10 +5,10 @@ services:
     image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: \${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
       POSTGRES_DB: postgres
-      NAKAMA_DB_PASSWORD: \${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
-      CMS_DB_PASSWORD: \${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
+      CMS_DB_PASSWORD: ${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
@@ -28,17 +28,17 @@ services:
         condition: service_healthy
     environment:
       NAKAMA_DB_USER: nakama
-      NAKAMA_DB_PASSWORD: \${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
-      NAKAMA_CONSOLE_USER: \${NAKAMA_CONSOLE_USER:-admin}
-      NAKAMA_CONSOLE_PASSWORD: \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
-      NAKAMA_SERVER_KEY: \${NAKAMA_SERVER_KEY:-local-dev-server-key}
-      NAKAMA_HTTP_KEY: \${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
-      NAKAMA_SESSION_ENCRYPTION_KEY: \${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
+      NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:-admin}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:-local-dev-server-key}
+      NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
+      NAKAMA_SESSION_ENCRYPTION_KEY: ${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - >
-        /nakama/nakama migrate up --database.address "nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" &&
-        exec /nakama/nakama --name idle-nakama-proof --database.address "nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" --logger.level DEBUG --console.username "\${NAKAMA_CONSOLE_USER:-admin}" --console.password "\${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}" --session.token_expiry_sec 7200 --socket.server_key "\${NAKAMA_SERVER_KEY:-local-dev-server-key}" --session.encryption_key "\${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}" --runtime.http_key "\${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}"
+        /nakama/nakama migrate up --database.address "nakama:${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" &&
+        exec /nakama/nakama --name idle-nakama-proof --database.address "nakama:${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@postgres:5432/nakama?sslmode=disable" --logger.level DEBUG --console.username "${NAKAMA_CONSOLE_USER:-admin}" --console.password "${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}" --session.token_expiry_sec 7200 --socket.server_key "${NAKAMA_SERVER_KEY:-local-dev-server-key}" --session.encryption_key "${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env}" --runtime.http_key "${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}"
     ports:
       - "7350:7350"
       - "7351:7351"
@@ -61,11 +61,11 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: development
-      PAYLOAD_SECRET: \${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
-      DATABASE_URL: postgresql://payload:\${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}@postgres:5432/payload
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
+      DATABASE_URL: postgresql://payload:${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}@postgres:5432/payload
       NAKAMA_URL: http://nakama:7350
-      NAKAMA_HTTP_KEY: \${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
-      NAKAMA_SERVER_KEY: \${NAKAMA_SERVER_KEY:-local-dev-server-key}
+      NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:-local-dev-server-key}
     volumes:
       - smoke_state:/app/smoke-state
     ports:
