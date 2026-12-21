@@ -248,3 +248,66 @@ Political leadership is temporary and accountable. An alliance that loses a majo
 7. Only then evaluate partitioning, event scheduling, capacity and operational tooling.
 
 No runtime architecture, scale limit, balance curve or campaign behavior is verified by this planning section.
+
+
+## Foundation bootstrap — 2026-12-21
+
+**Status: APPROVED DIRECTION / NOT IMPLEMENTED.** The repository is the durable source of truth. Project decisions and meaningful outcomes must be recorded in the three primary living documents defined in `AGENTS.md`; do not create a new document for every discussion or audit.
+
+### Goal
+
+Turn the design foundation into a reproducible, executable monorepo without prematurely implementing the entire game. The first result is a small end-to-end vertical proof: authored world data → validation/compiler → immutable bundle → authoritative server → minimal client presentation.
+
+### Delivery sequence
+
+1. **Repository policy and design baseline**
+   - Align `AGENTS.md` with the three-document source-of-truth rule.
+   - Record the initial stack, CMS boundary, database ownership and deferred choices in `TECH_STACK_DECISION.md`.
+   - Keep the Game Design Bible as the source for world and gameplay decisions.
+   - Do not merge the existing draft PR or modify `main` without explicit approval.
+
+2. **Minimal workspace skeleton**
+   - Create pnpm workspace, pinned package manager, strict TypeScript base config, lint/format config, environment templates and a CI baseline.
+   - Create only the initial applications/packages needed for the first vertical proof.
+   - Do not scaffold every future game block or introduce Redis, Kafka, Kubernetes or microservices.
+
+3. **Database and server proof**
+   - Establish PostgreSQL development/test services and separate game/CMS databases or credentials.
+   - Add the initial migration strategy and typed database access for game-owned records.
+   - Implement a minimal Fastify server with health/readiness, configuration validation, request IDs and one authoritative transactional command.
+   - Prove the game domain is independent of Fastify, database clients and browser code.
+
+4. **Deterministic domain/runtime proof**
+   - Implement explicit clock and seeded RNG ports.
+   - Add one bounded deterministic simulation/use case and its invariant tests.
+   - Establish save/content schema versioning only to the extent required by the proof; do not build the full progression system yet.
+
+5. **Content pipeline proof**
+   - Build a small neutral fixture set with stable IDs and references.
+   - Validate the full reference graph and compile a reproducible immutable bundle with schema version, content version and hash.
+   - Prove the runtime consumes the bundle without a CMS connection.
+   - Keep Payload 4 beta isolated; no production player data or runtime dependency.
+
+6. **CMS acceptance**
+   - Run the existing CMS-01..18 and security gates against the isolated Payload 4 POC.
+   - Confirm Node/PostgreSQL compatibility, RBAC, upload security, versions, restore, export, migration behavior and compiler integration.
+   - Do not enable production authoring until stable Payload 4 and all hard gates pass. Use the documented fallback only if required.
+
+7. **Minimal client and spatial proof**
+   - Create a small responsive client that reads the runtime/content contracts rather than implementing game rules.
+   - Add one neutral test map, coordinate contract, and a few definition/placement instances.
+   - Demonstrate inspect, select, move, retire/remove and place with validation and stable IDs.
+   - Do not build the full map editor or decide 2D/2.5D/3D rendering before this proof.
+
+8. **CI and foundation verification**
+   - Run clean install, lint, typecheck, unit/integration tests, production builds, migration checks, content validation and a focused browser smoke.
+   - Record exact commit, commands, environment and results.
+   - Runtime status remains NOT RUN / BLOCKED until an actual Codespaces or equivalent execution is available.
+
+### Exit criteria
+
+The foundation phase is complete only when the minimal vertical proof works from a clean environment, all relevant CI gates pass, game/CMS data ownership is isolated, published content is reproducible and the runtime works without CMS availability. This does not mean all planned game systems are implemented.
+
+### Immediate next task
+
+Create the minimal pnpm/TypeScript workspace and CI skeleton on `audit/source-repositories`, after checking the current branch head and existing PR diff. Then use Codespaces or another attached runtime to install and run the first targeted checks. Do not change `main`, merge the draft PR, or claim runtime verification without that execution.
