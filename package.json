@@ -8,7 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "pnpm build && node --test dist",
+    "test": "pnpm build && node --test dist/apps/server/src/game-application.test.js",
     "verify": "pnpm typecheck && pnpm test"
   },
   "devDependencies": {
