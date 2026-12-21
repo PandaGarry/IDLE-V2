@@ -1,0 +1,60 @@
+name: Nakama stack proof
+
+on:
+  push:
+    branches:
+      - experiment/nakama-godot-cms
+    paths:
+      - "experiments/nakama-stack/**"
+      - ".github/workflows/nakama-stack-proof.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "experiments/nakama-stack/**"
+      - ".github/workflows/nakama-stack-proof.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  nakama-container-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml config --quiet
+
+      - name: Build pinned Nakama runtime image
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml build nakama
+
+      - name: Start isolated services
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d
+
+      - name: Wait for Nakama health endpoint
+        run: |
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:7350/healthcheck >/dev/null; then
+              echo "Nakama health endpoint is ready."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
+          exit 1
+
+      - name: Capture Nakama startup logs
+        if: always()
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama
+
+      - name: Stop and remove isolated test volume
+        if: always()
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml down -v
