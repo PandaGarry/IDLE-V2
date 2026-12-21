@@ -127,10 +127,11 @@ Security/contract rules:
 - Zod schemas are strict and bounded; unexpected body keys are rejected.
 - The client cannot submit `playerId`, `actorId` or `capabilityId`; identity comes only from the authenticator, and capability is resolved from published content.
 - Expected versions must be positive safe integers; idempotency keys and IDs have explicit length bounds.
-- Request body limit is 16 KiB.
+- Authentication runs in Fastify's `onRequest` hook before payload parsing; an unauthenticated oversized body is rejected before the parser handles it.
+- Request body limit is 16 KiB; unsupported media types are rejected.
 - Domain errors map to stable HTTP status/error codes; parser errors and not-found responses use sanitized envelopes; unexpected errors return `INTERNAL_ERROR` without leaking details.
 - Tests use Fastify `inject()`; no public network listener is required for the proof.
-- **Transport proof VERIFIED:** code/test commit `e7712c619c11535b89769894029ad6ce007ef6e7`; PostgreSQL 19 CI run [50869021613](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869021613); strict typecheck, build and 45 tests passed, 0 failed, 0 skipped. Tests cover auth-required routes, normalized/bounded actor IDs, spoofed actor/capability fields, unsafe versions, stale conflicts, idempotency reuse, malformed JSON, unknown routes and sanitized internal failures.
+- **Transport proof VERIFIED:** code/test commit `99a900b63586bedff798a837f4070078a219feee`; PostgreSQL 19 CI run [50869713521](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869713521); strict typecheck, build and 46 tests passed, 0 failed, 0 skipped. Tests cover auth-before-parsing, normalized/bounded actor IDs, spoofed actor/capability fields, unsafe versions, stale conflicts, idempotency reuse, malformed JSON, request size/media type limits, unknown routes and sanitized internal failures.
 
 Not implemented/approved yet: real identity provider/session lifecycle, Better Auth integration, API/runtime production bootstrap, CORS and trusted-origin policy, rate limiting, cookie/CSRF policy, API versioning/deprecation policy, deployment readiness and production load. Do not treat the test authenticator as a production auth implementation.
 
