@@ -93,7 +93,7 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 **T3.1 — VERIFIED (in-memory proof only).** Domain/repository semantics cover per-node versions, inventory versions, idempotency receipts and atomic in-memory commits. This does not prove database durability or multi-process concurrency.
 
-**T3.2 — IMPLEMENTING.** The repository port and application/capability execution path have been converted to explicit asynchronous contracts so network/database I/O is not hidden behind synchronous methods. The in-memory adapter now conforms to Promise-based read, commit and receipt methods. Existing proof tests have been converted to async. Current implementation head: `7e36d29cdef241606bcba0d2ed9ba903b538b779`. CI verification for this exact head is pending; do not mark this slice VERIFIED yet.
+**T3.2 async-port sub-slice — VERIFIED.** The repository port and application/capability execution path now use explicit asynchronous contracts; the in-memory adapter conforms to Promise-based read, commit and receipt methods. The 11 proof tests are async and passed with strict TypeScript typecheck and build on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779`. GitHub Actions run: [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359). This verifies the async boundary and in-memory adapter only — it does not verify PostgreSQL, process concurrency or durability.
 
 Next within T3.2: add the pinned PostgreSQL driver and generated lockfile, implement the PostgreSQL adapter with one checked-out client per transaction, then add PostgreSQL integration tests for contention, rollback, duplicate requests and restart durability. No production database adapter is claimed yet.
 
