@@ -597,7 +597,7 @@ The design decision and implementation status are recorded in the Game Design Bi
 - Historical intermediate failures were corrected before the final passing commit; they are not open blockers.
 
 
-## Stage 1 content pipeline — deterministic compiler hardening (TESTS WRITTEN; CI pending)
+## Stage 1 content pipeline — deterministic compiler hardening (VERIFIED)
 
 The next implementation slice is the CMS-independent content pipeline, not offline simulation. The compiler remains the authority for validating authored data and producing immutable bundles; Payload/Strapi are authoring adapters only.
 
@@ -606,10 +606,10 @@ The next implementation slice is the CMS-independent content pipeline, not offli
 - Canonicalized interaction ordering by stable ID before serialization and hashing, so database/query ordering does not alter the published content hash.
 - Added tests for order-independent hashes, 64-character SHA-256 output, immutable bundle projection, malformed content, duplicate IDs and incompatible capability versions.
 - Code commits: `f76eb37ead702e8fba2931b21ece0a6356d10101` and `d41bfe8082abf40df2ce1cc169b0c4bf2713c504`.
-- **Verification status:** tests are written; CI run [50896932874](https://github.com/PandaGarry/IDLE-V2/actions/runs/50896932874) is pending. Do not mark this slice VERIFIED until its exact code commit passes typecheck/build/tests.
+- **CI VERIFIED:** run [50896932874](https://github.com/PandaGarry/IDLE-V2/actions/runs/50896932874), code commit `d41bfe8082abf40df2ce1cc169b0c4bf2713c504`; frozen dependency install, strict TypeScript typecheck, build and **59 tests passed, 0 failed, 0 skipped**. The two new compiler cases pass.
 - **Not yet delivered:** CMS adapter, full Region/Location/Monster/Item/LootTable graph, manifest/export layout, asset/localization validation, immutable bundle storage/distribution, rollback pointer and runtime consumer.
 
-The next CMS proof must run Payload 4 beta and Strapi 5 Community against the same bounded entities, fixtures and CMS-01..18 acceptance matrix, as required by AGENTS.md. The test plan has been aligned; actual install/runtime execution remains blocked until an attached shell/Codespaces environment is available.
+The next code slice is the typed content graph and manifest/export contract (Region, Location, Monster, Item, LootTable, Locale, Asset), followed by the isolated CMS proof. Payload 4 beta and Strapi 5 Community must run against the same bounded entities, fixtures and CMS-01..18 acceptance matrix, as required by AGENTS.md. The test plan is aligned; actual CMS install/runtime execution remains blocked until an attached shell/Codespaces environment is available.
 
 ## Offline progression sequencing gate — DESIGN CLARIFICATION (2026-12-21)
 
