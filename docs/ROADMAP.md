@@ -61,3 +61,6 @@
 - [ ] Продолжить аудит lore/content в обоих исходных репозиториях, отличить канон от legacy.
 - [ ] Завершить полный asset manifest и визуальный аудит всех семейств.
 - [ ] Проверить все игровые подсистемы и интеграционные сценарии, затем оформить финальный architecture decision.
+
+- [x] Static review of Combat 2.0 domain tests and Zustand runtime coupling: docs/audit/COMBAT_RUNTIME_REVIEW.md.
+- [ ] Deterministic replay, combat integration and reward-idempotency tests in executable project.
