@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CapabilityRegistry } from "../../../packages/game-core/src/capability-registry.js";
 import { compileContent } from "../../../packages/game-content/src/compiler.js";
 import { createGameApplication } from "./game-application.js";
-import { InMemoryWorldRepository, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
+import { gatherResource, InMemoryWorldRepository, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
 
 const actor = { playerId: "player-1" };
 
@@ -210,6 +210,64 @@ test("reusing an idempotency key for a different command is rejected", async () 
   await assert.rejects(app.executeInteraction(berries.id, actor, {
     targetId: berries.targetId, expectedTargetVersion: berries.targetVersion, idempotencyKey: "reused-key",
   }), /IDEMPOTENCY_KEY_REUSED/);
+});
+
+test("counter exhaustion and unsafe client versions never partially mutate world state", async () => {
+  const maximum = Number.MAX_SAFE_INTEGER;
+  const scenarios = [
+    {
+      name: "resource version",
+      initial: {
+        nodes: { "node.counter": { id: "node.counter", kind: "tree" as const, remaining: 2, version: maximum } },
+        inventories: {},
+      },
+      expectedVersion: maximum,
+      error: /WORLD_VERSION_EXHAUSTED/,
+    },
+    {
+      name: "inventory version",
+      initial: {
+        nodes: { "node.counter": { id: "node.counter", kind: "tree" as const, remaining: 2, version: 1 } },
+        inventories: { "player-counter": { version: maximum, items: {} } },
+      },
+      expectedVersion: 1,
+      error: /INVENTORY_VERSION_EXHAUSTED/,
+    },
+    {
+      name: "inventory item quantity",
+      initial: {
+        nodes: { "node.counter": { id: "node.counter", kind: "tree" as const, remaining: 2, version: 1 } },
+        inventories: { "player-counter": { version: 0, items: { "item.wood": maximum } } },
+      },
+      expectedVersion: 1,
+      error: /INVENTORY_QUANTITY_EXHAUSTED/,
+    },
+  ] as const;
+
+  for (const scenario of scenarios) {
+    const repository = new InMemoryWorldRepository(scenario.initial);
+    const before = await repository.read();
+    await assert.rejects(gatherResource(repository, {
+      playerId: "player-counter",
+      resourceKind: "wood",
+      targetId: "node.counter",
+      expectedTargetVersion: scenario.expectedVersion,
+      idempotencyKey: `counter-${scenario.name.replaceAll(" ", "-")}`,
+    }), scenario.error);
+    assert.deepEqual(await repository.read(), before);
+  }
+
+  const safeRepository = new InMemoryWorldRepository({
+    nodes: { "node.safe": { id: "node.safe", kind: "tree", remaining: 1, version: 1 } },
+    inventories: {},
+  });
+  await assert.rejects(gatherResource(safeRepository, {
+    playerId: "player-counter",
+    resourceKind: "wood",
+    targetId: "node.safe",
+    expectedTargetVersion: maximum + 1,
+    idempotencyKey: "unsafe-version",
+  }), /Invalid expected target version/);
 });
 
 test("repository rejects invalid persisted world state at construction", () => {
