@@ -240,6 +240,15 @@ test("malformed JSON and unknown routes use stable sanitized error envelopes", a
     assert.equal(missing.statusCode, 404);
     assert.deepEqual(missing.json(), { error: { code: "NOT_FOUND" } });
 
+    const unauthenticatedOversized = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: { "content-type": "application/json" },
+      payload: JSON.stringify({ padding: "x".repeat(17_000) }),
+    });
+    assert.equal(unauthenticatedOversized.statusCode, 401);
+    assert.deepEqual(unauthenticatedOversized.json(), { error: { code: "UNAUTHENTICATED" } });
+
     const oversized = await server.inject({
       method: "POST",
       url: "/v1/interactions/interaction.gather-wood/execute",
