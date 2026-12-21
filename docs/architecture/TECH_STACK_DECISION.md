@@ -73,9 +73,20 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.4 bounded read models — VERIFIED.** Code/test commit `7f5491b357c643255da12738ef351434eca780ed`; PostgreSQL 19 GitHub Actions run [50865202349](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865202349). Strict typecheck, build and 32 tests passed. Tests prove gameplay interaction paths do not request a full-world snapshot and that targeted node/player-inventory projections return the expected data from a consistent database snapshot. Test files sharing the CI database are run serially.
 
-**T3.4 benchmark harness — IMPLEMENTED, NOT YET EXECUTED.** `apps/server/src/world-read-benchmark.ts` and `pnpm bench:world` use Node's built-in `node:perf_hooks`, avoiding another runtime dependency. The harness measures full-world diagnostic snapshots, targeted node reads, node+inventory projections and concurrent bounded gather transactions. It requires `BENCH_DATABASE_URL` to target an empty dedicated database ending in `_bench` or `-bench`, refuses non-empty game-state tables, uses unique fixture IDs, and cleans up only its own rows. Dataset sizes, sample counts and write concurrency are configurable; results include p50/p95/p99, throughput and runtime/database versions. The harness itself is typechecked/built with the workspace, but no performance result has been collected yet.
+**T3.4 diagnostic benchmark — EXECUTED.** The safe harness `pnpm bench:world` ran on PostgreSQL 19.0 / Node v22.24.0 on an Ubuntu GitHub Actions runner: code commit `ce0594cf202e60c623ec194c169e7d6a6e292e56`, run [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293). Dataset: 5,000 resource nodes, 500 player inventories and 10,000 inventory items; pool max 12. It measured 10 full snapshots, 250 targeted node reads, 250 node+inventory projections, and 800 gather operations across 8 workers.
 
-Representative performance benchmarking remains NOT STARTED. Next measure bounded node reads, player-inventory projections and transaction throughput against explicitly defined dataset sizes/concurrency on a recorded environment. Do not treat CI-runner numbers as production capacity guarantees.
+| Operation | Samples | p50 | p95 | p99 | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Full-world diagnostic snapshot | 10 | 71.060 ms | 79.242 ms | 79.242 ms | 13.8/s |
+| Targeted resource-node read | 250 | 0.129 ms | 0.211 ms | 0.269 ms | 6,766.08/s |
+| Node + player-inventory projection | 250 | 0.476 ms | 0.719 ms | 1.503 ms | 1,770.36/s |
+| Gather + bounded reads + atomic transaction | 800 | 4.744 ms | 9.598 ms | 20.017 ms | 1,423.74/s |
+
+These are diagnostic shared-runner measurements only, not production capacity, SLOs or acceptance thresholds. The write workload uses independent node/player pairs; same-node contention, mixed production workload, network distance, sustained load and production hardware remain unmeasured. Repeat on identical dedicated hardware before drawing capacity conclusions.
+
+The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench` or `-bench`, refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs and cleans up only its own rows. Dataset sizes, sample counts and write concurrency are configurable.
+
+Representative production-like load/performance validation remains NOT STARTED.
 
 ### Transactional migration runner
 
