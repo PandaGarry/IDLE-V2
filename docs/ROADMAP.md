@@ -55,7 +55,7 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 ## Reuse-first engine and framework evaluation
 
-**Статус: EVALUATION REQUIRED — no engine/framework replacement or adoption approved yet.**
+**Статус: PARTIAL DECISION — Colyseus selected for an isolated realtime integration proof; persistent core replacement and production adoption are not approved.**
 
 The project must not assume that every platform/game-runtime primitive needs to be implemented from scratch. Before expanding the custom runtime, evaluate mature open-source engines and game-backend frameworks against the actual IDLE-RPG requirements. Reuse is preferred when it reduces proven engineering scope without surrendering domain ownership, data portability, security, or long-term maintainability.
 
@@ -127,7 +127,48 @@ No visual style, camera model, movement model, target renderer, platform priorit
 5. Evaluate Nakama and Colyseus separately against the existing baseline only for requirements not already met. Use the same account/character, authoritative command, duplicate retry, concurrent action, persistence/reload and deterministic-fixture scenarios. Add a realtime-room scenario only if the gameplay slice requires it.
 6. Make a decision only after the proof reports implementation effort, operational cost, compatibility, data portability, security and exit path. No benchmark or feature comparison alone authorizes replacement.
 
-**Current assessment:** Godot is a credible candidate for a full 2D/2.5D/3D presentation client and is technically compatible with an API-driven authoritative backend. It can remove the need for us to build a rendering/scene engine ourselves. It does not remove the need to build the game's domain mechanics, content pipeline, persistence rules or server authority. Nakama and Colyseus remain backend/realtime candidates with different scopes; neither is approved as a wholesale replacement. This assessment is STATIC REVIEW based on official documentation, not a local installation, runtime prototype, performance benchmark or visual QA.
+**Current assessment:** Godot is the preferred candidate for the presentation client; Colyseus is selected for an isolated realtime integration proof only; the existing TypeScript/Fastify/PostgreSQL Game Core remains authoritative. Nakama is not selected for this iteration because of its production database and identity-boundary mismatch with the current foundation. No runtime integration, local installation, benchmark or visual QA has yet been completed.
+
+### Backend framework decision — Colyseus selected for isolated proof (2026-12-22)
+
+**Decision:** use Colyseus as the preferred additional realtime framework for the next isolated integration experiment. Do not replace the existing TypeScript/Fastify/PostgreSQL Game Core. Nakama is not selected for this iteration.
+
+Reasoning:
+- The existing IDLE-V2 core already provides the persistent authoritative boundary, PostgreSQL transactions, idempotency, account/character integration and Better Auth POC. A replacement must provide a material benefit over these verified slices, not just a larger feature catalogue.
+- Colyseus is TypeScript/Node.js-native and its current documentation describes PostgreSQL integration through Drizzle. Its rooms are ephemeral by default and durable state must be stored separately. This fits a narrow realtime/session role while the existing Game Core remains the sole owner of persistent game state.
+- Nakama is a more comprehensive game backend, but current Heroic Labs documentation identifies CockroachDB as its canonical/required production database and PostgreSQL as unofficial for development environments. It also brings a separate account/session model. That is an avoidable database and identity boundary for the current PostgreSQL-first architecture.
+- Colyseus Godot SDK is currently marked beta by its official documentation. Treat this as a proof risk, not as a production-ready guarantee. Verify exact SDK version, Godot compatibility and reconnect behavior. A thin native WebSocket transport adapter is a fallback only if the SDK blocks the proof.
+- Colyseus is not a persistent idle-world engine. If the first actual gameplay slice does not require live rooms, remove it from the final stack rather than keeping an unnecessary service.
+
+Authoritative ownership for the experiment:
+- Existing Game Core + Fastify: identity boundary, domain rules, validated commands and authoritative outcomes.
+- Existing PostgreSQL repositories: only durable player/world state.
+- Colyseus: ephemeral live-room coordination and state projection only; no independent character, inventory, economy, reward or save ownership.
+- Godot: client presentation and input; no authoritative game rules.
+- Payload 4 beta: isolated authoring/export POC only, subject to the existing Payload 4 vs Strapi 5 same-scope CMS comparison.
+- Existing content compiler: validation, canonicalization, content hash/version and immutable bundle contract.
+
+The Nakama decision can be reopened only if a later requirement makes its integrated social/game-backend capabilities materially valuable and a bounded proof demonstrates a supportable production database path, identity mapping, data ownership and migration/exit strategy.
+
+### Isolated integration branch and first vertical proof
+
+Create a separate branch from the current documented working-branch HEAD: `experiment/platform-integration`. Keep all integration dependencies, service configuration, Godot client files, CMS POC wiring and test fixtures isolated from the existing foundation branch. Do not merge the experiment or change main without explicit owner approval.
+
+The first local proof is deliberately bounded:
+1. Reproducible local infrastructure via Docker Compose for PostgreSQL and the selected service(s), with separate databases/schemas and no production credentials or player data.
+2. Existing Fastify/Game Core starts against PostgreSQL, applies its existing migrations and exposes its current authenticated proof routes.
+3. Godot 4.x opens a representative minimal scene, connects to the existing API and displays the server-resolved single character plus a content-driven world/location projection.
+4. Payload 4 beta and Strapi 5 Community use the same bounded CMS model/fixtures/acceptance matrix already defined in CMS_POC_PLAN; the selected CMS exports through the existing compiler to a versioned immutable test bundle. No CMS request is made in a gameplay tick.
+5. Colyseus starts as a separate TypeScript service. A verified identity/session bridge is required before room access. The room may expose ephemeral presence/session state and a server-owned projection; valuable commands still execute through the Game Core.
+6. Demonstrate one end-to-end interaction: Godot intent → authenticated server validation → existing domain command → PostgreSQL transaction/idempotency receipt → updated projection in Godot. Add a live-room join/reconnect check only after identity is safely resolved.
+7. Negative cases: forged client account/player/character IDs, forged reward/state, duplicate command retry, room/server restart, CMS unavailable after bundle publication and Colyseus unavailable without loss of durable player state.
+
+Acceptance and evidence:
+- Freeze exact Node/pnpm/PostgreSQL/Godot/CMS/Colyseus versions and record OS/Docker versions.
+- Provide a single documented local startup sequence, environment example with placeholders only, readiness checks and safe reset limited to the isolated test databases/volumes.
+- Run focused server tests, CMS acceptance cases and Godot headless import/validation; visual scene, input and frame behavior require owner-run visual QA on the local PC.
+- Record test commands, commit SHA, CI run links, logs, pass/fail/blocked status and known limitations. Do not claim runtime verification until actually run.
+- No production auth, deployment, monetization, offline progression, full combat, world-scale simulation or performance/scalability claims are part of this first proof.
 
 ### Mandatory evaluation criteria
 1. Functional fit against approved gameplay: persistent shared world, Idle progression, occasional active interaction, one character per account for launch, future extensibility, authoritative state and content-driven world.
