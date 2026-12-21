@@ -597,6 +597,20 @@ The design decision and implementation status are recorded in the Game Design Bi
 - Historical intermediate failures were corrected before the final passing commit; they are not open blockers.
 
 
+## Stage 1 content pipeline — deterministic compiler hardening (TESTS WRITTEN; CI pending)
+
+The next implementation slice is the CMS-independent content pipeline, not offline simulation. The compiler remains the authority for validating authored data and producing immutable bundles; Payload/Strapi are authoring adapters only.
+
+- Replaced the previous non-cryptographic 64-bit fingerprint with SHA-256 content hashing.
+- Added strict runtime validation for the compiler input shape, schema version, content version, stable IDs, capability versions, interaction labels and target kinds. Unknown fields and malformed values fail closed.
+- Canonicalized interaction ordering by stable ID before serialization and hashing, so database/query ordering does not alter the published content hash.
+- Added tests for order-independent hashes, 64-character SHA-256 output, immutable bundle projection, malformed content, duplicate IDs and incompatible capability versions.
+- Code commits: `f76eb37ead702e8fba2931b21ece0a6356d10101` and `d41bfe8082abf40df2ce1cc169b0c4bf2713c504`.
+- **Verification status:** tests are written; CI run [50896932874](https://github.com/PandaGarry/IDLE-V2/actions/runs/50896932874) is pending. Do not mark this slice VERIFIED until its exact code commit passes typecheck/build/tests.
+- **Not yet delivered:** CMS adapter, full Region/Location/Monster/Item/LootTable graph, manifest/export layout, asset/localization validation, immutable bundle storage/distribution, rollback pointer and runtime consumer.
+
+The next CMS proof must run Payload 4 beta and Strapi 5 Community against the same bounded entities, fixtures and CMS-01..18 acceptance matrix, as required by AGENTS.md. The test plan has been aligned; actual install/runtime execution remains blocked until an attached shell/Codespaces environment is available.
+
 ## Offline progression sequencing gate — DESIGN CLARIFICATION (2026-12-21)
 
 **Do not implement the full Offline Progression engine yet.** The current gameplay domain has only a small gathering proof; it does not yet define player-authorized Idle assignments, activity duration/costs, interruption/completion rules, resource regeneration, risk/reward, or the approved offline-safe subset. A generic catch-up engine now would have no representative mechanics to execute and would likely need redesign.
