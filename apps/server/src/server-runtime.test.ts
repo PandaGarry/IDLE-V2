@@ -12,7 +12,6 @@ test("composed game runtime serves health and authenticated commands, then shuts
     new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
     "utf8",
   );
-  const fixturePool = new Pool({ connectionString: databaseUrl as string, max: 1 });
   const targetId = `server-runtime-${randomUUID()}`;
   const runtime = await startGameServerRuntime({
     connectionString: databaseUrl as string,
@@ -24,6 +23,7 @@ test("composed game runtime serves health and authenticated commands, then shuts
       authorization === "Bearer runtime-player" ? { playerId: "runtime-player" } : undefined,
     onPoolError: () => undefined,
   });
+  const fixturePool = new Pool({ connectionString: databaseUrl as string, max: 1 });
 
   try {
     await fixturePool.query(
