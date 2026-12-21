@@ -12,7 +12,7 @@ export type WorldState = Readonly<{
 
 export type GatherCommand = Readonly<{
   playerId: string;
-  capabilityId: string;
+  resourceKind: "wood" | "berries";
   targetId: string;
   expectedWorldVersion: number;
   idempotencyKey: string;
@@ -66,9 +66,9 @@ export function gatherResource(repository: WorldRepository, command: GatherComma
   const node = current.nodes[command.targetId];
   if (!node || node.remaining < 1) throw new Error("RESOURCE_UNAVAILABLE");
 
-  const expectedKind = command.capabilityId === "world.gather-wood"
+  const expectedKind = command.resourceKind === "wood"
     ? "tree"
-    : command.capabilityId === "world.gather-berries"
+    : command.resourceKind === "berries"
       ? "berry-bush"
       : undefined;
   if (!expectedKind || node.kind !== expectedKind) throw new Error("TARGET_NOT_SUPPORTED");
