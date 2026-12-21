@@ -14,7 +14,7 @@ func _fail(message: String) -> void:
 
 func _run() -> void:
     var client: NakamaClient = Nakama.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
-    var email := "godot-smoke-%s@example.com" % str(Time.get_unix_time_from_system())
+    var email := "godot-smoke-%s@example.com" % str(int(Time.get_unix_time_from_system()))
     var password := "GodotSmoke-Pass-2026!"
     var session: NakamaSession = await client.authenticate_email_async(email, password, null, true)
     if session == null or session.is_exception():
@@ -54,10 +54,13 @@ func _run() -> void:
     if typeof(final_state) != TYPE_DICTIONARY:
         _fail("Godot SDK received an invalid final player projection.")
         return
-    if final_state.get("character", {}).get("displayName") != "Godot SDK Tester":
+    var character: Variant = final_state.get("character")
+    if typeof(character) != TYPE_DICTIONARY or character.get("displayName") != "Godot SDK Tester":
         _fail("Godot SDK character projection did not round-trip.")
         return
-    if final_state.get("quests", {}).get("quest.first-supplies", {}).get("status") != "accepted":
+    var quests: Dictionary = final_state.get("quests", {})
+    var quest_state: Dictionary = quests.get("quest.first-supplies", {})
+    if quest_state.get("status") != "accepted":
         _fail("Godot SDK quest command did not round-trip.")
         return
 
