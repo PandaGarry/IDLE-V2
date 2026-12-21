@@ -170,6 +170,23 @@ Acceptance and evidence:
 - Record test commands, commit SHA, CI run links, logs, pass/fail/blocked status and known limitations. Do not claim runtime verification until actually run.
 - No production auth, deployment, monetization, offline progression, full combat, world-scale simulation or performance/scalability claims are part of this first proof.
 
+Official evidence checked on 2026-12-22:
+- Colyseus server and rooms: https://docs.colyseus.io/ and https://docs.colyseus.io/faq
+- Colyseus PostgreSQL/Drizzle database integration: https://docs.colyseus.io/database and https://docs.colyseus.io/server/driver
+- Colyseus room authentication: https://docs.colyseus.io/auth/room
+- Colyseus Godot SDK maturity (beta): https://docs.colyseus.io/getting-started/godot
+- Nakama database configuration and PostgreSQL support caveat: https://heroiclabs.com/docs/nakama/server-framework/server-configuration/ and https://heroiclabs.com/docs/nakama/getting-started/install/linux/
+- Nakama server runtime and authoritative multiplayer: https://heroiclabs.com/docs/nakama/server-framework/introduction/ and https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/
+
+### Current execution status — 2026-12-22
+
+- Decision and rationale recorded in TECH_STACK_DECISION.md and this roadmap.
+- Isolated branch created: experiment/platform-integration, based on the documented audit branch state; no merge and no main changes.
+- CI workflow updated to run the existing core proof on the experiment branch. Workflow runs are queued/in progress; no passing result is claimed yet.
+- Current branch includes planning/documentation and CI trigger changes only. Colyseus, Godot or CMS have **not** yet been installed or wired into runtime.
+- Runtime execution is currently blocked in this assistant session because no shell/Codespaces terminal or Godot editor is attached. The next implementation pass must use an actual terminal/Codespaces environment to install pinned dependencies, generate the lockfile, run tests and inspect the Godot scene. If the owner runs locally first, provide exact commands and collect logs/results before claiming verification.
+- Existing core tests from the earlier verified commit remain prior evidence only; they do not verify this experiment branch or the new integrations.
+
 ### Mandatory evaluation criteria
 1. Functional fit against approved gameplay: persistent shared world, Idle progression, occasional active interaction, one character per account for launch, future extensibility, authoritative state and content-driven world.
 2. Ownership and portability: PostgreSQL/data export, migration strategy, ability to retain our domain contracts and avoid vendor-specific game rules.
