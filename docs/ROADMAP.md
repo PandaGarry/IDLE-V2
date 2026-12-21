@@ -597,3 +597,20 @@ The design decision is now recorded in the Game Design Bible and technical archi
 - GitHub Actions Game core proof run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), source commit `7be18988db870c1b523ffbaf680214752e62f9d3`: frozen install, strict typecheck/build and **57 tests passed, 0 failed, 0 skipped**. This run includes the new PostgreSQL character ownership integration test.
 - Follow-up commit `f448ea463caa83a9311f5c49735c5e2f2686a100` only clones the PostgreSQL timestamp value when building the immutable read model. Its own CI run is pending; do not mark the current branch head VERIFIED until that run completes successfully.
 - An earlier run on `72f625d3` failed because the new test referenced the compiled migration path instead of the repository-root SQL file. The path was corrected in `7be18988`, whose complete CI run passed. A separate intermediate compile failure from a duplicate local declaration was corrected before the passing run.
+
+
+### T3.6 account-character HTTP integration — IMPLEMENTING (CI pending at documentation time)
+
+The durable ownership slice previously recorded above is now being connected to the authenticated application boundary.
+
+- Added the game-owned PostgreSQL character repository to the PostgreSQL runtime composition. The HTTP server receives the same repository instance/pool used by the game runtime.
+- The authenticated runtime automatically includes the ordered `0002_account_characters` migration unless the caller explicitly supplies that migration ID. Better Auth continues to own its isolated `auth` schema; character ownership remains in the game schema.
+- Better Auth session resolution now preserves the authenticated `accountId` even when no character exists. When a character exists, the server resolves and adds its owned `playerId`; the client cannot supply either identity.
+- Added `GET /v1/account/characters` and `POST /v1/account/characters`. The create body accepts only `displayName`; strict schema validation rejects client-supplied account/character identifiers.
+- Gameplay interaction routes require a resolved `playerId`; an authenticated account without a character receives `409 CHARACTER_REQUIRED`, while account/character management remains available.
+- The composed Better Auth → PostgreSQL → account slots → create character → gameplay path is covered by an expanded PostgreSQL integration test. It checks the three-slot projection, gameplay denial before creation, rejection of an injected accountId and access after server-owned character creation.
+- The runtime resolver is assigned after game composition and before the HTTP listener is exposed, so it resolves against the durable character repository rather than a test/injected fake mapping.
+
+**Code status:** implementation commits `3f1dc332` through `e1bc882b`; final integration code commit currently `e1bc882b2f09ff5d0ce35162f64afbf0023d2a58`. Follow-up wiring and tests are being completed; do not mark VERIFIED until the CI run for the final code commit passes. Earlier verified character-repository-only evidence remains valid: code commit `f448ea463caa83a9311f5c49735c5e2f2686a100`, PostgreSQL 19 CI run [50877595277](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877595277), 57 passed, 0 failed, 0 skipped.
+
+**Remaining T3.6 work:** validate the full composed path in CI; add explicit repeated-create idempotency and account-isolation assertions at the HTTP boundary; decide the stable public error mapping for character limit reached; then close the slice. Offline progression remains a later gameplay-system responsibility and must use only the resolved owned character.
