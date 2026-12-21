@@ -4,7 +4,7 @@ import { gatherResource, InMemoryWorldRepository, type GatherCommand, type World
 
 type GatherInput = Readonly<{
   targetId: string;
-  expectedWorldVersion: number;
+  expectedTargetVersion: number;
   idempotencyKey: string;
 }>;
 type AuthenticatedActor = Readonly<{ playerId: string }>;
@@ -13,7 +13,7 @@ type PlayerCommand = Omit<GatherInput, "capabilityId">;
 const isGatherInput = (value: unknown): value is GatherInput =>
   typeof value === "object" && value !== null &&
   typeof (value as Record<string, unknown>).targetId === "string" &&
-  Number.isInteger((value as Record<string, unknown>).expectedWorldVersion) &&
+  Number.isInteger((value as Record<string, unknown>).expectedTargetVersion) &&
   typeof (value as Record<string, unknown>).idempotencyKey === "string";
 
 export const fixtureContent: AuthoredWorldContent = Object.freeze({
@@ -26,10 +26,9 @@ export const fixtureContent: AuthoredWorldContent = Object.freeze({
 });
 
 const defaultWorld: WorldState = Object.freeze({
-  version: 1,
   nodes: Object.freeze({
-    "node.oak-01": Object.freeze({ id: "node.oak-01", kind: "tree" as const, remaining: 2 }),
-    "node.berry-01": Object.freeze({ id: "node.berry-01", kind: "berry-bush" as const, remaining: 2 }),
+    "node.oak-01": Object.freeze({ id: "node.oak-01", kind: "tree" as const, remaining: 2, version: 1 }),
+    "node.berry-01": Object.freeze({ id: "node.berry-01", kind: "berry-bush" as const, remaining: 2, version: 1 }),
   }),
   inventories: Object.freeze({}),
 });
@@ -67,7 +66,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
       if (!node || node.remaining < 1) return Object.freeze([]);
       return Object.freeze(bundle.interactions
         .filter((item) => item.targetKind === node.kind)
-        .map((item) => Object.freeze({ id: item.id, title: item.title, capabilityId: item.capabilityId, targetId, worldVersion: world.version })));
+        .map((item) => Object.freeze({ id: item.id, title: item.title, capabilityId: item.capabilityId, targetId, targetVersion: node.version })));
     },
     executeInteraction(interactionId: string, actor: AuthenticatedActor, command: PlayerCommand) {
       if (!actor.playerId.trim()) throw new Error("UNAUTHENTICATED");
