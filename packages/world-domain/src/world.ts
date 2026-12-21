@@ -26,7 +26,7 @@ export type GatherResult = Readonly<{
 
 export interface WorldRepository {
   read(): WorldState;
-  commit(expectedVersion: number, next: WorldState, idempotencyKey: string): boolean;
+  commit(expectedVersion: number, next: WorldState, idempotencyKey: string, receipt: GatherResult): boolean;
   getReceipt(idempotencyKey: string): GatherResult | undefined;
 }
 
@@ -42,14 +42,12 @@ export class InMemoryWorldRepository implements WorldRepository {
     return structuredClone(this.#state);
   }
 
-  commit(expectedVersion: number, next: WorldState, idempotencyKey: string): boolean {
+  commit(expectedVersion: number, next: WorldState, idempotencyKey: string, receipt: GatherResult): boolean {
     if (this.#receipts.has(idempotencyKey) || this.#state.version !== expectedVersion) return false;
+    // State and idempotency receipt are committed together by this adapter.
     this.#state = structuredClone(next);
+    this.#receipts.set(idempotencyKey, structuredClone(receipt));
     return true;
-  }
-
-  saveReceipt(idempotencyKey: string, result: GatherResult): void {
-    this.#receipts.set(idempotencyKey, structuredClone(result));
   }
 
   getReceipt(idempotencyKey: string): GatherResult | undefined {
@@ -91,15 +89,14 @@ export function gatherResource(
       [itemId]: (current.inventory[itemId] ?? 0) + amount,
     }),
   });
-
-  if (!repository.commit(current.version, next, command.idempotencyKey)) {
-    throw new Error("WORLD_CONFLICT");
-  }
-  const result: GatherResult = Object.freeze({
-    world: repository.read(),
+  const receipt: GatherResult = Object.freeze({
+    world: next,
     gathered: Object.freeze({ itemId, amount }),
     replayed: false,
   });
-  repository.saveReceipt(command.idempotencyKey, result);
-  return result;
+
+  if (!repository.commit(current.version, next, command.idempotencyKey, receipt)) {
+    throw new Error("WORLD_CONFLICT");
+  }
+  return receipt;
 }
