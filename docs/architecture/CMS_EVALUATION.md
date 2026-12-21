@@ -1,12 +1,14 @@
 # Оценка CMS для IDLE-RPG
 
-Дата: 2026-12-21. Статус: исследование официальной документации; выбор CMS предварительный до proof-of-concept.
+Дата: 2026-12-21. Статус: сравнительное исследование; окончательный выбор только после одинакового POC.
 
 ## Краткий вывод
 
-CMS имеет смысл использовать как контентную студию и редактор игрового мира, но не как runtime игры и не как источник данных для каждого игрового тика.
+CMS нужна как content authoring studio и редактор игрового мира, но не как runtime игры и не как источник данных для каждого игрового тика.
 
-Предварительный фаворит — Strapi 5 Community как отдельный headless CMS сервис, с PostgreSQL и собственным game API/runtime. Payload CMS — сильная альтернатива, если мы готовы сделать Next.js частью backend/admin приложения. Directus — отличный визуальный data studio, но его MSCL license и Open Innovation Grant требуют проверки условий и ежегодного renewal.
+**Основные кандидаты: Payload 4 и Strapi 5.** С учётом опыта владельца Payload — первый кандидат для POC, но важная оговорка: на 2026-12-21 Payload 4 находится в beta/pre-release (последняя проверенная beta — 4.0.0-beta.15 от 16 декабря), а стабильная линия — Payload 3.x. Поэтому нельзя объявлять Payload 4 production-ready только из-за личного предпочтения. Для production baseline следует сравнивать Strapi 5 stable и Payload 3 stable; Payload 4 beta — отдельный экспериментальный трек, если нужны его новые возможности.
+
+Strapi 5 — зрелая стабильная альтернатива с отдельным Node-сервисом и MIT Community Edition. Directus остаётся резервным кандидатом, но его MSCL и условия Open Innovation Grant требуют отдельной лицензионной проверки.
 
 ## 1. Что нужно от CMS
 
@@ -14,9 +16,9 @@ CMS имеет смысл использовать как контентную �
 
 Обязательные возможности:
 1. Типизированные поля, связи и enum.
-2. Черновики, публикация и история изменений.
+2. Черновики, версии, публикация и история изменений.
 3. Роли редактор / дизайнер / администратор.
-4. Валидация связей и игровых правил.
+4. Валидация ссылок и игровых правил.
 5. Импорт/экспорт и резервное копирование.
 6. API для preview и build pipeline.
 7. Работа с каталогами и медиа.
@@ -24,48 +26,69 @@ CMS имеет смысл использовать как контентную �
 9. Экспорт независимого versioned bundle.
 10. CMS не может менять сохранения игроков или игровые транзакции.
 
-## 2. Сравнение
+## 2. Сравнение кандидатов
 
-| Критерий | Strapi 5 | Payload 3 | Directus |
-|---|---|---|---|
-| Подход | Headless CMS / Node | TypeScript CMS + Next.js | Data platform / Studio |
-| Admin UI | Есть | Есть, React/Next | Есть |
-| API | REST, GraphQL | REST, Local API, GraphQL | REST, GraphQL, SDK |
-| TypeScript | Да | Очень сильная типизация | Да |
-| PostgreSQL | Да | Да | Да |
-| Self-host | Да | Да | Да |
-| Лицензия | Community MIT | MIT | MSCL, grant/paid |
-| Расширение | Controllers, services, plugins | Hooks, access control, custom admin | Extensions, Flows, permissions |
-| Цена архитектурной связи | Отдельный сервис | Next.js app boundary | Отдельный backend |
+| Критерий | Payload 3 stable | Payload 4 beta | Strapi 5 stable | Directus |
+|---|---|---|---|---|
+| Подход | TypeScript CMS + Next.js | Новая major-линия Payload | Headless CMS / Node | Data platform / Studio |
+| Admin UI | Есть | Переработанная админка | Есть | Есть |
+| API | REST, Local API, GraphQL | API с major breaking changes | REST, GraphQL | REST, GraphQL, SDK |
+| TypeScript | Очень сильная типизация | Сильная типизация | TypeScript | TypeScript |
+| PostgreSQL | Да | Да | Да | Да |
+| Self-host | Да | Да | Да | Да |
+| Лицензия | MIT | MIT-линия, проверить beta terms | Community MIT | MSCL, grant/paid |
+| Стабильность на дату аудита | Stable 3.x | **Pre-release beta** | Stable 5.x | Зависит от выбранной лицензии |
+| Архитектурная цена | Next.js admin/backend | Next.js + beta migration risk | Отдельный Node service | Отдельный backend |
+
+### Payload 4
+
+Преимущества, важные для проекта:
+- TypeScript-first collections/globals and schema-as-code.
+- Local API, hooks, access control, versions/drafts.
+- Новая Admin UI, content branching, file upload improvements, hierarchy/tags/grid features по beta release notes.
+- Знакомство владельца с Payload снижает стоимость освоения и поддержки.
+
+Риски:
+- На дату проверки Payload 4 — beta, а не stable. Beta release notes содержат breaking changes и критические security fixes; перед POC нужно закрепить точную beta версию и проверить миграционный guide.
+- Не переносить beta API в production без повторной проверки стабильного релиза, security advisories и migration path.
+- Payload admin/HTTP architecture исторически связана с Next.js App Router; нужно подтвердить актуальные варианты deployment для выбранной версии.
+- CMS collections не должны становиться игровыми domain contracts.
+
+### Payload 3 stable
+
+Стабильный fallback для Payload, если нужен production baseline до выхода Payload 4. Сохраняет TS-first подход, Local API, access control и versions/drafts, но POC должен учитывать, что миграция 3 → 4 — отдельная будущая работа.
 
 ### Strapi 5
-Плюсы: отдельный сервер, не заставляет менять игровой frontend на Next.js; Community Edition MIT и self-host; Content-Type Builder, Content Manager, media library; REST/GraphQL, RBAC, components, dynamic zones, i18n; собственные controllers/services для публикации игровых пакетов.
 
-Ограничения: Content-Type Builder предназначен для development; production authoring идёт через Content Manager; расширенные release/review workflows частично платные; runtime TS-типы нужно генерировать/сверять с контрактами проекта.
+Преимущества:
+- Отдельный сервер, не требует мигрировать игровой frontend с Vite на Next.js.
+- Community Edition MIT и self-host.
+- Content-Type Builder, Content Manager, media library; REST/GraphQL, RBAC, components, dynamic zones, i18n.
+- Собственные controllers/services подходят для публикации игровых пакетов.
 
-### Payload 3
-Плюсы: MIT, self-host; TypeScript-first schema-as-code; drafts/versions, localization, granular access control; React/Next admin; Local API без HTTP overhead на сервере.
-
-Ограничения: Admin Panel и HTTP layer завязаны на Next.js App Router. Сильный выбор, если Next.js уже является частью backend/admin архитектуры, но это избыточная связка для client-first Vite runtime. CMS collections всё равно нужно отделять от game domain contracts.
+Ограничения:
+- Content-Type Builder используется для development; production authoring идёт через Content Manager.
+- Некоторые расширенные release/review workflows относятся к платным функциям.
+- Runtime TS-типы нужно генерировать/сверять с контрактами проекта.
+- Нужно проверить версию Node.js и БД по текущей матрице требований Strapi.
 
 ### Directus
-Плюсы: визуальный Studio, SQL-first data model; REST/GraphQL, SDK, permissions, flows; удобно управлять связанными каталогами и медиа.
 
-Лицензионное ограничение: Directus использует Monospace Sustainable Core License (MSCL), а не обычную MIT/Apache. Core tier бесплатен, Open Innovation Grant даёт полную лицензию подходящим небольшим организациям, но условия и ежегодное продление нужно проверить до production. Не выбирать по устаревшим материалам, где Directus называли MIT/open-source.
+Преимущества: визуальный Studio, SQL-first модель, API, permissions и flows; хорош для каталогов и медиа.
 
-## 3. Рекомендуемая схема
+Ограничение: MSCL не равна MIT/Apache; бесплатный core и Open Innovation Grant имеют условия. Не выбирать без проверки лицензии на конкретный способ использования.
 
-Strapi — редактор и контентный источник, не участник каждого игрового действия.
+## 3. Архитектура публикации
 
-Strapi Admin → PostgreSQL CMS DB → Content validation/build → versioned JSON bundles → Game API/CDN → Game client
+Payload/Strapi Admin → CMS DB → Content validation/build → versioned JSON bundles → Game API/CDN → Game client
 
 - Draft: редактор изменяет сущности.
-- Validate: проверяются ссылки, формулы, локализации, asset paths, loot weights, рецепты и диапазоны.
-- Preview: staging сборка контента.
+- Validate: проверяются ссылки, формулы-параметры, локализации, asset paths, loot weights, рецепты и диапазоны.
+- Preview: staging-сборка контента.
 - Publish: неизменяемый bundle с contentVersion, schemaVersion, hash и changelog.
 - Runtime: игра загружает bundle, кэширует и использует локально. Боевой tick не вызывает CMS API.
 - Rollback: переключение на предыдущий bundle.
-- Saves хранят player state и ссылки на content/schema versions, не копию изменяемого CMS каталога.
+- Saves хранят player state и ссылки на content/schema versions, а не копию изменяемого CMS каталога.
 
 ## 4. Что не отдавать CMS
 
@@ -80,35 +103,43 @@ Strapi Admin → PostgreSQL CMS DB → Content validation/build → versioned JS
 
 CMS хранит декларативные данные и ограниченные параметры. Формулы реализуются в проверяемом TypeScript domain package.
 
-## 5. Proof-of-concept
+## 5. Одинаковый POC для Payload и Strapi
 
-Сделать один вертикальный срез:
+Один вертикальный срез:
 - 1 регион, 2 локации;
 - 3 моба, 8 предметов;
 - 1 таблица дропа;
 - 1 NPC, 1 диалог, 1 короткий квест;
 - 1 asset gallery;
-- draft → validate → publish → export JSON → game client load.
+- draft → validate → staging preview → publish → export JSON → game client load → rollback.
 
-Критерии принятия:
-- типы и связи проверяются автоматически;
-- неизвестные item/monster/location IDs блокируют публикацию;
-- некорректные loot weights блокируют публикацию;
-- bundle работает офлайн без CMS;
-- rollback работает;
-- редактор не может менять runtime code или player saves;
-- контент экспортируется без потери данных и vendor lock-in.
+Критерии приёмки:
+1. Типы и связи проверяются автоматически.
+2. Неизвестные item/monster/location IDs блокируют публикацию.
+3. Некорректные loot weights и диапазоны блокируют публикацию.
+4. Duplicate IDs, отсутствующие локализации и asset refs блокируют публикацию.
+5. Bundle работает офлайн без CMS.
+6. Rollback возвращает предыдущую версию bundle.
+7. Редактор не может менять runtime code или player saves.
+8. Экспорт без потери данных и без зависимости клиента от vendor SDK.
+9. Проверены локальный запуск, CI, backup/restore и обновление схемы.
+10. Сравнены скорость повседневного редактирования, качество UI, DX, сложность кастомной валидации и стоимость эксплуатации.
 
-Если Strapi не проходит POC по UX, производительности или связям, сравнить с Payload. Directus оставить альтернативой после проверки лицензии.
+**Решение после POC:** Payload 4 может победить по UX/DX, но production adoption только после stable release и security review. До тех пор Payload 3 stable или Strapi 5 stable — допустимые production candidates. Никакую CMS пока не добавлять в production dependencies.
 
 ## 6. Источники
-- Payload Concepts: https://payloadcms.com/docs/getting-started/concepts
-- Payload self-host/licensing: https://payloadcms.com/get-started
-- Strapi 5 overview: https://docs.strapi.io/cms/intro
-- Strapi admin: https://docs.strapi.io/cms/getting-started/setting-up-admin-panel
-- Strapi Community license: https://strapi.io/hosting
-- Directus overview: https://directus.com/docs/getting-started/overview
-- Directus self-hosting/licensing: https://directus.com/docs/self-hosting/overview
-- Directus licensing/pricing: https://directus.com/pricing?hosting=self-hosted
 
-Решение: Strapi 5 — preferred candidate, not yet approved as production dependency.
+- Payload releases: https://github.com/payloadcms/payload/releases
+- Payload v4 beta release: https://github.com/payloadcms/payload/releases/tag/v4.0.0-beta.15
+- Payload v4 beta docs: https://payloadcms.com/docs/beta/getting-started/what-is-payload
+- Payload concepts: https://payloadcms.com/docs/getting-started/concepts
+- Strapi releases: https://github.com/strapi/strapi/releases
+- Strapi 5 migration/version guide: https://docs.strapi.io/cms/migration/v4-to-v5/introduction-and-faq
+- Strapi admin: https://docs.strapi.io/cms/getting-started/setting-up-admin-panel
+- Strapi Community: https://strapi.io/hosting
+- Directus overview: https://directus.com/docs/getting-started/overview
+- Directus licensing: https://directus.com/pricing?hosting=self-hosted
+
+## Статус
+
+Payload — preferred POC candidate due to owner familiarity, not yet approved production dependency. Strapi 5 — equal POC competitor. Payload 4 beta must remain explicitly experimental until stable release.
