@@ -58,7 +58,7 @@ try {
   await pool.query(
     `INSERT INTO player_inventory (player_id, version)
      SELECT 'bench-player-' || value, 0
-       FROM generate_series(1, $1) AS value`,
+       FROM generate_series(1, $1) AS series(value)`,
     [PLAYER_COUNT],
   );
   await pool.query(
