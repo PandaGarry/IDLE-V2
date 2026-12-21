@@ -1255,7 +1255,7 @@ This status supersedes the earlier prospective T3 checklists and the initial in-
 
 **Latest complete CI evidence:** authenticated runtime source/test commit `f08e1a0b7e1da6cbe9338055566d876f23ee22bb`, PostgreSQL 19 CI run [50873841486](https://github.com/PandaGarry/IDLE-V2/actions/runs/50873841486): strict typecheck/build and **55 tests passed, 0 failed, 0 skipped**.
 
-`startGameServerRuntime` waits for PostgreSQL connectivity and migrations before listening, exposes sanitized dependency health and closes HTTP before the game pool. `startAuthenticatedGameServerRuntime` composes this with Better Auth, its own isolated `auth` schema/pool and trusted-origin validator; health covers both pools and shutdown closes the listener before either pool. Better Auth HTTP routes preserve cookie headers. Cookie-authenticated state-changing game commands validate Origin/Referer through Better Auth's trusted-origin policy; untrusted browser origins are rejected, while requests without browser origin metadata remain available to non-browser clients. The end-to-end PostgreSQL 19 test signs up over HTTP, uses the cookie session to discover and execute a gather command, verifies untrusted-origin rejection, signs out and confirms revocation. A separate test proves session persistence across auth-runtime restart. Auth pool errors are handled; insecure cookies are permitted only for local POC hosts, while Secure cookies are the default. The account-to-character resolver is still injected, not yet a durable ownership table.
+`startGameServerRuntime` waits for PostgreSQL connectivity and migrations before listening, exposes sanitized dependency health and closes HTTP before the game pool. `startAuthenticatedGameServerRuntime` composes this with Better Auth, its own isolated `auth` schema/pool and trusted-origin validator; health covers both pools and shutdown closes the listener before either pool. Better Auth HTTP routes preserve cookie headers. Cookie-authenticated state-changing game commands validate Origin/Referer through Better Auth's trusted-origin policy; untrusted browser origins are rejected, while requests without browser origin metadata remain available to non-browser clients. The end-to-end PostgreSQL 19 test signs up over HTTP, uses the cookie session to discover and execute a gather command, verifies untrusted-origin rejection, signs out and confirms revocation. A separate test proves session persistence across auth-runtime restart. Auth pool errors are handled; insecure cookies are permitted only for local POC hosts, while Secure cookies are the default. The account-to-character resolver is now backed by the game-owned `game_account` / `player_character` tables and the shared PostgreSQL runtime repository; see the T3.6 section below for the bounded CI evidence. Offline settlement remains unimplemented.
 
 **Dependencies now pinned and lockfile committed:** `pg@8.23.1`, `@types/pg@8.23.1`, `fast-check@4.11.0`, `fastify@5.12.10`, `zod@4.6.7`, `better-auth@1.7.31`. Fastify/Zod remain transport-only; Better Auth remains an adapter at the HTTP boundary. The game domain and repository contracts do not import authentication code.
 
@@ -1297,7 +1297,7 @@ Official references checked 2026-12-21:
 
 ## Account-to-character ownership and single-character policy — 2026-12-21
 
-**Status: OWNER-APPROVED PRODUCT RULE; durable implementation NOT STARTED.**
+**Status: OWNER-APPROVED PRODUCT RULE; durable ownership and authenticated HTTP sub-slice VERIFIED; offline settlement NOT IMPLEMENTED.**
 
 The current account policy is one account → at most one created playable character. The account's character-selection UI presents three slots: one available slot and two empty locked slots. The locked slots do not represent owned characters and cannot receive progression or rewards.
 
@@ -1313,7 +1313,7 @@ The current account policy is one account → at most one created playable chara
 
 ### Data and transaction direction
 
-When implementing durable ownership, use a game-owned account-to-character ownership record with a unique account constraint and an explicit character foreign key. Character creation and ownership binding must commit atomically. The exact schema and migration belong to the account/character domain implementation and must be reviewed against existing migrations before coding.
+Implemented in `packages/world-domain/migrations/0002_account_characters.sql`: game-owned account and character records, a per-account character limit defaulting to one, unique `(owner_account_id, slot_index)`, and a database trigger/transactional account-row lock. `PostgresCharacterRepository` creates and resolves the owned character. The authenticated runtime exposes account slot read/create routes; see the T3.6 verification record below.
 
 The two locked slots are reserved capacity only. Unlock rules, monetization, extra-character support, character deletion/recreation/transfer, and support exceptions are out of scope and remain undecided. Do not build speculative multi-character abstractions or offline processing for unused slots.
 
