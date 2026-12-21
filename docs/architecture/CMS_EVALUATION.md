@@ -143,3 +143,6 @@ CMS хранит декларативные данные и ограниченн
 ## Статус
 
 Payload — preferred POC candidate due to owner familiarity, not yet approved production dependency. Strapi 5 — equal POC competitor. Payload 4 beta must remain explicitly experimental until stable release.
+
+## 8. Следующий этап: воспроизводимый POC
+План тестов и одинаковая модель данных вынесены в docs/testing/CMS_POC_PLAN.md (CMS-01..18). Сравнивать Payload 4 beta, Payload 3 stable и Strapi 5 stable на одинаковом наборе сущностей и invalid fixtures. На 2026-12-21 Payload 4 latest checked pre-release is 4.0.0-beta.15 (16 Dec); Strapi latest checked stable is 5.67.0 (16 Dec). Payload 3 latest checked stable is 3.97.0 (16 Dec). Release versions are point-in-time facts and must be refreshed before installing. Sources: official Payload releases https://github.com/payloadcms/payload/releases, Strapi releases https://github.com/strapi/strapi/releases.
