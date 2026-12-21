@@ -230,7 +230,7 @@ export function createGameHttpServer(options: {
     if (!params.success || !body.success) {
       return reply.code(400).send({ error: { code: "INVALID_REQUEST" } });
     }
-    return options.application.executeInteraction(params.data.interactionId, actor, body.data);
+    return options.application.executeInteraction(params.data.interactionId, { playerId: actor.playerId }, body.data);
   });
 
   return server;
