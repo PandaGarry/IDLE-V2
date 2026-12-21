@@ -145,7 +145,6 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
   }
 
   ensurePlayer(nk, userId);
-  let resultingState: PlayerState | null = null;
   nk.storageWriteRetry(
     [{ collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId }],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
@@ -155,7 +154,6 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
       const current = objects[0];
       const state = current.value as PlayerState;
       if (state.character) {
-        resultingState = state;
         return [];
       }
       const next: PlayerState = {
@@ -164,7 +162,6 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
         inventory: state.inventory,
         receipts: state.receipts
       };
-      resultingState = next;
       return [{
         collection: PLAYER_COLLECTION,
         key: PLAYER_KEY,
@@ -178,10 +175,12 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
     5
   );
 
-  if (!resultingState) {
-    throw fail("Character creation did not produce a state.", nkruntime.Codes.INTERNAL);
+  const savedObject = readPlayer(nk, userId);
+  if (!savedObject) {
+    throw fail("Character creation did not produce a saved state.", nkruntime.Codes.INTERNAL);
   }
-  return JSON.stringify({ character: resultingState.character, inventory: resultingState.inventory });
+  const savedState = savedObject.value as PlayerState;
+  return JSON.stringify({ character: savedState.character, inventory: savedState.inventory });
 };
 
 const rpcGatherBerries: nkruntime.RpcFunction = function(
