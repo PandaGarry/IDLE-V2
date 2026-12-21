@@ -36,9 +36,9 @@ Replace every placeholder with a unique local-only secret. Do not commit `.env`.
 Start the complete container stack:
 
 ~~~powershell
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml logs -f nakama cms
+docker compose --project-directory . --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d
+docker compose --project-directory . --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
+docker compose --project-directory . --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml logs -f nakama cms
 ~~~
 
 Endpoints:
@@ -111,13 +111,13 @@ The fixture is test content, not approved Ethelia canon. The current gameplay fe
 Stop without deleting data:
 
 ~~~powershell
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down
+docker compose --project-directory . --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down
 ~~~
 
 Destructive local reset — removes only the isolated Nakama and Payload database volumes and all test accounts/content:
 
 ~~~powershell
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down -v
+docker compose --project-directory . --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down -v
 ~~~
 
 ## Verification status — do not overstate
