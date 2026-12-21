@@ -443,3 +443,19 @@ A neutral world fixture contains a tree and a berry bush. The player can discove
 The gameplay meaning is intentionally narrow: a resource node has a finite remaining amount; gathering reduces that amount and credits the authenticated player's inventory. No gathering rates, skill checks, tools, location rules, respawn, economy values or lore are canonized by this fixture.
 
 The implementation is not yet a complete gathering system. It does not establish the final resource model, spatial range, ownership/permissions, multiplayer conflict policy, offline gathering or balance. Those belong to later domain specifications and tests. The first proof must not be mistaken for the Ravenford vertical slice.
+
+
+## Account and character slots — owner decision, 2026-12-21
+
+**Status: APPROVED DESIGN RULE; implementation pending.**
+
+- One player account may create exactly one playable character under the current account policy.
+- The character-selection presentation contains three slots: slot 1 is available for the account's single character; slots 2 and 3 are visible but empty and locked.
+- A player cannot create, own, select, switch between, or progress multiple characters on the same account under this policy.
+- Idle/offline progression belongs only to the one created character. There are no alternate characters accumulating parallel offline time, rewards, resources, or bonuses.
+- Idle and Active play continue to advance the same character in the same persistent world; this rule does not create separate mode-specific characters or progression tracks.
+- The two locked slots are reserved UI/product capacity only. Their future unlock behavior, pricing, eligibility, and any change to the one-character policy are **not approved** by this decision.
+
+This is an account-level gameplay invariant, not merely a disabled UI button. The server must enforce the one-character ownership limit and derive the character identity from the authenticated account. The client must never choose an arbitrary character ID. Offline simulation and reward settlement must be scoped to that sole owned character and remain bounded, deterministic, and idempotent.
+
+Character deletion, recreation, transfer, account recovery, and exceptional support workflows are not defined by this decision and must not be inferred from the three-slot presentation.
