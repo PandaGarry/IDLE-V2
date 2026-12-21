@@ -11,7 +11,7 @@ services:
       CMS_DB_PASSWORD: ${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
+      - ./experiments/nakama-stack/postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "psql -U nakama -d nakama -Atqc 'SELECT 1' >/dev/null && psql -U payload -d payload -Atqc 'SELECT 1' >/dev/null"]
       interval: 5s
