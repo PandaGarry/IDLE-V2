@@ -8,7 +8,7 @@ import { gatherResource, type GatherCommand } from "../../../packages/world-doma
 const databaseUrl = process.env.DATABASE_URL;
 
 test("PostgreSQL repository preserves atomic world-state invariants", { skip: !databaseUrl }, async (t) => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const pool = new Pool({ connectionString: databaseUrl as string, max: 8 });
   const repository = new PostgresWorldRepository(pool);
   const migration = readFileSync(
     new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
@@ -98,7 +98,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       await reset([{ id: "node-restart", kind: "tree", remaining: 2, version: 1 }]);
       const request = command("player-a", "node-restart", "restart-request");
       await gatherResource(repository, request);
-      const restartedPool = new Pool({ connectionString: databaseUrl, max: 2 });
+      const restartedPool = new Pool({ connectionString: databaseUrl as string, max: 2 });
       try {
         const secondRepository = new PostgresWorldRepository(restartedPool);
         const retry = await gatherResource(secondRepository, request);
