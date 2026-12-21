@@ -85,3 +85,11 @@
 
 ## Статус тестов
 На текущем этапе выполнен статический анализ через GitHub API. Независимые тестовые прогоны в исполняемой среде не выполнялись. Заявления из старых DEVLOG/PR остаются заявлениями исходного проекта до повторного воспроизведения.
+
+## Дополнение: второй проход 2026-12-21
+- [x] Зафиксировать расширенные системные находки по «Сбору», каталогу, прогрессии, offline/save и multi-tab — docs/audit/DEEP_DIVE_FINDINGS.md (STATIC REVIEW).
+- [x] Подготовить единый сравнительный CMS POC plan с 18 acceptance tests — docs/testing/CMS_POC_PLAN.md (TEST PLAN READY).
+- [x] Извлечь дополнительную выборку lore leads из предметных описаний — docs/lore/CONTENT_TEXT_INVENTORY.md и LORE_BIBLE.md.
+- [ ] Выполнить CMS install/boot/RBAC/export tests в доступном терминале; текущая среда не предоставляет shell/Codespace session.
+- [ ] Полный semantic extraction всего каталога, NPC/dialogue/quest search и сверка с asset refs.
+
