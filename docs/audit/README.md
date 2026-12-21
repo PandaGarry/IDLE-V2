@@ -13,3 +13,4 @@
  - [Прогрессия и баланс](PROGRESSION_BALANCE_REVIEW.md)
  - [UI / UX review Combat 2.0](UI_REVIEW_PR21.md)
  - [Профессия, каталог и экономика](CONTENT_ECONOMY_REVIEW.md)
+ - [Auth, Supabase и безопасность](AUTH_SECURITY_REVIEW.md)
