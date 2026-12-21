@@ -66,8 +66,8 @@ export function createGameApplication(options: { initialState?: WorldState; repo
       if (!actor.playerId.trim()) throw new Error("UNAUTHENTICATED");
       const definition = bundle.interactions.find((item) => item.id === interactionId);
       if (!definition) throw new Error("INTERACTION_NOT_PUBLISHED");
-      const node = await repository.readResourceNode(command.targetId);
-      if (!node || definition.targetKind !== node.kind) throw new Error("TARGET_NOT_SUPPORTED");
+      // The owning domain validates target kind and availability after checking the receipt.
+      // This preserves idempotent replay even if the target was later retired or removed.
       const capability = registry.get(definition.capabilityId);
       const input: GatherInput = command;
       if (!capability || !capability.descriptor.inputGuard(input)) throw new Error("INVALID_COMMAND");
