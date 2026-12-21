@@ -76,7 +76,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.ok(rejected && rejected.status === "rejected");
       assert.match(String(rejected.reason), /IDEMPOTENCY_KEY_REUSED/);
       const state = await repository.read();
-      assert.equal((state.nodes["node-key-a"]?.remaining === 1) + (state.nodes["node-key-b"]?.remaining === 1), 1);
+      assert.equal(Number(state.nodes["node-key-a"]?.remaining === 1) + Number(state.nodes["node-key-b"]?.remaining === 1), 1);
       assert.equal(state.inventories["same-player"]?.items["item.wood"], 1);
     });
 
