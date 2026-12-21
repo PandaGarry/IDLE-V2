@@ -73,6 +73,8 @@ The `WorldRepository` port is explicitly asynchronous: reads, commits and idempo
 
 **T3.4 bounded read models — VERIFIED.** Code/test commit `7f5491b357c643255da12738ef351434eca780ed`; PostgreSQL 19 GitHub Actions run [50865202349](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865202349). Strict typecheck, build and 32 tests passed. Tests prove gameplay interaction paths do not request a full-world snapshot and that targeted node/player-inventory projections return the expected data from a consistent database snapshot. Test files sharing the CI database are run serially.
 
+**T3.4 benchmark harness — IMPLEMENTED, NOT YET EXECUTED.** `apps/server/src/world-read-benchmark.ts` and `pnpm bench:world` use Node's built-in `node:perf_hooks`, avoiding another runtime dependency. The harness measures full-world diagnostic snapshots, targeted node reads, node+inventory projections and concurrent bounded gather transactions. It requires `BENCH_DATABASE_URL` to target an empty dedicated database ending in `_bench` or `-bench`, refuses non-empty game-state tables, uses unique fixture IDs, and cleans up only its own rows. Dataset sizes, sample counts and write concurrency are configurable; results include p50/p95/p99, throughput and runtime/database versions. The harness itself is typechecked/built with the workspace, but no performance result has been collected yet.
+
 Representative performance benchmarking remains NOT STARTED. Next measure bounded node reads, player-inventory projections and transaction throughput against explicitly defined dataset sizes/concurrency on a recorded environment. Do not treat CI-runner numbers as production capacity guarantees.
 
 ### Transactional migration runner
