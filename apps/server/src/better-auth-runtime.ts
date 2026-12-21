@@ -12,6 +12,7 @@ export type BetterAuthRuntimeOptions = Readonly<{
   schemaName?: string;
   maxConnections?: number;
   useSecureCookies?: boolean;
+  onPoolError: (error: Error) => void;
 }>;
 
 function validateOptions(options: BetterAuthRuntimeOptions): {
@@ -25,13 +26,20 @@ function validateOptions(options: BetterAuthRuntimeOptions): {
   if (!options.connectionString.trim()) throw new Error("MISSING_AUTH_DATABASE_URL");
   if (options.secret.length < 32) throw new Error("BETTER_AUTH_SECRET_TOO_SHORT");
   const baseURL = new URL(options.baseURL);
-  if (baseURL.protocol !== "https:" && baseURL.hostname !== "localhost" && baseURL.hostname !== "127.0.0.1") {
+  if (baseURL.username || baseURL.password) throw new Error("INVALID_BETTER_AUTH_BASE_URL");
+  const isLocalBase = ["localhost", "127.0.0.1", "[::1]"].includes(baseURL.hostname);
+  if (baseURL.protocol !== "https:" && !isLocalBase) {
     throw new Error("BETTER_AUTH_BASE_URL_MUST_USE_HTTPS");
   }
+  const useSecureCookies = options.useSecureCookies ?? true;
+  if (!useSecureCookies && !isLocalBase) throw new Error("INSECURE_AUTH_COOKIES_NOT_ALLOWED");
   if (options.trustedOrigins.length === 0) throw new Error("BETTER_AUTH_TRUSTED_ORIGINS_REQUIRED");
   for (const origin of options.trustedOrigins) {
     const parsed = new URL(origin);
-    if (parsed.origin !== origin || (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1")) {
+    const isLocalOrigin = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    if (parsed.origin !== origin ||
+        (parsed.protocol !== "https:" && !isLocalOrigin) ||
+        (!isLocalBase && isLocalOrigin)) {
       throw new Error("INVALID_BETTER_AUTH_TRUSTED_ORIGIN");
     }
   }
@@ -46,6 +54,7 @@ export async function startBetterAuthRuntime(options: BetterAuthRuntimeOptions) 
   const { schemaName, maxConnections } = validateOptions(options);
 
   const schemaPool = new Pool({ connectionString: options.connectionString, max: 1 });
+  schemaPool.on("error", options.onPoolError);
   try {
     await schemaPool.query(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`);
   } finally {
@@ -58,6 +67,7 @@ export async function startBetterAuthRuntime(options: BetterAuthRuntimeOptions) 
     options: `-c search_path=${schemaName}`,
     application_name: "idle-v2-better-auth",
   });
+  pool.on("error", options.onPoolError);
 
   try {
     const auth = betterAuth({
