@@ -218,6 +218,37 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(receipts.rows[0]?.count, 0);
     });
 
+    await t.test("terminating a backend mid-transaction rolls back and the pool reconnects", async () => {
+      await reset([{ id: "node-connection-drop", kind: "tree", remaining: 2, version: 1 }]);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(
+          "UPDATE world_resource_node SET remaining = remaining - 1, version = version + 1 WHERE id = $1 AND version = 1",
+          ["node-connection-drop"],
+        );
+        const pidResult = await client.query("SELECT pg_backend_pid() AS pid");
+        const backendPid = Number(pidResult.rows[0]?.pid);
+        assert.ok(Number.isInteger(backendPid) && backendPid > 0);
+        const terminated = await pool.query("SELECT pg_terminate_backend($1) AS terminated", [backendPid]);
+        assert.equal(terminated.rows[0]?.terminated, true);
+        await assert.rejects(client.query("SELECT 1"));
+      } finally {
+        client.release(new Error("integration test terminated the PostgreSQL backend"));
+      }
+      const recovered = await pool.query("SELECT 1 AS value");
+      assert.equal(recovered.rows[0]?.value, 1);
+      const state = await repository.read();
+      assert.equal(state.nodes["node-connection-drop"]?.remaining, 2);
+      assert.equal(state.nodes["node-connection-drop"]?.version, 1);
+      assert.equal(state.inventories["player-a"], undefined);
+      const receipts = await pool.query(
+        "SELECT count(*)::int AS count FROM world_idempotency_receipt WHERE target_id = $1",
+        ["node-connection-drop"],
+      );
+      assert.equal(receipts.rows[0]?.count, 0);
+    });
+
     await t.test("a retry after a committed but lost response replays the durable receipt", async () => {
       await reset([{ id: "node-lost-response", kind: "tree", remaining: 2, version: 1 }]);
       const request = command("player-a", "node-lost-response", "lost-response");
