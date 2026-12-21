@@ -44,6 +44,9 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
     let closePromise: Promise<void> | undefined;
     return Object.freeze({
       address,
+      resolvePlayerId(accountId: string): Promise<string | undefined> {
+        return postgres.characters.resolvePlayerId(accountId);
+      },
       async health(): Promise<boolean> {
         try {
           return await healthCheck();
