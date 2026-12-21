@@ -102,3 +102,27 @@ IDLE-Test содержит более поздние решения: 4 стол�
 
 ## CMS integration decision
 The target CMS major is Payload 4.x with PostgreSQL, as recorded in docs/architecture/CMS_DECISION.md. Start with an isolated beta POC; public production authoring/publishing requires stable Payload 4 and successful CMS-01..18/security gates. Payload 3 and Strapi 5 are fallback candidates only if defined hard gates fail. The game runtime consumes immutable, validated, versioned bundles and never depends on CMS availability.
+
+
+## Gameplay architecture boundaries — 2026-12-21
+
+The Game Design Bible defines one character and one world shared by Idle and active Online RPG play. This creates the following technical boundaries:
+
+- **Game domain:** pure rules for character progression, inventory, gathering, crafting, combat resolution, rewards and world-state transitions. It must not depend on React, Zustand, browser APIs, CMS SDKs or database clients.
+- **Activity planner:** stores player-authorized idle assignments, their inputs, location, limits and completion policy. It does not make narrative choices or autonomously enter unknown/high-risk content.
+- **Simulation runtime:** evaluates elapsed time against an explicit snapshot, content version, clock and deterministic RNG. It returns a new snapshot plus an auditable report; it must be bounded and idempotent at the persistence boundary.
+- **Active session orchestration:** coordinates exploration, combat, quests and cooperative actions. Important actions are explicit commands validated by authoritative domain/backend rules.
+- **World state service:** owns shared mutable regional/settlement state, event history, collective projects and conflict resolution. The CMS is not the world simulation.
+- **Content pipeline:** Payload authors definitions and narrative data; a validator/compiler publishes immutable versioned bundles. Runtime consumes bundles without depending on CMS uptime.
+- **Persistence:** personal character state and shared world state have distinct ownership and consistency rules. Never treat a local client save as authority for shared economy or multiplayer outcomes.
+
+### Idle/Active fairness requirements
+
+1. Offline progression must not mint unlimited resources or bypass scarce/high-risk sources.
+2. Active play must offer meaningful decisions and exclusive categories of experience, not merely a faster timer.
+3. Idle assignments are prepared and bounded; they cannot complete quests, boss encounters, unknown exploration or group content.
+4. Both modes share the same inventory, skills and economic rules; there are no parallel currencies or duplicate progression tracks.
+5. Returning after a long absence must use capped catch-up and transparent reporting, not a punitive backlog.
+6. Server-authoritative validation is required before any shared-market, world-state or multiplayer mutation.
+
+These are architecture constraints derived from the proposed gameplay design. Exact limits, protocols and persistence schema remain OPEN until their system contracts are designed. No runtime implementation is implied by this section.
