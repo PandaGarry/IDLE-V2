@@ -5,6 +5,7 @@ const handleQuestAccept: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["questId"]);
   const questId = typeof payload.questId === "string" ? payload.questId : "";
   const definition = bundle.quests.filter(function(quest) { return quest.id === questId; })[0];
   if (!definition) throw fail("Unknown quest.", nkruntime.Codes.NOT_FOUND);
