@@ -91,21 +91,33 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 ## T3 — надёжность authoritative world state
 
-**T3.1 — VERIFIED (in-memory proof only).** Domain/repository semantics cover per-node versions, inventory versions, idempotency receipts and atomic in-memory commits. This does not prove database durability or multi-process concurrency.
+**T3.1 — VERIFIED (in-memory proof only).** Domain/repository semantics cover per-node versions, inventory versions, idempotency receipts and atomic in-memory commits. This is not evidence of database durability or multi-process concurrency.
 
-**T3.2 async-port sub-slice — VERIFIED.** The repository port and application/capability execution path now use explicit asynchronous contracts; the in-memory adapter conforms to Promise-based read, commit and receipt methods. The 11 proof tests are async and passed with strict TypeScript typecheck and build on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779`. GitHub Actions run: [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359). This verifies the async boundary and in-memory adapter only — it does not verify PostgreSQL, process concurrency or durability.
+**T3.2 async repository port — VERIFIED.** Reads, commits and receipt lookups use explicit Promise-based contracts. Application interaction discovery/execution and capability execution await repository operations. Strict typecheck, build and 11 domain/application tests passed on commit `7e36d29cdef241606bcba0d2ed9ba903b538b779` (run [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359)).
 
-**T3.2 — PostgreSQL repository proof — VERIFIED (bounded proof scope).** Added pinned `pg@8.23.1` and `@types/pg@8.23.1`, generated the pnpm lockfile through pnpm 10.26.1, added the PostgreSQL schema and implemented `PostgresWorldRepository`. The initial baseline passed on PostgreSQL 17; the target PostgreSQL 19 revalidation has also passed. The adapter uses one checked-out Client per transaction, conditional per-node updates, atomic inventory aggregate/item updates, durable idempotency receipts, unique-key conflict rollback, and a consistent read-only REPEATABLE READ snapshot. Repository implementation commit: `762c44632680895cebe063eb403ecd90b63193c0`. PostgreSQL 19 verification workflow commit: `a860bbd68f1853c5b961158d9efc183c6fcad550`. GitHub Actions: [50862142842](https://github.com/PandaGarry/IDLE-V2/actions/runs/50862142842). PostgreSQL 19.0, strict typecheck, build and 20 tests passed (11 domain/application tests + 8 PostgreSQL integration cases; Node test runner reports 20 including the suite container). The final run has no concurrent-client query deprecation warning.
+**T3.2 PostgreSQL adapter and migration runner — VERIFIED (bounded proof scope).**
+- Pinned `pg@8.23.1` and `@types/pg@8.23.1`; pnpm lockfile generated and committed.
+- PostgreSQL schema covers resource nodes, player inventory aggregates/items and idempotency receipts with safe-integer constraints.
+- `PostgresWorldRepository` uses one checked-out Client per write transaction, conditional per-node updates, atomic inventory aggregate/item updates and durable receipts. Read snapshots use sequential queries in one read-only REPEATABLE READ transaction.
+- `applyMigrations` uses a PostgreSQL advisory lock, a checksum ledger and a transaction per migration; migration SQL and its ledger row commit or roll back together.
+- Concurrent migration runners, checksum drift and failed-migration rollback are tested.
+- CI uses PostgreSQL 19.0. Initial baseline also passed on PostgreSQL 17.
+- Final verified code commit: `98771edb512f37804080207a20bc8d14de42d850`; GitHub Actions run [50863158123](https://github.com/PandaGarry/IDLE-V2/actions/runs/50863158123).
+- Strict TypeScript typecheck, build and **27 tests passed, 0 failed, 0 skipped** (11 domain/application tests, 15 PostgreSQL integration subtests and the suite container). No node-postgres concurrent-client query warning or uncaught asynchronous activity remained.
 
-PostgreSQL cases cover independent-node concurrency, concurrent writes to one player's inventory, conflicting reuse of one idempotency key, last-resource contention, identical concurrent retries, forced mid-transaction failure/rollback, repository-and-pool recreation with durable receipt replay, and retry after simulated response loss following commit.
+**T3.3 — Failure and recovery — IMPLEMENTING; core recovery sub-slice VERIFIED.** The PostgreSQL 19 run above covers:
+- Two different nodes commit concurrently; concurrent increments to one player's inventory do not lose updates.
+- Concurrent identical requests grant once; reuse of one key for different commands rolls back the losing transaction; last-resource contention has exactly one winner.
+- Forced mid-transaction failure rolls back resource, inventory and receipt changes.
+- A child process commits and exits; a fresh process retries and replays the durable receipt without a second grant.
+- A child process exits ungracefully with an open transaction after a resource update; PostgreSQL rolls the uncommitted update back.
+- A dropped client connection and explicit backend termination roll back open transactions; the pool obtains a healthy connection again.
+- A retry after simulated response loss following commit replays the durable receipt.
+- Migration concurrency, checksum mismatch and failed migration rollback are covered.
 
-**Proof boundary:** the bounded adapter proof is verified on PostgreSQL 19. This is not production deployment approval. The `read()` method still returns a full world snapshot and is proof/debug oriented; before large-world production use it must be replaced or supplemented by bounded aggregate reads/read models. Production server bootstrap/pool lifecycle, migration runner/version table, failover and representative load benchmark remain open.
+Remaining T3.3 work: wire safe database startup/migration sequencing and pool shutdown into the server composition; define handling for ambiguous commit acknowledgement at the transport boundary; verify operational recovery objectives and database failover. These are not production deployment approvals.
 
-**T3.3 — Failure and recovery — IMPLEMENTING.** Process and connection recovery proof is VERIFIED on PostgreSQL 19.0: code/test commit `98771edb512f37804080207a20bc8d14de42d850`, GitHub Actions run [50863158123](https://github.com/PandaGarry/IDLE-V2/actions/runs/50863158123). The run passed 27 tests. Coverage includes a real child-process commit followed by a fresh-process retry; abrupt process exit with an open transaction; forced PostgreSQL backend termination mid-transaction; pool reconnection and successful follow-up command; and simulated response loss after commit with durable receipt replay.
-
-A transactional migration runner now exists at `packages/world-domain/src/migrations.ts`. It serializes runners with a PostgreSQL advisory lock, stores SHA-256 checksums in `idle_schema_migrations`, rejects checksum drift, and applies each migration plus its ledger row atomically. PostgreSQL tests prove concurrent runners apply a migration once, changed SQL under an applied ID is rejected, and failed SQL rolls back without advancing the ledger.
-
-Remaining T3.3 work: wire the migration runner into an explicit production startup path, define pool ownership/health/shutdown and configuration validation, test interrupted migration/restart behavior, and exercise ambiguous commit acknowledgement with a real connection cut at the commit boundary. This does not yet prove host/kernel crash recovery, physical storage failure, database failover or production recovery objectives.
+**Proof boundary:** this is a bounded PostgreSQL 19.0 integration proof, not production readiness. Host/kernel or storage failure, production failover, multi-host deployment, authenticated API integration and representative load/performance remain unverified. The current full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
 **T3.4–T3.5 remain blocked** until invariant/performance and authenticated API gates are completed. Do not expand gameplay scope while these foundation gates are open.
 
