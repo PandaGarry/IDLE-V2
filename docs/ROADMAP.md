@@ -84,137 +84,87 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 ### Критерий готовности игрового блока
 Блок считается реализованным только когда определены его domain ownership и контракты, есть рабочий пользовательский сценарий, persistence/ошибки/повторы обработаны, данные валидируются, тесты проходят на актуальном commit, а документация отражает фактический статус. DESIGN/APPROVED, CODED, TESTED и VERIFIED — разные статусы.
 
-## Reuse-first engine and framework evaluation
+## Greenfield game stack proof — Nakama + Godot + CMS
 
-**Статус: PARTIAL DECISION — Colyseus selected for an isolated realtime integration proof; persistent core replacement and production adoption are not approved.**
+**Статус: IN PROGRESS — Nakama selected for full isolated proof, not yet accepted as final production foundation.** This replaces the earlier narrow Colyseus evaluation, which was based on the existing Fastify core. The owner explicitly requested a clean-sheet comparison; Colyseus is not part of this proof.
 
-The project must not assume that every platform/game-runtime primitive needs to be implemented from scratch. Before expanding the custom runtime, evaluate mature open-source engines and game-backend frameworks against the actual IDLE-RPG requirements. Reuse is preferred when it reduces proven engineering scope without surrendering domain ownership, data portability, security, or long-term maintainability.
+### Architecture being tested
 
-### Separate the categories
-- A client/game engine (rendering, scenes, input, animation, audio, UI) is not the same thing as an authoritative game backend.
-- A multiplayer/backend framework (sessions, rooms, realtime state sync, matchmaking, presence, social features) is not automatically a replacement for our domain model, economy, inventory, progression, content pipeline, or persistence guarantees.
-- A general-purpose ECS/runtime library is not automatically a complete game engine or persistent-world architecture.
-- CMS/content authoring and publishing remain separate from runtime execution.
+- **Godot 4.8:** client engine — scenes, visuals, camera, input, animation, audio and UI. No trusted rewards, inventory changes or combat calculations on the client.
+- **Nakama 3.43.0:** game backend — sessions, server-authoritative TypeScript runtime, RPC, persistence, realtime capabilities and game feature modules.
+- **CockroachDB 25.4.24:** Nakama datastore. Local Compose is a single-node insecure development cluster only. Production requires secure multi-node topology, backup/restore and operational testing.
+- **Payload 4.0.0-beta.15:** first CMS authoring/publish candidate, with Strapi 5 Community still required as the equal-scope comparator.
+- **PostgreSQL 17.12:** isolated CMS database; no shared tables or direct gameplay access.
+- **Shared content contract:** one JSON Schema and compiler for CMS exports, Nakama runtime validation and Godot projections.
 
-### Initial candidates for evidence-based comparison
-- **Nakama** — evaluate as a game backend for identity/session integration, authoritative logic, realtime/social services, storage and operational model. Verify exact current edition/license and whether its persistence/runtime boundaries fit our existing PostgreSQL/domain architecture.
-- **Colyseus** — evaluate for TypeScript/Node authoritative realtime rooms, state synchronization, matchmaking and reconnection. It may be a focused realtime layer, not necessarily the persistent idle-world core.
-- **Godot** — evaluate only if a native/2D/3D scene-based client is justified. It is a full client engine, not a drop-in replacement for the server-authoritative domain backend.
-- **Phaser** — evaluate for a browser-first 2D presentation/game client if canvas rendering, scenes, input and animation exceed what a conventional React interface should own.
-- **Bevy** — retain as an exploratory option only if a Rust/ECS-heavy simulation or native client becomes a concrete requirement; adopting it would introduce a substantial language/runtime boundary.
-- **Existing IDLE-V2 core** — retain as the baseline comparator; it already contains bounded proofs for authoritative PostgreSQL transactions, idempotency, account/character integration and deterministic content compilation.
+CMS publication is out of the gameplay hot path: CMS validates and hashes a bundle, calls a server-to-server Nakama RPC, Nakama stores an immutable bundle and active pointer, and Godot reads the active content projection from Nakama. The game remains operational when CMS is unavailable after a successful publish.
 
-### Preliminary technical findings — 2026-12-22 (STATIC REVIEW; no adoption approved)
+### Why the database split is intentional
 
-#### Godot as the presentation/game client
+Heroic Labs' current install guidance treats CockroachDB as the supported production database family for Nakama and describes PostgreSQL as development-only. The Nakama proof therefore uses CockroachDB. Payload uses PostgreSQL through its supported Postgres adapter. These are separate persistence boundaries, not two databases for the same game state.
 
-Official Godot 4.5 documentation confirms a full cross-platform 2D/3D engine under the MIT license. It provides scene-based authoring, rendering, input, animation, audio and export workflows. It is technically capable of implementing a 2D client, an isometric/2.5D presentation (2D gameplay and sprites combined with 3D environments/camera, or a fully 3D scene presented with constrained perspective), and a fully 3D client. “2.5D” is a design/rendering arrangement, not a separate engine limitation.
+### Extensible feature architecture
 
-Relevant official references checked 2026-12-22:
-- Godot 4.5 introduction and platform scope: https://docs.godotengine.org/en/4.5/about/introduction.html
-- Godot renderers and platform support: https://docs.godotengine.org/en/4.5/about/list_of_features.html and https://docs.godotengine.org/en/4.5/tutorials/rendering/renderers.html
-- Web export and mobile caveats: https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_web.html
-- Headless server/export and resource stripping: https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_dedicated_servers.html
-- Command-line execution and CI export: https://docs.godotengine.org/en/4.5/tutorials/editor/command_line_tutorial.html
-- License and third-party notices: https://docs.godotengine.org/en/4.5/about/complying_with_licenses.html
+A new mechanic must be added as a feature module, not as scattered per-client/per-CMS special cases:
+1. Content schema: stable IDs, bounded authorable parameters, relationship validation and version compatibility.
+2. Server feature: domain rules and state transitions, registered command handlers, persistence ownership and error semantics.
+3. Application command: common envelope, authenticated identity resolution, idempotency and authoritative result.
+4. Godot presentation: scene/view model and transport call; the client renders server results.
+5. Tests: domain cases, persistence/concurrency, forged payloads, retry/reconnect and a Godot flow.
 
-Important constraints:
-- Forward+ is the feature-rich desktop renderer; Mobile targets mobile/desktop; Compatibility is the broadest low-end/web-oriented option. Renderer choice is a product/platform decision and must be tested on actual target devices.
-- Godot Web export uses WebAssembly and has material CPU/GPU/loading constraints on mobile browsers; native Android/iOS builds are expected to perform significantly better than Web exports. The 4.5 renderer matrix also documents that Forward+ is not supported for Web. If browser access is a hard launch requirement, a representative Web build is an early gate, not a late packaging task.
-- iOS users cannot run the native Godot editor according to the system requirements. A phone-only authoring workflow is therefore not a realistic substitute for a desktop editor; source changes can still be reviewed through GitHub, but scene inspection and visual QA need a real Godot runtime/editor environment.
-- Headless Godot is useful for automated import, validation, tests and dedicated-server exports. It does not prove visual correctness, frame pacing, touch ergonomics or GPU behavior.
-- MIT applies to Godot engine code; every imported model, texture, font, sound, plugin and other third-party asset retains its own license/provenance obligations.
+The first playable slice is expanding from gather-only into travel/exploration, gathering several resources, inventory/stack limits, crafting, quest objectives/rewards, turn-based PvE combat, consumables and XP progression. The fixture is test data, not approved Ethelia canon.
 
-#### Godot integration boundary proposed for IDLE-V2
+### Repository implementation status (2026-12-22)
 
-Godot should be evaluated as a replaceable client/presentation layer, not as the owner of authoritative player/world state. It should consume versioned API contracts and published immutable content bundles. The existing TypeScript/PostgreSQL game domain remains the authority for account identity, the one-character-per-account rule, inventory/economy/progression, transactions, idempotency, world state and future offline settlement.
+Branch: `experiment/nakama-godot-cms`. Existing core, audit branch, Draft PR and `main` remain untouched.
 
-Proposed direction if the proof passes:
-- Godot owns scenes, cameras, input, animation, audiovisual presentation, client-side navigation and presentation-only state.
-- The server owns all valuable state and validates every command; the client sends intent, never authoritative rewards, inventory totals, character identity or final combat/economy outcomes.
-- Keep a transport adapter between Godot and the existing HTTP/API boundary. Do not let GDScript/C# scenes issue SQL or duplicate domain rules.
-- Define a stable API/content contract independent of the client engine so a browser UI, Godot client or future client can coexist without duplicating game logic.
-- Use CMS-produced immutable content bundles as the data source for world/entity presentation. CMS remains authoring/control plane; it is not queried per frame or used as a gameplay server.
-- Avoid moving the existing TypeScript domain into Godot merely because Godot can run headless. That would create a second authoritative implementation and weaken the current verified transaction/auth boundary.
+Implemented in repository:
+- Docker Compose for Nakama + CockroachDB + Payload + separate PostgreSQL.
+- Pinned Nakama runtime base image and TypeScript runtime build; official Nakama common definitions.
+- Runtime RPCs: content publication (server-to-server only), bootstrap/content projection, character creation and content-driven resource gathering.
+- Immutable content bundle storage by SHA-256 and active-version pointer; world state keyed by content hash.
+- Shared JSON Schema for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
+- Shared content compiler for schema/reference checks, stable canonicalization and SHA-256.
+- Test content fixture: two locations, three resource nodes, four items, one recipe, one quest and one enemy.
+- Five passing content compiler tests in CI (fixture compile, stable hash, duplicate ID, dangling reference and out-of-range value).
+- Payload authoring collection and authenticated publish endpoint; local CMS service runs in development mode so Postgres schema push is isolated to the disposable test database.
+- Godot client scaffold and PowerShell installer for Heroic Labs SDK 3.4.0.
 
-#### 2D / 2.5D / 3D decision
+Not yet verified:
+- Successful Nakama + CockroachDB startup/migrations and runtime RPC calls.
+- Successful Payload runtime startup, first-admin flow and CMS publish endpoint against a live Nakama server.
+- Godot SDK import, client login/RPC, scene rendering and reconnect.
+- End-to-end persistence, idempotency, concurrency and forged-payload tests.
+- Travel, crafting, quests, combat and consumable gameplay handlers are defined in the shared content model but are not yet implemented as complete playable features.
+- Strapi 5 comparator is not yet wired into Compose.
 
-Godot can support all three directions, but choosing 3D is not automatically a productivity saving. 3D introduces asset production, rigging, animation, camera, lighting, collision/navigation, optimization and device-compatibility work. 2.5D can provide depth and spatial presentation while constraining camera, movement and art scope. A browser-first UI and a native Godot client are not mutually exclusive if both consume the same server contracts, but they are two presentation surfaces with ongoing QA cost.
+### Current CI evidence and next gates
 
-No visual style, camera model, movement model, target renderer, platform priority or 3D scope is approved by this technical evaluation. Those are game/product decisions and should be derived from the Game Design Bible and the intended first playable slice rather than selected because an engine supports them.
+- Compose configuration validation: PASS.
+- Nakama runtime TypeScript compilation: PASS in run 50910542320.
+- Content compiler tests: 5/5 PASS in run 50910542320.
+- Nakama runtime image build: PASS in run 50910542320.
+- Stack startup was blocked by Payload's JSON Schema dereferencing of nested `$defs`; the CMS field now uses the shared publish-time compiler instead. A new CI run is in progress.
+- No complete service startup or E2E pass is claimed yet.
 
-#### Backend candidates — fit against the current proof
+Next bounded gates:
+1. Green Compose startup and health for CockroachDB, Nakama, Payload and CMS PostgreSQL.
+2. Automated CMS first-admin → create fixture → publish → Nakama bootstrap → create character → gather → duplicate retry → relogin/persistence smoke.
+3. Godot SDK import/headless validation, then actual local visual/input testing on the owner's PC.
+4. Implement and test travel, crafting, quests, combat, consumables and progression as registered server feature modules.
+5. Add Strapi 5 with the same bundle schema, fixtures, publish contract and acceptance tests; compare authoring UX, schema integrity, versioning, publishing and operations.
+6. Only after the same scenarios pass, compare the full Nakama stack with the existing verified baseline and decide whether to migrate.
 
-- **Nakama** is a broader game backend with identity/social/storage/realtime capabilities and custom server logic in TypeScript/JavaScript, Go and Lua. Its authoritative multiplayer mode validates and broadcasts gameplay through server runtime code and fixed-tick matches. This is valuable if we need its integrated social/realtime ecosystem, but adopting it would require proving that existing Better Auth/account ownership, PostgreSQL transaction semantics, idempotency receipts, content bundles and current domain contracts can be retained or cleanly adapted. It is not a reason to discard the existing domain core. Official references: https://heroiclabs.com/docs/nakama/getting-started/ ; https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/ ; https://heroiclabs.com/docs/nakama/server-framework/introduction/ .
-- **Colyseus** is a focused Node.js/TypeScript authoritative realtime framework. Server-owned room state is mutated on the server and synchronized to clients; its room model is naturally suited to bounded live sessions, lobbies and shared realtime interactions. Rooms are ephemeral by default and persistent data must be stored separately. Its current Godot SDK is marked Alpha in the official platform matrix; this is a maturity risk for a production Godot client integration. Colyseus should therefore be tested only if the game slice requires live shared state/rooms, not inserted into the persistent idle core pre-emptively. Official references: https://docs.colyseus.io/ ; https://docs.colyseus.io/state ; https://docs.colyseus.io/faq ; https://colyseus.io/framework/ .
-- **Existing IDLE-V2 core** already has bounded proofs for PostgreSQL authoritative transactions, idempotency, account/character ownership and content compilation. Those guarantees are directly aligned with persistent idle-world requirements. Any candidate must pass the same baseline acceptance scenarios; feature count or vendor benchmarks are not a substitute.
+### Acceptance / safety rules
 
-#### Recommended evaluation sequence (not an adoption decision)
-
-1. Keep the current TypeScript/PostgreSQL core as the authoritative baseline. Do not migrate or remove verified code.
-2. First build a thin Godot client proof that logs in through the existing auth boundary, loads the server-resolved single character, reads a world/content projection and submits one existing authoritative interaction. Verify that a modified client cannot select another character or invent a reward.
-3. Build one representative scene with the intended camera and art direction. Compare a 2D/2.5D slice and a small 3D slice only if both are credible options; record asset effort, frame behavior, input/touch behavior, load time and actual target-device compatibility.
-4. Run the same proof in the intended browser/native targets. For browser, test Compatibility renderer and real mobile browsers early; for mobile native, test exported Android/iOS builds on actual devices.
-5. Evaluate Nakama and Colyseus separately against the existing baseline only for requirements not already met. Use the same account/character, authoritative command, duplicate retry, concurrent action, persistence/reload and deterministic-fixture scenarios. Add a realtime-room scenario only if the gameplay slice requires it.
-6. Make a decision only after the proof reports implementation effort, operational cost, compatibility, data portability, security and exit path. No benchmark or feature comparison alone authorizes replacement.
-
-**Current assessment:** Godot is the preferred candidate for the presentation client; Colyseus is selected for an isolated realtime integration proof only; the existing TypeScript/Fastify/PostgreSQL Game Core remains authoritative. Nakama is not selected for this iteration because of its production database and identity-boundary mismatch with the current foundation. No runtime integration, local installation, benchmark or visual QA has yet been completed.
-
-### Backend framework decision — Colyseus selected for isolated proof (2026-12-22)
-
-**Decision:** use Colyseus as the preferred additional realtime framework for the next isolated integration experiment. Do not replace the existing TypeScript/Fastify/PostgreSQL Game Core. Nakama is not selected for this iteration.
-
-Reasoning:
-- The existing IDLE-V2 core already provides the persistent authoritative boundary, PostgreSQL transactions, idempotency, account/character integration and Better Auth POC. A replacement must provide a material benefit over these verified slices, not just a larger feature catalogue.
-- Colyseus is TypeScript/Node.js-native and its current documentation describes PostgreSQL integration through Drizzle. Its rooms are ephemeral by default and durable state must be stored separately. This fits a narrow realtime/session role while the existing Game Core remains the sole owner of persistent game state.
-- Nakama is a more comprehensive game backend, but current Heroic Labs documentation identifies CockroachDB as its canonical/required production database and PostgreSQL as unofficial for development environments. It also brings a separate account/session model. That is an avoidable database and identity boundary for the current PostgreSQL-first architecture.
-- Colyseus Godot SDK is currently marked beta by its official documentation. Treat this as a proof risk, not as a production-ready guarantee. Verify exact SDK version, Godot compatibility and reconnect behavior. A thin native WebSocket transport adapter is a fallback only if the SDK blocks the proof.
-- Colyseus is not a persistent idle-world engine. If the first actual gameplay slice does not require live rooms, remove it from the final stack rather than keeping an unnecessary service.
-
-Authoritative ownership for the experiment:
-- Existing Game Core + Fastify: identity boundary, domain rules, validated commands and authoritative outcomes.
-- Existing PostgreSQL repositories: only durable player/world state.
-- Colyseus: ephemeral live-room coordination and state projection only; no independent character, inventory, economy, reward or save ownership.
-- Godot: client presentation and input; no authoritative game rules.
-- Payload 4 beta: isolated authoring/export POC only, subject to the existing Payload 4 vs Strapi 5 same-scope CMS comparison.
-- Existing content compiler: validation, canonicalization, content hash/version and immutable bundle contract.
-
-The Nakama decision can be reopened only if a later requirement makes its integrated social/game-backend capabilities materially valuable and a bounded proof demonstrates a supportable production database path, identity mapping, data ownership and migration/exit strategy.
-
-### Isolated integration branch and first vertical proof
-
-Create a separate branch from the current documented working-branch HEAD: `experiment/platform-integration`. Keep all integration dependencies, service configuration, Godot client files, CMS POC wiring and test fixtures isolated from the existing foundation branch. Do not merge the experiment or change main without explicit owner approval.
-
-The first local proof is deliberately bounded:
-1. Reproducible local infrastructure via Docker Compose for PostgreSQL and the selected service(s), with separate databases/schemas and no production credentials or player data.
-2. Existing Fastify/Game Core starts against PostgreSQL, applies its existing migrations and exposes its current authenticated proof routes.
-3. Godot 4.x opens a representative minimal scene, connects to the existing API and displays the server-resolved single character plus a content-driven world/location projection.
-4. Payload 4 beta and Strapi 5 Community use the same bounded CMS model/fixtures/acceptance matrix already defined in CMS_POC_PLAN; the selected CMS exports through the existing compiler to a versioned immutable test bundle. No CMS request is made in a gameplay tick.
-5. Colyseus starts as a separate TypeScript service. A verified identity/session bridge is required before room access. The room may expose ephemeral presence/session state and a server-owned projection; valuable commands still execute through the Game Core.
-6. Demonstrate one end-to-end interaction: Godot intent → authenticated server validation → existing domain command → PostgreSQL transaction/idempotency receipt → updated projection in Godot. Add a live-room join/reconnect check only after identity is safely resolved.
-7. Negative cases: forged client account/player/character IDs, forged reward/state, duplicate command retry, room/server restart, CMS unavailable after bundle publication and Colyseus unavailable without loss of durable player state.
-
-Acceptance and evidence:
-- Freeze exact Node/pnpm/PostgreSQL/Godot/CMS/Colyseus versions and record OS/Docker versions.
-- Provide a single documented local startup sequence, environment example with placeholders only, readiness checks and safe reset limited to the isolated test databases/volumes.
-- Run focused server tests, CMS acceptance cases and Godot headless import/validation; visual scene, input and frame behavior require owner-run visual QA on the local PC.
-- Record test commands, commit SHA, CI run links, logs, pass/fail/blocked status and known limitations. Do not claim runtime verification until actually run.
-- No production auth, deployment, monetization, offline progression, full combat, world-scale simulation or performance/scalability claims are part of this first proof.
-
-### Mandatory evaluation criteria
-1. Functional fit against approved gameplay: persistent shared world, Idle progression, occasional active interaction, one character per account for launch, future extensibility, authoritative state and content-driven world.
-2. Ownership and portability: PostgreSQL/data export, migration strategy, ability to retain our domain contracts and avoid vendor-specific game rules.
-3. Integration cost: TypeScript compatibility, current package/workspace layout, CMS content compiler, authentication boundary, deployment and observability.
-4. Correctness: transaction semantics, idempotency, concurrency, offline/time simulation, deterministic tests, versioning and recovery.
-5. Scalability evidence: documented limits and realistic load tests for our workload; marketing claims are not acceptance evidence.
-6. Security and operations: patch cadence, vulnerability handling, deployment topology, backups, monitoring, upgrades and operational burden.
-7. License and governance: exact license of server/client/console/SDKs and transitive dependencies, contribution model, maintenance activity and release maturity.
-8. Exit cost: ability to replace the candidate without rewriting game-domain logic or losing player data.
-
-### Decision rule
-Do not replace the existing core merely because a framework has more features or benchmarks well in unrelated workloads. Adopt a candidate only when a bounded proof demonstrates a material net benefit, preserves the required domain invariants and data ownership, and passes the same acceptance scenarios as the current baseline. Prefer composing a focused framework around our domain core over replacing the domain core wholesale.
-
-No production dependency, architecture migration, or removal of existing proof code is authorized by this evaluation entry. The selected approach must be recorded here and in the Technical Stack Decision after comparison and proof.
+- All versions, environment variables and startup/reset instructions must be reproducible. No credentials in Git.
+- No game save, reward or progression is owned by CMS or Godot.
+- No CMS database query in gameplay; published content is immutable and locally available to Nakama.
+- Server-side commands are validated, idempotent and concurrency-tested. Client-supplied IDs and reward values are untrusted.
+- Content rollback switches an active pointer; it does not rewrite player saves.
+- CI headless checks are not visual QA. Actual Godot controls, layout, frame pacing and reconnect must be checked on desktop.
+- No production readiness, HA, load, security or performance claims from the single-node local proof.
+- No change to `main`, no merge and no replacement of the existing core without explicit owner approval.
 
 ## Этапы
 
