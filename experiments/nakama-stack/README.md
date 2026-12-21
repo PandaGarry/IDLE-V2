@@ -87,9 +87,10 @@ Then:
 2. Allow the editor to import the project and confirm the Nakama autoload is available.
 3. Run the main scene.
 4. Authenticate with a new test email and password of at least 8 characters.
-5. Create a character and gather from the berry resource node.
-6. Use **Обновить состояние** and verify the server returns the same inventory.
-7. Close the client, reopen it, authenticate again and verify persistence.
+5. Create a character. The client builds resource, travel, crafting, quest, encounter and consumable actions dynamically from the active content bundle.
+6. Try gathering berries/herbs/branches, accepting and completing the supply quest, crafting a tonic, travelling between the two locations, fighting the forest wolf and using the tonic.
+7. Use **Обновить состояние** and verify the server returns the same inventory, quest, combat and progression state.
+8. Close the client, reopen it, authenticate again and verify persistence.
 
 The client calls `game.bootstrap`, `player.create_character` and `world.gather`. It does not send account IDs, character IDs, item quantities, reward totals or inventory totals as trusted values.
 
@@ -103,7 +104,7 @@ The client calls `game.bootstrap`, `player.create_character` and `world.gather`.
 - `game.bootstrap` returns the active content version, hash, content projection, world node state and player projection.
 - `world.gather` resolves the item and quantity from the active bundle on the server, checks location/stack/node constraints, and uses conditional writes for retries.
 
-The fixture is test content, not approved Ethelia canon. The next gameplay feature modules will add travel, crafting, quests, combat, consumables and progression using the same contracts.
+The fixture is test content, not approved Ethelia canon. The current gameplay feature modules cover travel, gathering, crafting, quests, turn-based PvE combat, consumables and XP progression using the same command registry and content contracts.
 
 ## Stop and reset
 
