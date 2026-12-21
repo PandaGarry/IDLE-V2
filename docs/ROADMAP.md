@@ -391,7 +391,7 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 - [x] Found and fixed historical-snapshot replay behavior: idempotency receipts now store the command outcome, not a stale full-world snapshot.
 - [x] Made repository commit outcomes explicit: committed / duplicate / conflict.
 - [x] Added recovery of an identical concurrent request through its committed receipt.
-- [x] CI verified both new regression tests; 9 tests passed, 0 failed on the recorded code commit.
+- [x] Initial replay regression suite passed 9/9 tests; the expanded aggregate/idempotency suite subsequently passed 11/11 tests (see T3.1 verification record).
 - [x] Added regression tests for latest-state replay and simulated duplicate-commit race.
 - [x] Focused CI gate passed on code commit `8f400f8ca8bd6ee06ed70927e48af0265a609f26`: frozen install, typecheck, build, 9/9 tests. Evidence: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858097204
 - [x] Reviewed and refined aggregate ownership before PostgreSQL schema design: per-resource-node versions and per-player inventory versions; unrelated resource nodes no longer share a global optimistic-concurrency version.
@@ -399,6 +399,7 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 ### T3.1 — Domain and repository contract
 
 - [x] Define the first aggregate boundary: one resource node plus one player inventory mutation and one idempotency receipt are committed atomically. Per-node and per-player versions are explicit.
+- [x] Remove the global world version from the proof; unrelated resource nodes now have independent optimistic-concurrency versions.
 - [x] Define player-scoped idempotency keys, request identity binding and replay semantics; mismatched reuse is rejected. Receipt retention policy remains open for PostgreSQL design.
 - [x] Define target-local optimistic concurrency and explicit committed / duplicate / conflict outcomes. Bounded database retry policy remains for T3.2.
 - [x] Validate in-memory persisted snapshots at adapter construction: stable IDs, supported kinds, non-negative quantities and valid versions.
@@ -409,9 +410,10 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 
 ### T3.2 — PostgreSQL adapter
 
-- [ ] Select a maintained PostgreSQL driver after checking Node 22 support, security, license and maintenance.
-- [ ] Design minimal schema and constraints for world state, resource nodes, player inventory and idempotency receipts.
-- [ ] Implement atomic transactions for world version check, resource decrement, inventory increment and receipt insertion.
+- [x] Select node-postgres pg 8.23.1 + @types/pg 8.23.1 (MIT) for the isolated POC; official compatibility documentation includes Node 22. Dependency install and runtime integration remain pending.
+- [ ] Convert repository methods to async Promise-based contracts before implementing network-backed PostgreSQL persistence.
+- [ ] Design minimal schema and constraints for resource-node aggregates, player inventory aggregates/items and idempotency receipts.
+- [ ] Implement atomic transactions for target-node version check, resource decrement, player inventory increment and receipt insertion.
 - [ ] Define lock ordering and bounded retry for deadlocks/serialization failures.
 - [ ] Add PostgreSQL integration tests in CI using an isolated ephemeral database.
 - **Exit:** atomicity, rollback, duplicate replay, two-player operations and last-resource contention pass against real PostgreSQL.
