@@ -53,8 +53,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
   return Object.freeze({
     bundle,
     async discoverInteractions(targetId: string) {
-      const world = await repository.read();
-      const node = world.nodes[targetId];
+      const node = await repository.readResourceNode(targetId);
       if (!node || node.remaining < 1) return Object.freeze([]);
       return Object.freeze(bundle.interactions
         .filter((item) => item.targetKind === node.kind)
@@ -67,7 +66,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
       if (!actor.playerId.trim()) throw new Error("UNAUTHENTICATED");
       const definition = bundle.interactions.find((item) => item.id === interactionId);
       if (!definition) throw new Error("INTERACTION_NOT_PUBLISHED");
-      const node = (await repository.read()).nodes[command.targetId];
+      const node = await repository.readResourceNode(command.targetId);
       if (!node || definition.targetKind !== node.kind) throw new Error("TARGET_NOT_SUPPORTED");
       const capability = registry.get(definition.capabilityId);
       const input: GatherInput = command;
