@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { PostgresWorldRepository } from "../../../packages/world-domain/src/postgres-world-repository.js";
+import { applyMigrations } from "../../../packages/world-domain/src/migrations.js";
 import { gatherResource, type GatherCommand } from "../../../packages/world-domain/src/world.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -15,7 +16,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
     new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
     "utf8",
   );
-  await pool.query(migration);
+  await applyMigrations(pool, [{ id: "0001_world_state", sql: migration }]);
 
   async function reset(nodes: Array<{ id: string; kind: "tree" | "berry-bush"; remaining: number; version: number }>) {
     await pool.query("TRUNCATE world_idempotency_receipt, player_inventory_item, player_inventory, world_resource_node");
@@ -32,6 +33,45 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
   }
 
   try {
+    await t.test("concurrent migration runners apply one migration exactly once", async () => {
+      const migrationDefinition = {
+        id: "runner_concurrent",
+        sql: "CREATE TABLE idle_migration_concurrency_probe (id INTEGER PRIMARY KEY)",
+      } as const;
+      const results = await Promise.all([
+        applyMigrations(pool, [migrationDefinition]),
+        applyMigrations(pool, [migrationDefinition]),
+      ]);
+      assert.equal(results.flat().length, 1);
+      const table = await pool.query("SELECT to_regclass('idle_migration_concurrency_probe') AS name");
+      assert.equal(table.rows[0]?.name, "idle_migration_concurrency_probe");
+    });
+
+    await t.test("migration checksum drift is rejected", async () => {
+      await assert.rejects(
+        applyMigrations(pool, [{
+          id: "runner_concurrent",
+          sql: "CREATE TABLE idle_migration_concurrency_probe (id BIGINT PRIMARY KEY)",
+        }]),
+        /MIGRATION_CHECKSUM_MISMATCH:runner_concurrent/,
+      );
+    });
+
+    await t.test("failed migration rolls back SQL and does not advance the ledger", async () => {
+      await assert.rejects(
+        applyMigrations(pool, [{
+          id: "runner_rollback",
+          sql: "CREATE TABLE idle_migration_should_rollback (id INTEGER); SELECT 1 / 0",
+        }]),
+      );
+      const result = await pool.query(
+        "SELECT to_regclass('idle_migration_should_rollback') AS table_name, count(*)::int AS ledger_count FROM idle_schema_migrations WHERE migration_id = $1",
+        ["runner_rollback"],
+      );
+      assert.equal(result.rows[0]?.table_name, null);
+      assert.equal(result.rows[0]?.ledger_count, 0);
+    });
+
     await t.test("independent resource nodes commit concurrently", async () => {
       await reset([
         { id: "node-a", kind: "tree", remaining: 2, version: 1 },
