@@ -28,7 +28,7 @@ func _run() -> void:
         return
 
     var client: NakamaClient = Nakama.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
-    var session: NakamaSession = await client.authenticate_email_async(credentials.email, credentials.password, null, false)
+    var session: NakamaSession = await client.authenticate_email_async(str(credentials.get("email", "")), str(credentials.get("password", "")), null, false)
     if session == null or session.is_exception():
         _fail("Godot SDK re-authentication after Nakama restart failed: %s" % str(session))
         return
@@ -41,10 +41,13 @@ func _run() -> void:
     if typeof(state) != TYPE_DICTIONARY:
         _fail("Godot SDK received an invalid player state after restart.")
         return
-    if state.get("character", {}).get("displayName") != "Godot SDK Tester":
+    var character: Variant = state.get("character")
+    if typeof(character) != TYPE_DICTIONARY or character.get("displayName") != "Godot SDK Tester":
         _fail("Godot SDK character did not survive Nakama restart.")
         return
-    if state.get("quests", {}).get("quest.first-supplies", {}).get("status") != "accepted":
+    var quests: Dictionary = state.get("quests", {})
+    var quest_state: Dictionary = quests.get("quest.first-supplies", {})
+    if quest_state.get("status") != "accepted":
         _fail("Godot SDK quest state did not survive Nakama restart.")
         return
     if state.get("contentVersion") != "test-ethelia-slice-002":
