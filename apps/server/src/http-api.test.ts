@@ -268,6 +268,45 @@ test("malformed JSON and unknown routes use stable sanitized error envelopes", a
   }
 });
 
+test("request size and media type limits return stable error codes", async () => {
+  const server = createGameHttpServer({
+    application: createGameApplication(),
+    authenticate: validAuthenticator,
+  });
+  try {
+    const oversized = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        "content-type": "application/json",
+      },
+      payload: JSON.stringify({
+        targetId: "node.oak-01",
+        expectedTargetVersion: 1,
+        idempotencyKey: "oversized-body",
+        padding: "x".repeat(17_000),
+      }),
+    });
+    assert.equal(oversized.statusCode, 413);
+    assert.deepEqual(oversized.json(), { error: { code: "REQUEST_TOO_LARGE" } });
+
+    const unsupported = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        "content-type": "text/plain",
+      },
+      payload: "not-json",
+    });
+    assert.equal(unsupported.statusCode, 415);
+    assert.deepEqual(unsupported.json(), { error: { code: "UNSUPPORTED_MEDIA_TYPE" } });
+  } finally {
+    await server.close();
+  }
+});
+
 test("unexpected authentication failures return a sanitized server error", async () => {
   const server = createGameHttpServer({
     application: createGameApplication(),
