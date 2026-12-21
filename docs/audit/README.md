@@ -9,3 +9,4 @@
 - [Runtime, offline progress и save boundary](RUNTIME_SAVE_REVIEW.md)
 - [Технологический стек](../architecture/TECH_STACK_DECISION.md)
 - [Доступ и работа через Codespaces](../architecture/CODESPACES_ACCESS.md)
+- [Сравнительная матрица систем двух поколений](SYSTEM_COMPARISON.md)
