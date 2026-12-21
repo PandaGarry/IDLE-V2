@@ -4,7 +4,7 @@ This is an isolated greenfield integration experiment. It does not import or dep
 
 ## Current scope
 
-- Nakama 3.43.0 with PostgreSQL 16.11.
+- Nakama 3.43.0 with PostgreSQL 17.12.
 - Nakama TypeScript runtime definitions pinned to nakama-common 1.50.0.
 - Godot 4.8 stable client project.
 - Nakama Godot SDK 3.4.0 is an external editor dependency and must be installed into the Godot addons/com.heroiclabs.nakama folder; its Godot 4.8 compatibility is an explicit test gate.
@@ -13,7 +13,7 @@ This is an isolated greenfield integration experiment. It does not import or dep
 ## Prerequisites
 
 - Docker Desktop with Compose v2.
-- Node/npm is not required on the host for the Nakama TypeScript runtime build; Docker builds it.
+- Node/npm is not required on the host for the Nakama TypeScript runtime build; Docker uses Node 22.23.5 to compile it.
 - Godot 4.8 stable.
 - Nakama Godot SDK 3.4.0 from the official [Heroic Labs releases](https://github.com/heroiclabs/nakama-godot/releases). Extract the addons/com.heroiclabs.nakama directory into godot/addons/com.heroiclabs.nakama.
 
