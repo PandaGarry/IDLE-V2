@@ -98,12 +98,16 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       await reset([{ id: "node-restart", kind: "tree", remaining: 2, version: 1 }]);
       const request = command("player-a", "node-restart", "restart-request");
       await gatherResource(repository, request);
-      const secondRepository = new PostgresWorldRepository(new Pool({ connectionString: databaseUrl, max: 2 }));
-      const retry = await gatherResource(secondRepository, request);
-      assert.equal(retry.replayed, true);
-      assert.equal(retry.world.nodes["node-restart"]?.remaining, 1);
-      assert.equal(retry.world.inventories["player-a"]?.items["item.wood"], 1);
-      await (secondRepository as unknown as { pool: Pool }).pool.end();
+      const restartedPool = new Pool({ connectionString: databaseUrl, max: 2 });
+      try {
+        const secondRepository = new PostgresWorldRepository(restartedPool);
+        const retry = await gatherResource(secondRepository, request);
+        assert.equal(retry.replayed, true);
+        assert.equal(retry.world.nodes["node-restart"]?.remaining, 1);
+        assert.equal(retry.world.inventories["player-a"]?.items["item.wood"], 1);
+      } finally {
+        await restartedPool.end();
+      }
     });
 
     await t.test("a retry after a committed but lost response replays the durable receipt", async () => {
