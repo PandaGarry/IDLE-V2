@@ -93,6 +93,8 @@ The contention run shows the cost of a hot resource node: optimistic conflicts c
 
 The harness requires a fresh dedicated `BENCH_DATABASE_URL` database ending in `_bench` or `-bench`, refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs and cleans up only its own rows. Dataset sizes, sample counts and concurrency are configurable.
 
+**T3.4 safe-counter invariants — VERIFIED.** Code/test commit `3f1dbc29dd633017d1476fcf8433580fc56ac606`; PostgreSQL 19 CI run [50867525733](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867525733). Strict typecheck, build and 37 tests passed. Runtime input validation uses safe-integer checks; node versions, inventory aggregate versions and item quantities reject increments beyond `Number.MAX_SAFE_INTEGER`. In-memory tests prove each exhaustion path leaves state unchanged. PostgreSQL tests prove that an exhausted inventory version or item quantity rolls back the preceding resource decrement and does not persist an idempotency receipt. The PostgreSQL adapter uses conditional upserts with `RETURNING` and explicit exhaustion errors rather than relying on a later database check-constraint exception.
+
 Representative production-like load/performance validation remains NOT STARTED.
 
 ### Transactional migration runner
