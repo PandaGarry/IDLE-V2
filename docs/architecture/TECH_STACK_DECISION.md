@@ -989,7 +989,7 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 
 ## Executable Game Core proof — 2026-12-21
 
-**Status: IMPLEMENTING; focused tests written; runtime/CI verification pending.** Code lives in the existing repository under `packages/game-core`, `packages/game-content`, `packages/world-domain` and `apps/server`. This is the first implementation slice of the approved adaptive-core direction.
+**Status: VERIFIED for the initial scoped in-memory proof on commit `fbb27bc29baa34d3bbbb5f431914988504160f4c`.** The later reliability-hardening changes are tracked separately below and require their own CI evidence. Code lives in the existing repository under `packages/game-core`, `packages/game-content`, `packages/world-domain` and `apps/server`. This is the first implementation slice of the approved adaptive-core direction.
 
 ### Implemented contract
 
@@ -1036,3 +1036,73 @@ The tests are authored but must not be labelled passed until CI or a real Node/p
 - Scope: registry/content compiler/application boundary/world domain/in-memory repository fixture.
 
 This is not a PostgreSQL durability, HTTP/auth integration, Payload CMS, browser UI, spatial, concurrency-across-processes or production-scale verification. The verified commit is the exact commit above; later documentation-only commits do not retroactively change that evidence.
+
+
+## Core reliability hardening — 2026-12-21
+
+**Status: IMPLEMENTING; focused regression tests added; CI result pending for the current branch head.**
+
+### Correctness issue found and addressed
+
+The first implementation stored the entire historical world snapshot inside an idempotency receipt. Replaying a previously successful command after later world mutations could therefore return an older snapshot to the caller. A client applying that response could temporarily regress its local view.
+
+The receipt now stores only the immutable command outcome (gathered item/amount and committed world version). A replay reads and returns the repository's current world snapshot. The repository commit result is explicit: committed, duplicate or conflict. If an identical concurrent request wins after the caller's initial receipt lookup, the caller resolves the stored receipt and returns a replay rather than incorrectly surfacing a world conflict.
+
+### Persistence adapter contract
+
+Every adapter must provide these semantics:
+
+1. Atomically compare the expected aggregate/world version.
+2. Atomically persist the resulting domain state and idempotency receipt.
+3. Enforce uniqueness of the idempotency key within its declared scope.
+4. Distinguish a duplicate receipt from an optimistic-concurrency conflict.
+5. Return a receipt independently from the latest world snapshot.
+6. Never expose partially committed inventory/resource changes.
+7. Keep returned values isolated from internal mutable storage.
+
+The in-memory adapter is a reference implementation only. PostgreSQL must prove these semantics with transactions, uniqueness constraints and concurrent integration tests before being considered equivalent.
+
+### Focused regression coverage added
+
+- Replaying an earlier command after a later world mutation returns the latest snapshot, not the historical one.
+- A simulated concurrent identical commit resolves through the persisted receipt and does not double-award the resource.
+
+These new tests must pass in CI on the exact commit before this refinement is VERIFIED.
+
+### Technical refinement plan (T3)
+
+The next work is deliberately a hardening sequence, not feature expansion.
+
+**T3.1 — Domain and repository contract**
+- Validate world-state invariants at adapter boundaries.
+- Make idempotency scope explicit in the contract and tests.
+- Specify conflict/retry semantics and transaction ownership.
+- Add tests for duplicate keys, optimistic conflicts, defensive copies and invalid persisted state.
+- Exit: domain invariants and repository contract are executable and adapter-independent.
+
+**T3.2 — PostgreSQL adapter**
+- Select and pin a maintained PostgreSQL driver after Node 22 compatibility/security/license review.
+- Create minimal game-owned schema for world aggregate/version, resource nodes, player inventory and idempotency receipts.
+- Use one transaction for compare-and-swap/version check, resource decrement, inventory increment and receipt insert.
+- Enforce uniqueness and check constraints in PostgreSQL; do not rely on TypeScript validation alone.
+- Define lock ordering and bounded retry policy for serialization/deadlock conflicts.
+- Exit: integration tests prove atomicity, rollback, duplicate replay, two-player contention and concurrent last-resource contention against a real PostgreSQL service.
+
+**T3.3 — Failure and recovery**
+- Inject failures before commit, during transaction and after commit-before-response.
+- Verify retry after ambiguous client outcome returns the original receipt and current state.
+- Verify process restart preserves state and receipts.
+- Exit: no duplicate rewards, lost inventory updates or partial resource depletion.
+
+**T3.4 — Contract and performance verification**
+- Add property/invariant tests for non-negative resources/inventory, monotonic world version and exactly-once effect per idempotency key.
+- Benchmark only representative repository operations after correctness gates pass.
+- Record baseline latency/throughput and contention behavior; optimize measured bottlenecks only.
+- Exit: measured results and accepted limits documented, no speculative infrastructure.
+
+**T3.5 — API boundary**
+- Only after repository semantics are stable, add the smallest transport adapter and real authenticated actor injection.
+- Validate untrusted request payloads at runtime; never trust client-supplied actor, capability or authorization claims.
+- Exit: HTTP integration tests cover authentication, authorization, stale commands, duplicate requests and error mapping.
+
+**Explicitly out of scope until these gates pass:** more gameplay capabilities, CMS admin UI, map editor, distributed simulation, Redis/queues/microservices and large-scale load claims.
