@@ -46,9 +46,26 @@ jobs:
           done
           exit 1
 
-      - name: Start isolated services
+      - name: Start isolated databases
         run: |
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d cockroach cms-postgres
+
+      - name: Wait for database readiness
+        run: |
+          for attempt in $(seq 1 40); do
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cockroach cockroach sql --insecure --host=localhost:26257 --execute="SELECT 1" >/dev/null 2>&1 &&
+               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms-postgres pg_isready -U cms -d payload >/dev/null 2>&1; then
+              echo "Both isolated databases are ready."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cockroach cms-postgres
+          exit 1
+
+      - name: Start Nakama after database readiness
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d nakama
 
       - name: Wait for Nakama health endpoint
         run: |
@@ -60,6 +77,22 @@ jobs:
             sleep 3
           done
           docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color
+          exit 1
+
+      - name: Start Payload CMS after Nakama is healthy
+        run: |
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d cms
+
+      - name: Wait for Payload CMS
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:3000/admin | grep -Eq "^(200|30[0-9])$"; then
+              echo "Payload CMS admin route is responding."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cms
           exit 1
 
       - name: Capture Nakama startup logs
