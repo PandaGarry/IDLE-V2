@@ -1,0 +1,141 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Pool } from "pg";
+import { startAuthenticatedGameServerRuntime } from "./authenticated-server-runtime.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+test("composed game server authenticates real Better Auth sessions and enforces origin policy", { skip: !databaseUrl }, async () => {
+  const schemaName = `auth_composed_test_${randomUUID().replaceAll("-", "")}`;
+  const targetId = `runtime-tree-${randomUUID()}`;
+  const cleanupPool = new Pool({ connectionString: databaseUrl as string, max: 1 });
+  let closeRuntime: (() => Promise<void>) | undefined;
+
+  try {
+    const migration = readFileSync(
+      new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
+      "utf8",
+    );
+    const runtime = await startAuthenticatedGameServerRuntime({
+      connectionString: databaseUrl as string,
+      migrations: [{ id: "0001_world_state", sql: migration }],
+      host: "127.0.0.1",
+      port: 0,
+      maxConnections: 3,
+      onPoolError: () => undefined,
+      betterAuth: {
+        secret: "idle-v2-composed-test-secret-long-enough-2026",
+        baseURL: "http://localhost:3000",
+        trustedOrigins: ["http://localhost:3000"],
+        schemaName,
+        useSecureCookies: false,
+        resolvePlayerId: async (accountId) => `character-${accountId}`,
+      },
+    });
+    closeRuntime = runtime.close;
+
+    await cleanupPool.query(
+      "INSERT INTO world_resource_node (id, kind, remaining, version) VALUES ($1, 'tree', 2, 1)",
+      [targetId],
+    );
+    assert.equal(await runtime.health(), true);
+
+    const signup = await fetch(new URL("/api/auth/sign-up/email", runtime.address), {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "IDLE Composed Runtime",
+        email: `idle-composed-${randomUUID()}@example.test`,
+        password: "TestPassword-2026!",
+      }),
+    });
+    assert.equal(signup.status, 200);
+    const cookieHeader = signup.headers.getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
+    assert.ok(cookieHeader.includes("better-auth.session_token="));
+
+    const discovery = await fetch(
+      new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address),
+      { headers: { cookie: cookieHeader } },
+    );
+    assert.equal(discovery.status, 200);
+    const [interaction] = await discovery.json() as Array<{
+      id: string;
+      targetId: string;
+      targetVersion: number;
+    }>;
+    assert.equal(interaction.id, "interaction.gather-wood");
+
+    const command = {
+      targetId,
+      expectedTargetVersion: interaction.targetVersion,
+      idempotencyKey: "composed-runtime-gather-001",
+    };
+    const untrusted = await fetch(
+      new URL(`/v1/interactions/${interaction.id}/execute`, runtime.address),
+      {
+        method: "POST",
+        headers: {
+          cookie: cookieHeader,
+          origin: "https://attacker.example",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(command),
+      },
+    );
+    assert.equal(untrusted.status, 403);
+
+    const gathered = await fetch(
+      new URL(`/v1/interactions/${interaction.id}/execute`, runtime.address),
+      {
+        method: "POST",
+        headers: {
+          cookie: cookieHeader,
+          origin: "http://localhost:3000",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(command),
+      },
+    );
+    assert.equal(gathered.status, 200);
+    const result = await gathered.json() as {
+      current: { inventory: { items: Record<string, number> } };
+    };
+    assert.equal(result.current.inventory.items["item.wood"], 1);
+
+    const signout = await fetch(new URL("/api/auth/sign-out", runtime.address), {
+      method: "POST",
+      headers: {
+        cookie: cookieHeader,
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      body: "{}",
+    });
+    assert.equal(signout.status, 200);
+
+    const revoked = await fetch(
+      new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address),
+      { headers: { cookie: cookieHeader } },
+    );
+    assert.equal(revoked.status, 401);
+
+    const firstClose = runtime.close();
+    const secondClose = runtime.close();
+    assert.equal(firstClose, secondClose);
+    await firstClose;
+    closeRuntime = undefined;
+    assert.equal(await runtime.health(), false);
+  } finally {
+    await closeRuntime?.();
+    await cleanupPool.query("DELETE FROM world_resource_node WHERE id = $1", [targetId]).catch(() => undefined);
+    await cleanupPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`).catch(() => undefined);
+    await cleanupPool.end();
+  }
+});
