@@ -59,7 +59,10 @@ function assertReferences(bundle) {
     }
     checkAmounts(quest.rewards.items, "Quest " + quest.id + " rewards");
   }
-  for (const enemy of bundle.enemies) checkAmounts(enemy.rewards.items, "Enemy " + enemy.id + " rewards");
+  for (const enemy of bundle.enemies) {
+    if (!locations.has(enemy.locationId)) throw new Error("Enemy " + enemy.id + " references missing location " + enemy.locationId);
+    checkAmounts(enemy.rewards.items, "Enemy " + enemy.id + " rewards");
+  }
 
   const english = bundle.texts.en;
   if (!english) throw new Error("Default locale texts.en is required.");
