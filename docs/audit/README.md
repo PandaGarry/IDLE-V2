@@ -14,3 +14,7 @@
  - [UI / UX review Combat 2.0](UI_REVIEW_PR21.md)
  - [Профессия, каталог и экономика](CONTENT_ECONOMY_REVIEW.md)
  - [Auth, Supabase и безопасность](AUTH_SECURITY_REVIEW.md)
+
+## Дополнительные материалы
+- [CMS evaluation](../architecture/CMS_EVALUATION.md)
+- [Lore Bible](../lore/LORE_BIBLE.md)
