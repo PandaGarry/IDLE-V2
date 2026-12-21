@@ -51,5 +51,46 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  cms-postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${CMS_DB_USER:-cms}
+      POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}
+      POSTGRES_DB: payload
+    volumes:
+      - cms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CMS_DB_USER:-cms} -d payload"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  cms:
+    build:
+      context: .
+      dockerfile: cms/Dockerfile
+    depends_on:
+      nakama:
+        condition: service_healthy
+      cms-postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${CMS_DB_USER:-cms}:${CMS_DB_PASSWORD:?Set CMS_DB_PASSWORD in .env}@cms-postgres:5432/payload
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
+      NAKAMA_URL: http://nakama:7350
+      NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/admin').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
 volumes:
   nakama_dbdata:
+  cms_pgdata:
