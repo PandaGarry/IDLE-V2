@@ -15,7 +15,7 @@ jobs:
   benchmark:
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/idle_v2_bench
+      BENCH_DATABASE_URL: postgres://postgres:postgres@localhost:5432/idle_v2_bench
     services:
       postgres:
         image: postgres:19
