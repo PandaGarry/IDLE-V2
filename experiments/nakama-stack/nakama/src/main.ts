@@ -448,6 +448,7 @@ const rpcBootstrap: nkruntime.RpcFunction = function(
   _payload: string
 ): string {
   const userId = requireUser(ctx);
+  ensureInitialContent(nk);
   const state = ensurePlayer(nk, userId);
   const bundle = readActiveBundle(nk);
   ensureWorld(nk, bundle);
@@ -480,6 +481,7 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
     throw fail("Character name must contain 2–24 visible characters.", nkruntime.Codes.INVALID_ARGUMENT);
   }
 
+  ensureInitialContent(nk);
   const bundle = readActiveBundle(nk);
   const startingLocation = bundle.locations[0];
   if (!startingLocation) throw fail("Published content has no starting location.", nkruntime.Codes.FAILED_PRECONDITION);
@@ -552,6 +554,7 @@ function executeFeatureCommand(
     throw fail("A valid gameplay action and object payload are required.", nkruntime.Codes.INVALID_ARGUMENT);
   }
 
+  ensureInitialContent(nk);
   ensurePlayer(nk, userId);
   const bundle = readActiveBundle(nk);
   ensureWorld(nk, bundle);
@@ -678,16 +681,13 @@ const rpcPublishContent: nkruntime.RpcFunction = function(
 let InitModule: nkruntime.InitModule = function(
   _ctx: nkruntime.Context,
   logger: nkruntime.Logger,
-  nk: nkruntime.Nakama,
+  _nk: nkruntime.Nakama,
   initializer: nkruntime.Initializer
 ): void {
-  ensureInitialContent(nk);
-  const activeBundle = readActiveBundle(nk);
-  ensureWorld(nk, activeBundle);
   initializer.registerRpc("game.bootstrap", rpcBootstrap);
   initializer.registerRpc("player.create_character", rpcCreateCharacter);
   initializer.registerRpc("world.gather", rpcGather);
   initializer.registerRpc("game.execute", rpcGameExecute);
   initializer.registerRpc("content.publish", rpcPublishContent);
-  logger.info("IDLE Nakama game runtime initialized; content=%s hash=%s", activeBundle.contentVersion, activeBundle.contentHash);
+  logger.info("IDLE Nakama game runtime initialized; content bootstrap is lazy and versioned.");
 };
