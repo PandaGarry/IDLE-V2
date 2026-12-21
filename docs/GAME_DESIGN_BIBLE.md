@@ -459,3 +459,7 @@ The implementation is not yet a complete gathering system. It does not establish
 This is an account-level gameplay invariant, not merely a disabled UI button. The server must enforce the one-character ownership limit and derive the character identity from the authenticated account. The client must never choose an arbitrary character ID. Offline simulation and reward settlement must be scoped to that sole owned character and remain bounded, deterministic, and idempotent.
 
 Character deletion, recreation, transfer, account recovery, and exceptional support workflows are not defined by this decision and must not be inferred from the three-slot presentation.
+
+### Implementation clarification — extensible slots, current limit one
+
+The current product rule remains **one playable character per account**. This does not mean the domain model should permanently encode one character as the only possible shape. The account presents three stable slot positions: slot 1 is currently available; slots 2 and 3 are empty and locked. The authoritative per-account character limit defaults to 1 and is controlled by server policy. Future support for additional characters requires an explicit owner-approved product decision and policy change; it is not enabled now. A locked slot is not a character and receives no Idle/offline time, rewards, inventory or progression.
