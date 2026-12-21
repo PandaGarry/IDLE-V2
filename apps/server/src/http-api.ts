@@ -8,6 +8,15 @@ export type AuthenticateGameRequest = (
   headers: IncomingHttpHeaders,
 ) => Promise<AuthenticatedGameActor | undefined>;
 
+export type GameAuthHttpRequest = Readonly<{
+  method: string;
+  url: string;
+  headers: IncomingHttpHeaders;
+  body: unknown;
+}>;
+
+export type GameAuthHttpHandler = (request: GameAuthHttpRequest) => Promise<Response>;
+
 type GameApplication = Pick<
   ReturnType<typeof createGameApplication>,
   "discoverInteractions" | "executeInteraction"
@@ -57,6 +66,7 @@ function fastifyStatusCode(error: unknown): number | undefined {
 export function createGameHttpServer(options: {
   application: GameApplication;
   authenticate: AuthenticateGameRequest;
+  authHandler?: GameAuthHttpHandler;
   healthCheck?: () => Promise<boolean>;
   logger?: boolean;
 }): FastifyInstance {
@@ -103,8 +113,36 @@ export function createGameHttpServer(options: {
     }
   });
 
+  if (options.authHandler) {
+    server.route({
+      method: ["GET", "POST"],
+      url: "/api/auth/*",
+      async handler(request, reply) {
+        const response = await options.authHandler!({
+          method: request.method,
+          url: request.url,
+          headers: request.headers,
+          body: request.body,
+        });
+        reply.status(response.status);
+        response.headers.forEach((value, key) => {
+          const normalized = key.toLowerCase();
+          if (normalized !== "set-cookie" && normalized !== "content-length" &&
+              normalized !== "transfer-encoding" && normalized !== "connection") {
+            reply.header(key, value);
+          }
+        });
+        const cookies = response.headers.getSetCookie();
+        if (cookies.length > 0) reply.header("set-cookie", cookies);
+        const responseBody = await response.text();
+        return reply.send(responseBody.length > 0 ? responseBody : null);
+      },
+    });
+  }
+
   server.addHook("onRequest", async (request, reply) => {
-    if (request.url.split("?")[0] === "/healthz") return;
+    const routePath = request.url.split("?")[0];
+    if (routePath === "/healthz" || routePath.startsWith("/api/auth/")) return;
     const actor = await authenticate(request.headers);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     actors.set(request, actor);
