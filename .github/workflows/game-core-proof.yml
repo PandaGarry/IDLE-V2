@@ -16,7 +16,7 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/idle_v2_test
     services:
       postgres:
-        image: postgres:17
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
