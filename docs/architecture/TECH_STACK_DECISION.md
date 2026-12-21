@@ -99,55 +99,96 @@ IDLE-V2 проектируется как постоянный общий игр
 | Media storage | S3-compatible storage + CDN adapter | Потребность ожидается; provider не выбран |
 | Observability | OpenTelemetry-compatible instrumentation | Кандидат; подключать вместе с первым серверным proof |
 
-## Решение по backend/realtime framework — Colyseus (2026-12-22)
+## Решение по игровому backend — Nakama (greenfield proof, 2026-12-22)
 
-**Статус: APPROVED FOR ISOLATED INTEGRATION PROOF; NOT APPROVED AS A REPLACEMENT FOR THE PERSISTENT GAME CORE OR FOR PRODUCTION.**
+**Статус: SELECTED FOR FULL ISOLATED STACK PROOF; NOT YET VERIFIED AS THE FINAL PRODUCTION FOUNDATION.**
 
-Для первого интеграционного proof выбран **Colyseus** как дополнительный TypeScript/Node.js realtime framework. **Nakama отклонён для текущей архитектурной итерации**, но не объявлен плохим или навсегда непригодным продуктом.
+Предыдущий выбор Colyseus относился к узкому realtime proof, который исходил из уже существующего Fastify/PostgreSQL ядра. Владелец попросил провести независимую greenfield-проверку Nakama против Colyseus, не отдавая приоритет начатому ядру. Для этой задачи выбран **Nakama**: он представляет более полный game-backend, а не только realtime rooms. Colyseus не входит в текущую сборку.
 
-### Почему Colyseus выбран
+### Цель эксперимента
 
-1. IDLE-V2 уже использует TypeScript/Node.js, Fastify и PostgreSQL. Colyseus работает как Node.js/TypeScript серверный framework и может быть отдельным realtime gateway/room runtime без переноса существующего доменного ядра.
-2. Официальная документация Colyseus 0.18 описывает @colyseus/database на Drizzle и PostgreSQL, но для нашего proof мы **не подключаем вторую систему владения постоянными игровыми данными**. Существующий PostgresWorldRepository остаётся владельцем игровых транзакций и постоянного состояния.
-3. Colyseus решает более узкую задачу, которая может быть полезна IDLE-RPG при появлении живых общих сессий: server-owned room state, matchmaking, realtime synchronization и reconnect.
-4. Его комнаты эфемерны по умолчанию. Это соответствует выбранной границе: Colyseus управляет временной сессионной координацией, а Fastify/Game Core/PostgreSQL — долговременным миром, персонажем, инвентарём, экономикой и прогрессом.
+Доказать на работающем сценарии, что один стек может поддерживать разработку игры без написания отдельного backend core с нуля: аккаунт/сессия, персонаж, авторитетные игровые команды, состояние мира, инвентарь, задания, crafting, combat, постоянное сохранение, realtime/presence там, где это нужно, и публикация контента из CMS.
 
-### Почему сейчас не Nakama
+### Целевая архитектура трёх систем
 
-1. Nakama — более широкий backend с auth, social, storage, realtime и server runtime; функционально он сильнее как самостоятельная game-backend платформа.
-2. Однако актуальная официальная конфигурационная документация указывает CockroachDB как требуемую/каноническую производственную БД; PostgreSQL обозначен в официальных install notes как неофициальный вариант для development environments. Для нашего уже проверенного PostgreSQL-first фундамента это означает дополнительный datastore или неподдерживаемый production путь.
-3. Nakama также вводит собственную account/session модель. Сохранить Better Auth как identity boundary и доказать безопасный mapping существующего account/character ownership потребовало бы отдельного интеграционного слоя.
-4. Эти расходы сейчас не оправданы, поскольку большая часть нужных persistent-game guarantees уже реализована и проверена в IDLE-V2 Core.
+| Система | Ответственность | Не должна делать |
+|---|---|---|
+| Godot 4.x | Сцены, визуальный мир, камера, анимация, input, UI, локальное состояние отображения, transport adapter к Nakama | Самостоятельно выдавать награды, менять инвентарь/HP/XP, определять владение персонажем или считать доверенные результаты боя |
+| Nakama | Account/session, серверные RPC и realtime, игровые домены/use cases, валидация, авторитетные правила, idempotency, постоянное состояние, проекции для клиента | Зависеть от доступности CMS в каждом gameplay request; исполнять произвольный код/формулы, переданные CMS |
+| CMS (Payload 4 beta; Strapi 5 comparator) | Авторинг и публикация валидированного контента, версии, локализация, связи, описание предметов/локаций/ресурсов/рецептов/заданий/врагов | Владеть игроками, инвентарём, сессиями, боевым состоянием или наградами |
+| CockroachDB | Поддерживаемая Nakama БД для долговременных данных | Быть общей БД, напрямую читаемой/изменяемой CMS или Godot |
+| PostgreSQL CMS DB | Изолированное хранилище CMS и её авторских документов | Хранить gameplay save или заменять Nakama persistence |
 
-### Обязательные ограничения Colyseus
+### Почему Nakama выбран для greenfield proof
 
-- Colyseus **не** становится владельцем персонажей, ресурсов, предметов, инвентаря, экономики, сохранений или offline progression.
-- Colyseus Room state — временная проекция/координация live session. Восстановление после рестарта опирается на Game Core/PostgreSQL, а не на память комнаты.
-- Важные команды проходят через существующий application/domain boundary. Нельзя дублировать игровые формулы, транзакции или reward logic в room handlers.
-- Colyseus не создаёт вторую систему регистрации игроков. Identity остаётся у существующей auth boundary; до разработки Godot login flow нужно определить короткоживущий проверяемый session ticket либо безопасный server-to-server identity resolution. Нельзя доверять присланному клиентом accountId/playerId/characterId.
-- Не включать @colyseus/database cloud saves/auth как конкурирующий source of truth в этом proof.
-- Godot SDK для Colyseus на дату проверки обозначен официальной документацией как beta; это integration risk. Проверить точную версию SDK, совместимость с выбранной Godot 4.x, desktop export и стабильность reconnect. Если SDK окажется блокирующим, тестировать официальный WebSocket/HTTP контракт через тонкий Godot transport adapter, не переписывая domain layer.
-- Не внедрять комнаты/постоянное WebSocket-соединение в gameplay без конкретного сценария, который действительно требует realtime. Для обычных Idle/read/command операций остаётся HTTP API.
+1. Nakama включает account/session, storage, RPC, realtime sockets, authoritative multiplayer, matchmaking и social/game services. Это ближе к вопросу владельца: можно ли взять готовый game backend как основу игры, а не добавлять realtime к самописному серверу.
+2. Серверный TypeScript runtime позволяет реализовать собственные игровые домены и команды в самом Nakama. Официальная документация рекомендует embedded runtime для серверной авторитетной логики; модифицировать Nakama source не требуется.
+3. Godot остаётся полноценным клиентским движком, а не частью серверной бизнес-логики.
+4. CMS отделяется от игрового runtime через immutable content bundles. После публикации gameplay продолжает работать, даже если CMS остановлена.
+5. Наличие собственного account/session и storage — не недостаток само по себе в greenfield варианте; это преимущество, которое и проверяется. Нужно оценить export/identity portability и цену возможного выхода.
 
-### Роли выбранного экспериментального стека
+### Обязательное решение по базе данных
 
-| Компонент | Владелец ответственности в proof |
-|---|---|
-| Existing IDLE-V2 Game Core + Fastify | Авторитетные use cases, identity boundary, commands, validation |
-| PostgreSQL + existing repositories | Единственный источник долговременного игрового состояния |
-| Colyseus | Только live rooms/realtime synchronization/presence proof |
-| Godot 4.x | Игровая презентация, сцены, камера, input, UI и клиентский transport adapter |
-| Payload 4 beta POC | Authoring и экспорт тестового контента; не production CMS |
-| Existing content compiler | Validation, canonicalization, hash/version и immutable bundle |
-| Docker Compose | Воспроизводимое локальное поднятие изолированных сервисов |
+Nakama официально ориентирован на CockroachDB; текущие install notes называют PostgreSQL неофициальным вариантом только для development environments. Поэтому текущий proof использует **CockroachDB 25.4.24**, а не PostgreSQL для Nakama. Локальный single-node insecure cluster нужен только для повторяемого теста; он не доказывает production HA, security или performance. Production gate потребует secure multi-node CockroachDB cluster, backup/restore, upgrade/rollback и fault testing.
 
-### Gate для пересмотра решения
+CMS использует отдельную PostgreSQL БД через официальный Payload Postgres adapter. Между CMS DB и Nakama DB нет общих таблиц и прямого SQL доступа.
 
-Colyseus принимается в итоговый стек только после proof, который покажет работающий авторизованный вход, серверно разрешённую identity, join/reconnect комнаты, синхронизацию серверной проекции и безопасное выполнение одной существующей игровой команды через Game Core. Должны быть проверены duplicate/retry, запрет подмены identity, сохранение состояния после перезапуска и отказ Colyseus без потери persistent game state.
+### Контентный контракт и публикация
 
-Если реальный первый игровой сценарий не нуждается в realtime-комнатах, Colyseus будет исключён, а не оставлен как лишняя постоянная зависимость. Это не отменяет выбор текущего TypeScript/PostgreSQL core.
+- Общий версионированный content schema — единственный контракт для Payload, Strapi comparator, Nakama runtime и Godot.
+- В первой версии schema включает Location, Connection, ResourceNode, Item, Recipe, Quest, Enemy, LocaleText, AssetReference и балансные параметры в ограниченных числовых диапазонах.
+- CMS сохраняет draft content; publish pipeline выполняет schema validation, relationship validation, referential integrity, stable sorting, canonical JSON и SHA-256 content hash.
+- CMS вызывает защищённый server-to-server Nakama RPC через отдельный runtime HTTP key. Этот ключ никогда не попадает в Godot, браузер или public API.
+- Nakama проверяет структуру/лимиты/версию, сохраняет bundle под immutable hash/version и атомарно переключает active-content pointer. Старые bundles не перезаписываются.
+- Godot получает content projection через Nakama; он не обращается к CMS напрямую во время gameplay.
+- Rollback переключает active pointer на ранее опубликованный bundle. Сохранения игрока и их schema version не переписываются.
+- CMS unavailable после успешной публикации не мешает игре. Новая версия контента вступает в силу только после успешной проверки и установки в Nakama.
 
-Не считать версии из старых сообщений утверждёнными. Закреплять версии только после проверки актуальных официальных релизов, peer dependencies, Node/PostgreSQL support, лицензий, security advisories и clean-install/build в целевом окружении. Номера версий должны попасть в lockfile и CI, а не оставаться в устных договорённостях.
+### Как добавляется новая механика
+
+Каждая механика оформляется как feature module с одинаковой структурой:
+1. Content contract — какие данные она читает из bundle и какие поля может редактировать автор контента.
+2. Domain rules — чистые серверные функции, без UI, HTTP и прямого обращения к CMS.
+3. State ownership — какой Nakama storage aggregate/collection принадлежит домену и какие инварианты он защищает.
+4. Application command — типизированный command envelope, серверная identity resolution, validation, idempotency и результат.
+5. Client presentation — Godot screen/scene/view model и transport call; клиент не дублирует авторитетные формулы.
+6. Tests — domain/unit, runtime integration, persistence/concurrency/negative cases и Godot client flow.
+7. Registry — явная регистрация feature commands и content validators; новая система не требует правок в несвязанных доменах.
+
+В proof реализуются: exploration/travel, gathering нескольких типов ресурсов, inventory/stack limits, crafting recipe, quest objectives/rewards, turn-based PvE combat, consumable healing и progression/XP. Это тестовые данные, не утверждённый канон Этелии.
+
+### Ограничения Nakama TypeScript runtime
+
+- Runtime исполняется в Goja и должен компилироваться в ES5; Node.js APIs, filesystem, browser APIs и native modules внутри server runtime недоступны.
+- Нельзя использовать process-global variables как хранилище игрового состояния; все durable state reads/writes идут через Nakama Storage Engine/официальные server APIs.
+- CMS-side Node tooling может использовать crypto/fs для schema validation и canonical SHA-256, но такой код не переносится внутрь Nakama runtime.
+- Runtime RPC registration следует официальному global-scope InitModule contract.
+- Все критичные записи используют conditional storage versions/StorageWriteRetry; несколько связанных storage writes проверяются на атомарность и конфликтное поведение интеграционными тестами.
+- Server-to-server publish RPC требует отсутствия userId в context и валидного отдельного runtime HTTP key. Обычные игровые RPC требуют authenticated user session.
+
+### Что не принимается заранее
+
+- Nakama выбран для proof, но не объявляется production-ready без acceptance gate.
+- PostgreSQL не используется как Nakama production datastore; нельзя называть его поддерживаемым только потому, что локальный development режим может запускаться.
+- Godot SDK должен пройти импорт, login/RPC, reconnect, desktop export и touch/input QA. При проблеме используем тонкий transport adapter поверх официального HTTP/WebSocket API, не меняя игровые контракты.
+- Realtime match/room применяется только к конкретной механике, которая действительно требует live shared session; обычные idle/read/command операции остаются RPC/HTTP.
+- Payload 4 beta и Strapi 5 Community проходят одинаковые content model, fixture, publish/export contract и acceptance matrix. Payload не считается победителем до сравнения.
+- Текущая экспериментальная ветка не заменяет существующий verified IDLE-V2 core автоматически. После proof сравниваем функциональность, developer ergonomics, persistence, operational burden, security, portability и стоимость выхода.
+
+### Acceptance gate
+
+- Reproducible clean startup/reset, точные версии, lockfiles и секреты вне Git.
+- CMS authoring → validation → immutable publish → Nakama storage → Godot content projection.
+- Gameplay полностью работает при остановленной CMS после публикации.
+- Login → create character → travel → gather → craft → quest progress/claim → combat → consume item → logout/relogin → server restart.
+- Все ценные команды серверно авторитетны; client-forged reward/HP/XP/owner IDs отклоняются.
+- Idempotent retries и concurrent commands не дублируют ресурсы/награды.
+- Content rollback переключает только content pointer и не повреждает player save.
+- CI выполняет compile, container startup/health, RPC integration и negative tests на конкретном commit.
+- Отдельный local Godot run подтверждает реальную визуальную/управляющую часть; CI headless import не выдаётся за visual QA.
+- Production readiness оценивается отдельно: secure multi-node CockroachDB, auth hardening, observability, backup/restore, rate limits, migrations, load/security tests и deployment operations.
+
+**Итоговое правило:** мы проверяем Nakama как возможный готовый фундамент игры с нуля. Если proof проходит, дальнейшую игру строим расширением feature modules и content contracts, а не переписыванием backend core. Если не проходит — фиксируем конкретные ограничения и сохраняем независимость от эксперимента.
 
 ## Async persistence boundary and PostgreSQL repository — T3.2
 
