@@ -1,0 +1,60 @@
+name: Refresh pnpm lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [audit/source-repositories]
+    paths:
+      - package.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-pnpm-lockfile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/idle_v2_test
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: idle_v2_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d idle_v2_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Regenerate lockfile
+        run: pnpm install --lockfile-only --ignore-scripts
+      - name: Verify frozen install
+        run: pnpm install --frozen-lockfile
+      - name: Verify project
+        run: pnpm verify
+      - name: Commit lockfile update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Lockfile already up to date."
+          else
+            git commit -m "build(deps): refresh pnpm lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
