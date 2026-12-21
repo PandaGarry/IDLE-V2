@@ -889,3 +889,8 @@ Acceptance gates added/retained: PostgreSQL container health; both role/database
 ### Shared PostgreSQL CI checkpoint (2026-12-22)
 
 Run #150 `50914802453` is the first run using the corrected Compose-relative paths (`context: .`, `nakama/Dockerfile`, `cms/Dockerfile`) without overriding the Compose project directory. Compose validation and Nakama TypeScript runtime compilation passed. The pinned Nakama image build is in progress; database startup and all later gates have not yet been reached. Run #152 `50914816904` is a duplicate verification triggered by the README update and has reached the same build step. Do not interpret the green first two steps as PostgreSQL compatibility or E2E success.
+
+
+### PostgreSQL single-server integration checkpoint — run #152 (2026-12-22)
+
+Workflow run `50914816904` has passed: Compose validation, Nakama TypeScript compilation, pinned Nakama image build, PostgreSQL container startup, SQL-level readiness checks against both `nakama` and `payload` databases under their dedicated roles, and Nakama service startup/migration command. The Nakama health endpoint check is still in progress in the latest snapshot. This is the first runtime evidence that one PostgreSQL 17.12 server can host both service databases and that the pinned Nakama image can be launched against its dedicated PostgreSQL database. It is not yet evidence of completed Nakama health, Payload startup, Godot import, CMS publishing/gameplay or persistence after restart.
