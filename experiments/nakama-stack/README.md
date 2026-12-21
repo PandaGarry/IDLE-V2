@@ -106,6 +106,19 @@ The client calls `game.bootstrap`, `player.create_character` and the generic `ga
 
 The fixture is test content, not approved Ethelia canon. The current gameplay feature modules cover travel, gathering, crafting, quests, turn-based PvE combat, consumables and XP progression using the same command registry and content contracts.
 
+## Add a new gameplay feature
+
+The goal is to avoid implementing the same rule separately in CMS, Nakama and Godot. Extend the shared contract once, implement the authoritative rule once, then let the client render the result.
+
+1. **Content contract:** extend `contracts/content-bundle.schema.json` with stable IDs, bounded parameters and references. Update `shared/content-compiler.cjs` reference checks and add a fixture case in `content/test-content.json`.
+2. **Nakama feature handler:** add `nakama/src/features/<domain>.ts`. Implement a pure `FeatureHandler` that receives player/world/content snapshots and returns a proposed player/world transition plus a response. Use `features/shared.ts` for cloning, inventory, XP and quest helpers. Do not call Storage APIs directly from a feature handler.
+3. **Register the action:** add the action name and handler to `nakama/src/features/registry.ts`, then include the file in `nakama/tsconfig.json`. The common `game.execute` boundary owns authenticated identity, command validation, durable idempotency receipts and conditional multi-object persistence.
+4. **CMS:** author the new content in the Game Content bundle. Payload's publish endpoint runs the shared schema/reference compiler before calling Nakama; invalid content never becomes active.
+5. **Godot:** the current client generates common resource, travel, recipe, quest, enemy and consumable actions from the published bundle. Add a custom Godot control only when the mechanic introduces a genuinely new interaction pattern; send the same `game.execute` envelope and render the server response.
+6. **Verification:** add domain tests and an end-to-end smoke path for success, invalid input, duplicate retry, forged client values and persistence across restart. Run the isolated stack proof before considering the feature complete.
+
+Feature handlers must remain deterministic for a given input snapshot. Any randomness, time-based effects, cooldowns or scheduled behavior must be explicit inputs/state, not hidden client authority or unbounded background loops.
+
 ## Stop and reset
 
 Stop without deleting data:
