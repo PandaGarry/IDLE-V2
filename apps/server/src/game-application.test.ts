@@ -23,7 +23,7 @@ test("authoritative command changes world and the authenticated player's invento
   });
   assert.equal(result.world.nodes["node.oak-01"]?.version, 2);
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
-  assert.equal(result.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
   assert.equal(result.replayed, false);
 });
 
@@ -34,8 +34,8 @@ test("duplicate commands replay their receipt without granting duplicate resourc
   const command = { targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "same-key" };
   const first = app.executeInteraction(interaction.id, actor, command);
   const second = app.executeInteraction(interaction.id, actor, command);
-  assert.equal(first.world.inventories["player-1"]?.["item.wood"], 1);
-  assert.equal(second.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(first.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
   assert.equal(second.replayed, true);
 });
 
@@ -51,8 +51,8 @@ test("idempotency keys are scoped to the authenticated player", () => {
   const second = app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
     targetId: secondInteraction.targetId, expectedTargetVersion: secondInteraction.targetVersion, idempotencyKey: "shared-client-key",
   });
-  assert.equal(second.world.inventories["player-1"]?.["item.wood"], 1);
-  assert.equal(second.world.inventories["player-2"]?.["item.wood"], 1);
+  assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(second.world.inventories["player-2"]?.items["item.wood"], 1);
 });
 
 test("stale, forged, unsupported and unauthenticated requests are rejected", () => {
@@ -80,7 +80,7 @@ test("a second capability is added by registration and content, not by changing 
   const result = app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "berries-001",
   });
-  assert.equal(result.world.inventories["player-1"]?.["item.berries"], 1);
+  assert.equal(result.world.inventories["player-1"]?.items["item.berries"], 1);
 });
 
 test("content compiler rejects unknown capabilities", () => {
@@ -115,8 +115,8 @@ test("idempotent replay returns the latest world snapshot, not the historical re
   assert.equal(replay.replayed, true);
   assert.equal(replay.world.nodes["node.oak-01"]?.version, 2);
   assert.equal(replay.world.nodes["node.berry-01"]?.version, 2);
-  assert.equal(replay.world.inventories["player-1"]?.["item.wood"], 1);
-  assert.equal(replay.world.inventories["player-1"]?.["item.berries"], 1);
+  assert.equal(replay.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(replay.world.inventories["player-1"]?.items["item.berries"], 1);
 });
 
 test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", () => {
@@ -143,5 +143,5 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   });
   assert.equal(result.replayed, true);
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
-  assert.equal(result.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
 });
