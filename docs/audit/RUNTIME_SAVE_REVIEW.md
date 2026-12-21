@@ -86,3 +86,30 @@ tabAuthority.ts использует localStorage lease, BroadcastChannel, heart
 ## 6. Статус проверки
 
 Это статический аудит исходного кода на зафиксированном SHA. Команды проекта не запускались. Никаких тестов не объявляем пройденными. Следующий этап — тесты сценариев и проектирование чистого runtime/save contract в IDLE-V2.
+
+
+## 7. Cloud save / profile boundary — дополнительная проверка
+
+Проверены characterSave.ts, characterApi.ts, heroPersist.ts, characterAttributes.ts, gearSets.ts и data/balance/loop.ts.
+
+Подтверждено:
+- Трёхуровневая модель: Zustand memory -> localStorage autosave примерно каждые 30 секунд -> Supabase character.save_data примерно раз в 3 минуты и при pagehide/visibilitychange.
+- Для гостей используется sessionStorage; гостевой прогресс исчезает при закрытии вкладки.
+- При активации персонажа reconcileCharacterSave выбирает более свежий полный сейв из local/cloud по savedAt; частичный сейв нового героя не должен затереть inventory/XP.
+- Облачный push и локальный autosave ограничиваются primary tab.
+- API использует timeout для части сетевых операций; профиль и персонажи разделены.
+- Атрибуты героя мигрируют через migrateSaveAttributes с clamp/finite checks; gear sets имеют собственный version: 1 и нормализуются отдельно.
+
+Риски/долг:
+1. SAVE_VERSION = 1.0.0 записывается в сейв, но в просмотренных файлах не обнаружена последовательная цепочка миграций по этому version. Основная миграция сделана нормализаторами отдельных блоков/атрибутов. Для новой игры нужен явный ordered migration pipeline с проверяемыми переходами.
+2. Cloud write — обычный UPDATE save_data + last_saved_at без видимого compare-and-swap/optimistic concurrency token. При нескольких устройствах или гонке запросов более старый snapshot потенциально может перезаписать новый. Нужно отдельное решение: revision/version, conditional update или server-side conflict policy.
+3. reconcileCharacterSave выбирает по savedAt, а не по серверной revision; проверить часы устройств, одинаковые timestamps, stale responses и pagehide races.
+4. isValidSave в characterSave.ts повторяет смысл isFullSaveShape из saveSchema. Сейчас критерии близки, но это дублирование правил — использовать один общий контракт.
+5. Cloud backup вызывается на visibilitychange/pagehide без гарантии завершения запроса перед закрытием страницы. Браузер может прервать обычный async request; это требует тестов и безопасного autosave interval, а не обещания надёжности pagehide.
+6. heroPersist точечно обновляет activeCharacter.saveData в памяти, а облако подхватывает collectSaveData позже. Проверить гонки при смене героя и при незавершённом cloud request.
+
+Положительные решения, которые стоит сохранить:
+- Не смешивать локальный и облачный сейв без определения авторитетного snapshot.
+- Не позволять неполному профилю затереть полный прогресс.
+- Отдельно нормализовать attribute state и gear-set presets.
+- Локальная игра должна продолжать работу при недоступности Supabase.
