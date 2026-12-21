@@ -121,7 +121,11 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 **Proof boundary:** this is a bounded PostgreSQL 19.0 integration proof, not production readiness. Host/kernel or storage failure, production failover, multi-host deployment, authenticated API integration and representative load/performance remain unverified. The current full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
-**T3.4–T3.5 remain blocked** until invariant/performance and authenticated API gates are completed. Do not expand gameplay scope while these foundation gates are open.
+**T3.4 — Invariants and measured performance — IMPLEMENTING.** The first property-based invariant sub-slice is VERIFIED: pinned dev dependency `fast-check@4.11.0`; code/test commit `9f35305c99585c0c005c79cac5ba4e55be52bc8b`; PostgreSQL 19 GitHub Actions run [50864146289](https://github.com/PandaGarry/IDLE-V2/actions/runs/50864146289). The run passed 30 tests. One deterministic property suite executes 100 generated command sequences (up to 100 operations each) and checks resource conservation, nonnegative/valid state, per-node version increments, per-player inventory version/item totals, idempotent replay and mismatched-key rejection. The test runner serializes files that share the CI PostgreSQL database.
+
+T3.4 still needs a bounded read-model contract and representative benchmarks before performance conclusions. The current full-world `read()` is proof/debug oriented; benchmarking it as a production hot path would measure a deliberately temporary interface, not the intended architecture.
+
+**T3.5 — Authenticated API boundary — NOT STARTED.** Remains blocked until T3.4 invariants and bounded read/performance gates are complete. Do not expand gameplay scope while these foundation gates are open.
 
 ## Архитектурные ориентиры
 
