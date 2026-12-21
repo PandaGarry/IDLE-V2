@@ -524,16 +524,20 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 
 These contention loops are benchmark harnesses, not a production retry policy. The results identify two next investigation points: bounded/jittered retry behavior under target contention and serialization pressure on a shared player inventory. Do not move retry loops into the domain or introduce queues/partitioning from this single shared-runner measurement. Repeat on controlled hardware and define retry/time budgets before adopting a policy.
 
-### T3.5 — Authenticated HTTP boundary — IMPLEMENTING
+### T3.5 — Authenticated HTTP boundary — IMPLEMENTING; end-to-end POC VERIFIED
 
-- [x] Fastify 5 transport adapter with Zod runtime schemas and a bounded request body.
-- [x] Server-injected actor identity; client-supplied player/capability fields are rejected.
-- [x] Stable sanitized error envelopes for authentication failure, validation errors, domain conflicts, unknown routes and unexpected internal errors.
-- [x] HTTP integration tests cover authenticated discovery, authoritative command execution, duplicate replay, actor forgery, stale commands, idempotency-key reuse, malformed JSON, oversized/unsafe values and sanitized authentication failures.
-- [x] CI run [50869540846](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869540846), code commit `9a0b7a948464fd2e6731c8d146102067fd9aa6f8`: strict typecheck, build and **46 tests passed, 0 failed, 0 skipped**. HTTP regressions additionally verify normalized/bounded actor IDs, malformed JSON, request-size limits and strict JSON media-type enforcement.
-- [ ] Connect a real authentication/session verifier; current `AuthenticateGameRequest` is an explicit injected port, not a production identity provider.
-- [ ] Bind the HTTP adapter into the server runtime lifecycle and define operational limits (rate limiting, request tracing, graceful shutdown and deployment configuration).
-- **Exit:** client-to-domain path is tested without moving game rules into transport/UI; production auth and runtime wiring remain separate acceptance gates.
+- [x] Fastify 5 transport adapter with Zod runtime schemas, bounded request body and stable sanitized error envelopes.
+- [x] Authentication runs before body parsing. The server injects the actor; client-supplied player/capability fields are rejected.
+- [x] Strict command validation: safe-integer versions, 16 KiB body limit, JSON media-type enforcement, malformed/oversized body handling and bounded actor IDs.
+- [x] Mounted Better Auth HTTP handler routes under `/api/auth/*`, including cookie propagation.
+- [x] Added Better Auth 1.7.31 runtime POC with a dedicated PostgreSQL `auth` schema, separate pool/`search_path`, programmatic migrations, session lookup and idempotent shutdown. Auth pool errors are explicitly handled.
+- [x] Added composed `startAuthenticatedGameServerRuntime`: PostgreSQL migrations complete before listen; HTTP health checks both database pools; shutdown closes HTTP, auth pool and game pool in a controlled order.
+- [x] Cookie-authenticated state-changing game commands validate Origin/Referer against Better Auth's trusted-origin policy. Untrusted origins are rejected; requests without browser origin metadata remain available to non-browser clients. Auth endpoints retain Better Auth's own CSRF/origin checks.
+- [x] End-to-end PostgreSQL 19 test creates an account over the HTTP auth route, receives a cookie, discovers an interaction, gathers a resource through the authoritative game command, rejects an untrusted origin, signs out and verifies the session is revoked.
+- [x] Better Auth session test also verifies that a real PostgreSQL-backed session survives an auth-runtime restart. Tests use isolated disposable schemas and remove only their own game fixtures.
+- **Verified:** code/test commit `f08e1a0b7e1da6cbe9338055566d876f23ee22bb`; GitHub Actions run [50873841486](https://github.com/PandaGarry/IDLE-V2/actions/runs/50873841486); strict typecheck/build and **55 tests passed, 0 failed, 0 skipped**.
+- **POC boundary, not production approval:** Better Auth email/password is enabled for the isolated proof; email verification/delivery and final login methods remain undecided. The account-to-character mapping is still a server-injected resolver, not a durable game-owned ownership table. Production secrets, CORS/exact origin deployment config, rate limiting, request tracing, API versioning, proxy trust, out-of-band auth migrations and multi-instance startup/recovery remain open. Bearer-token mode is not enabled.
+- **Exit:** transport, real cookie-session verification, origin enforcement and runtime lifecycle are verified. Production identity/character ownership and deployment security gates remain open.
 
 ### Work discipline and non-goals
 
