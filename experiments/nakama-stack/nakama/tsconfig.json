@@ -12,6 +12,14 @@
   "files": [
     "./node_modules/nakama-runtime/index.d.ts",
     "./src/generated-content.ts",
-    "./src/main.ts"
+    "./src/main.ts",
+    "./src/features/shared.ts",
+    "./src/features/gathering.ts",
+    "./src/features/travel.ts",
+    "./src/features/crafting.ts",
+    "./src/features/quests.ts",
+    "./src/features/combat.ts",
+    "./src/features/items.ts",
+    "./src/features/registry.ts"
   ]
 }
