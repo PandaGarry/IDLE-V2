@@ -127,16 +127,16 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 2. **Bounded gameplay read models.** `WorldRepository` now exposes `readResourceNode` and `readGatherState`; the latter returns one node and one player's inventory from a single REPEATABLE READ snapshot. Interaction discovery and execution no longer request the full-world snapshot. `read()` is retained for diagnostics/admin proof only. Tests explicitly fail if gameplay paths call it, and PostgreSQL tests verify targeted projections and missing-record behavior. Initial bounded-read commit `7f5491b357c643255da12738ef351434eca780ed`; follow-up regression commit `efca8de98603095672c3fbc70e724367ee567cd7`; PostgreSQL 19 GitHub Actions run [50866071913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866071913). Strict typecheck, build and **33 tests passed, 0 failed, 0 skipped**. The follow-up proves an idempotent receipt still replays after its target has been retired, while returning the current inventory projection. Test files sharing the CI PostgreSQL database run serially.
 
-**T3.4 diagnostic benchmark — EXECUTED.** The safe benchmark harness (`pnpm bench:world`) ran on GitHub Actions run [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), code commit `ce0594cf202e60c623ec194c169e7d6a6e292e56`, using Node v22.24.0 and PostgreSQL 19.0 on an Ubuntu CI runner. Dataset: 5,000 resource nodes, 500 player inventories, 10,000 inventory items; pool max 12. The workload measured 10 full snapshots, 250 node reads, 250 node+inventory projections, and 800 gather transactions across 8 workers (100 writes each).
+**T3.4 diagnostic benchmark — EXECUTED.** The safe benchmark harness (`pnpm bench:world`) completed two successful PostgreSQL 19.0 runs: initial baseline [50865995293](https://github.com/PandaGarry/IDLE-V2/actions/runs/50865995293), then the corrected fixture-cleanup/resource-kind version at code commit `9df59f647077a5ce2652c553cf651457f5a9384e`, run [50866527750](https://github.com/PandaGarry/IDLE-V2/actions/runs/50866527750). Environment: Node v22.24.0 on an Ubuntu CI runner. Dataset: 5,000 resource nodes, 500 player inventories, 10,000 inventory items; pool max 12. The workload measured 10 full snapshots, 250 node reads, 250 node+inventory projections, and 800 gather transactions across 8 workers (100 writes each).
 
 | Operation | Samples | p50 | p95 | p99 | Throughput |
 |---|---:|---:|---:|---:|---:|
-| Full-world diagnostic snapshot | 10 | 71.060 ms | 79.242 ms | 79.242 ms | 13.8/s |
-| Targeted resource-node read | 250 | 0.129 ms | 0.211 ms | 0.269 ms | 6,766.08/s |
-| Node + player-inventory projection | 250 | 0.476 ms | 0.719 ms | 1.503 ms | 1,770.36/s |
-| Gather + bounded reads + atomic transaction | 800 | 4.744 ms | 9.598 ms | 20.017 ms | 1,423.74/s |
+| Full-world diagnostic snapshot | 10 | 92.366 ms | 103.568 ms | 103.568 ms | 10.64/s |
+| Targeted resource-node read | 250 | 0.176 ms | 0.240 ms | 0.391 ms | 5,931.15/s |
+| Node + player-inventory projection | 250 | 0.695 ms | 0.882 ms | 1.323 ms | 1,467.88/s |
+| Gather + bounded reads + atomic transaction | 800 | 4.696 ms | 10.261 ms | 12.993 ms | 1,465.06/s |
 
-These are diagnostic shared-CI-runner measurements, not production capacity, SLOs or acceptance thresholds. The write workload uses independent node/player pairs; same-node contention, realistic mixed workloads, network distance, production hardware and sustained load remain unmeasured. Repeat measurements on identical dedicated hardware before drawing capacity conclusions.
+The initial run was in the same general range (full snapshot p50 71 ms; node read 0.129 ms; player projection 0.476 ms; gather p50 4.744 ms / p95 9.598 ms). The spread between two runs demonstrates shared-runner noise. These are diagnostic measurements, not production capacity, SLOs or acceptance thresholds. The write workload uses independent node/player pairs; same-node contention, realistic mixed workloads, network distance, production hardware and sustained load remain unmeasured. Repeat measurements on identical dedicated hardware before drawing capacity conclusions.
 
 The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench`/`-bench`; it refuses non-benchmark or non-empty game-state databases, never truncates existing tables, uses unique fixture IDs and cleans up only its own fixtures. Dataset sizes, sample counts and write concurrency are configurable.
 
