@@ -219,6 +219,7 @@ async function initialSmoke() {
   nextFixture.contentVersion = "test-ethelia-slice-003";
   nextFixture.texts.ru["location.forest-edge.name"] = "Шепчущая поляна · обновлённая версия";
   const nextCompiled = compileContentBundle(nextFixture, schema);
+  assert(nextCompiled.contentHash !== compiled.contentHash, "Changing content version/text did not change the canonical content hash.");
   const nextCreateResponse = await fetch(cmsUrl + "/api/game-content", {
     method: "POST",
     headers: {
@@ -276,6 +277,7 @@ async function verifyRestart() {
   const token = await nakamaAuth(saved.nakamaEmail, saved.nakamaPassword, false);
   const state = await rpc("game.bootstrap", token);
   assert(state.contentHash === saved.contentHash, "Active content bundle changed after Nakama restart.");
+  assert(state.contentVersion === saved.contentVersion, "Active content version changed after Nakama restart.");
   assert(state.character && state.character.displayName === saved.playerName, "Character was not preserved after Nakama restart.");
   assert(state.inventory["item.wild-berries"] === saved.berries, "Berry inventory was not preserved after Nakama restart.");
   assert(state.inventory["item.bitter-herb"] === saved.herbs, "Herb inventory was not preserved after Nakama restart.");
