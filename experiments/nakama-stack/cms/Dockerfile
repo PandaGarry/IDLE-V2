@@ -5,6 +5,7 @@ RUN npm install --no-audit --no-fund
 ENV NODE_PATH=/app/cms/node_modules
 COPY cms/ ./
 COPY contracts ../contracts
+COPY content ../content
 COPY shared ../shared
 COPY scripts ../scripts
 ENV NODE_ENV=development
