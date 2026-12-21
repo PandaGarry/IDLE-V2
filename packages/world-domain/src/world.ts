@@ -124,7 +124,9 @@ export class InMemoryWorldRepository implements WorldRepository {
   async commitGather(command: GatherCommit): Promise<RepositoryCommitResult> {
     if (this.#receipts.has(command.idempotencyKey)) return "duplicate";
     if (!command.playerId.trim() || !command.itemId.trim() || !Number.isSafeInteger(command.amount) ||
-        command.amount < 1 || command.receipt.committedTargetVersion !== command.expectedTargetVersion + 1 ||
+        command.amount < 1 || !Number.isSafeInteger(command.expectedTargetVersion) ||
+        command.expectedTargetVersion < 1 || command.expectedTargetVersion >= Number.MAX_SAFE_INTEGER ||
+        command.receipt.committedTargetVersion !== command.expectedTargetVersion + 1 ||
         command.receipt.request.playerId !== command.playerId ||
         command.receipt.request.targetId !== command.targetId ||
         command.receipt.gathered.itemId !== command.itemId ||
