@@ -1,3 +1,5 @@
+export type ExecutionContext = Readonly<{ actorId: string }>;
+
 export type CapabilityDescriptor<TInput = unknown> = Readonly<{
   id: string;
   version: number;
@@ -9,7 +11,7 @@ export type CapabilityDescriptor<TInput = unknown> = Readonly<{
 
 export type RegisteredCapability<TInput = unknown> = Readonly<{
   descriptor: CapabilityDescriptor<TInput>;
-  execute: (input: TInput) => void;
+  execute: (input: TInput, context: ExecutionContext) => unknown;
 }>;
 
 export class CapabilityRegistry {
