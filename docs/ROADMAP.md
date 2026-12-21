@@ -155,7 +155,17 @@ The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database e
 
 **Counter-overflow invariants — VERIFIED.** Code/test commit `3f1dbc29dd633017d1476fcf8433580fc56ac606`; latest PostgreSQL 19 CI run [50867960976](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867960976). Strict typecheck, build and **37 tests passed, 0 failed, 0 skipped**. Application/domain boundaries reject unsafe version numbers; resource-node versions, player-inventory aggregate versions and item quantities cannot overflow JavaScript safe integers. Both in-memory and PostgreSQL adapters reject exhausted counters before exposing a partial result; PostgreSQL integration tests prove the resource update, inventory update and idempotency receipt all roll back together when an inventory counter is exhausted.
 
-**T3.5 — Authenticated API boundary — NOT STARTED.** Remains blocked until T3.4 invariants and bounded read/performance gates are complete. Do not expand gameplay scope while these foundation gates are open.
+**T3.4 foundation gate — COMPLETE FOR API-PROOF ENTRY; production-like load remains a pre-release gate.** Property-based invariants, bounded gameplay read models, safe-counter checks, PostgreSQL transaction/recovery proofs and diagnostic contention benchmarks are in place. The diagnostic benchmark is not a capacity guarantee; production-like sustained load remains required before launch. It does not block defining the authentication/transport boundary.
+
+**T3.5 — Authenticated HTTP command boundary — IMPLEMENTING.**
+- Pinned Fastify `5.12.10` and Zod `4.6.7` for the first HTTP API proof (MIT; exact versions in package manifest and lockfile).
+- Added a required, provider-neutral authentication callback. It supplies the authenticated player identity; request bodies cannot choose `playerId`, `actorId` or `capabilityId`.
+- Added `GET /v1/world/targets/:targetId/interactions` and `POST /v1/interactions/:interactionId/execute`.
+- Request schemas are strict, bounded and reject unsafe versions. Domain failures map to stable HTTP status/error codes; unexpected errors are sanitized.
+- Added Fastify injection tests for authentication, identity spoofing, malformed/unknown fields, stale versions, idempotency conflicts and sanitized errors.
+- **Not yet implemented:** real identity-provider adapter/session lifecycle, production listen/bootstrap wiring, CORS/origin policy, rate limiting, CSRF policy if cookie auth is selected, API versioning policy and deployment/health integration. Better Auth remains unselected until a provider-specific security/lifecycle review.
+
+This API proof does not add gameplay capabilities or declare the server production-ready.
 
 ## Архитектурные ориентиры
 
