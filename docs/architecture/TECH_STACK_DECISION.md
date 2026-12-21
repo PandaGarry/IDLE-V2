@@ -1328,3 +1328,9 @@ The two locked slots are reserved capacity only. Unlock rules, monetization, ext
 - Locked slots remain empty and cannot be selected, progressed, or used as reward recipients.
 
 This decision refines the previously open durable account-to-character mapping in T3.5; it does not make the Better Auth POC production-ready or close the remaining authentication/deployment security gates.
+
+### Character-slot persistence refinement — 2026-12-21
+
+The one-character rule is a **current policy limit**, not a permanent one-to-one schema assumption. The persistence model must retain stable slot capacity for three positions and enforce the current limit through an authoritative per-account character_limit (default 1, bounded by the three designed slots). Characters are unique by (owner_account_id, slot_index), not by owner_account_id alone. A database trigger/transactional account-row lock enforces the configured limit and prevents concurrent creation from exceeding it. Slots above the current limit project as empty/locked; they are not persisted characters.
+
+Do not add a permanent UNIQUE(owner_account_id) constraint to player_character: that would make a future, explicitly approved multi-character policy require an avoidable schema redesign. Conversely, do not raise the current limit or expose additional creation routes without a separate owner decision. Creation must be atomic, account-scoped and concurrency-safe; retries while the current limit is one resolve to the already-created character. Future multi-character creation must introduce request-level idempotency before enabling additional slots.
