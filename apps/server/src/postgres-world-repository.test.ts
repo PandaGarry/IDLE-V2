@@ -48,6 +48,38 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(state.inventories["player-b"]?.items["item.wood"], 1);
     });
 
+    await t.test("concurrent updates to one player's inventory serialize without lost increments", async () => {
+      await reset([
+        { id: "node-shared-a", kind: "tree", remaining: 2, version: 1 },
+        { id: "node-shared-b", kind: "tree", remaining: 2, version: 1 },
+      ]);
+      await Promise.all([
+        gatherResource(repository, command("same-player", "node-shared-a", "shared-inventory-a")),
+        gatherResource(repository, command("same-player", "node-shared-b", "shared-inventory-b")),
+      ]);
+      const state = await repository.read();
+      assert.equal(state.inventories["same-player"]?.version, 2);
+      assert.equal(state.inventories["same-player"]?.items["item.wood"], 2);
+    });
+
+    await t.test("concurrent reuse of one idempotency key for different commands rolls back the loser", async () => {
+      await reset([
+        { id: "node-key-a", kind: "tree", remaining: 2, version: 1 },
+        { id: "node-key-b", kind: "tree", remaining: 2, version: 1 },
+      ]);
+      const results = await Promise.allSettled([
+        gatherResource(repository, command("same-player", "node-key-a", "collision-key")),
+        gatherResource(repository, command("same-player", "node-key-b", "collision-key")),
+      ]);
+      assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+      const rejected = results.find((result) => result.status === "rejected");
+      assert.ok(rejected && rejected.status === "rejected");
+      assert.match(String(rejected.reason), /IDEMPOTENCY_KEY_REUSED/);
+      const state = await repository.read();
+      assert.equal((state.nodes["node-key-a"]?.remaining === 1) + (state.nodes["node-key-b"]?.remaining === 1), 1);
+      assert.equal(state.inventories["same-player"]?.items["item.wood"], 1);
+    });
+
     await t.test("last resource contention has exactly one winner", async () => {
       await reset([{ id: "node-last", kind: "tree", remaining: 1, version: 1 }]);
       const results = await Promise.allSettled([
