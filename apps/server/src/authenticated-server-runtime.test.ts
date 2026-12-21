@@ -96,6 +96,32 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     const occupiedBody = await occupiedSlots.json() as { slots: Array<{ status: string }> };
     assert.deepEqual(occupiedBody.slots.map((slot) => slot.status), ["occupied", "locked", "locked"]);
 
+    const secondSignup = await fetch(new URL("/api/auth/sign-up/email", runtime.address), {
+      method: "POST",
+      headers: { origin: "http://localhost:3000", "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "IDLE Second Account",
+        email: `idle-second-${randomUUID()}@example.test`,
+        password: "TestPassword-2026!",
+      }),
+    });
+    assert.equal(secondSignup.status, 200);
+    const secondCookies = secondSignup.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+    const secondSlotsResponse = await fetch(new URL("/v1/account/characters", runtime.address), { headers: { cookie: secondCookies } });
+    assert.equal(secondSlotsResponse.status, 200);
+    const secondSlots = await secondSlotsResponse.json() as { slots: Array<{ status: string }> };
+    assert.deepEqual(secondSlots.slots.map((slot) => slot.status), ["available", "locked", "locked"]);
+    const secondGameplayBeforeCharacter = await fetch(new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address), { headers: { cookie: secondCookies } });
+    assert.equal(secondGameplayBeforeCharacter.status, 409);
+    const secondCreated = await fetch(new URL("/v1/account/characters", runtime.address), {
+      method: "POST",
+      headers: { cookie: secondCookies, "content-type": "application/json" },
+      body: JSON.stringify({ displayName: "Second Hero" }),
+    });
+    assert.equal(secondCreated.status, 200);
+    const secondCreatedBody = await secondCreated.json() as { character: { id: string } };
+    assert.notEqual(secondCreatedBody.character.id, playerId);
+
     const discovery = await fetch(
       new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address),
       { headers: { cookie: cookieHeader } },
