@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "test": "pnpm build && node --test dist/apps/server/src/*.test.js",
-    "verify": "pnpm typecheck && pnpm test"
+    "verify": "pnpm typecheck && pnpm test",
+    "test:postgres": "pnpm build && node --test dist/apps/server/src/postgres-world-repository.test.js"
   },
   "devDependencies": {
     "@types/node": "22.19.3",
