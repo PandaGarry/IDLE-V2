@@ -6,6 +6,8 @@ This isolated experiment evaluates Nakama as a possible game foundation from a g
 
 - **Nakama 3.43.0** — account/session, authoritative TypeScript runtime, RPC, game state and content bundle storage.
 - **PostgreSQL 17.12** — one database server for the complete stack. Nakama and Payload use separate databases (`nakama`, `payload`) and separate least-privilege login roles.
+
+Heroic Labs' install pages still contain older CockroachDB-centric wording, but a Heroic Labs staff reply confirms PostgreSQL is officially supported and Heroic Cloud's current production architecture uses PostgreSQL. This proof pins Nakama 3.43.0 + PostgreSQL 17.12 and treats their actual migration/storage/restart tests as the compatibility gate. References: [Heroic Labs staff confirmation](https://forum.heroiclabs.com/t/support-for-microsoft-sql-server/5941/4), [Heroic Cloud architecture](https://heroiclabs.com/docs/heroic-cloud/introduction/architectural-overview/), [Nakama architecture](https://heroiclabs.com/docs/nakama/getting-started/architecture/).
 - **Godot 4.8** — game client, presentation, input and UI.
 - **Heroic Labs Nakama Godot SDK 3.4.0** — client transport adapter; compatibility with Godot 4.8 is still an explicit test gate.
 - **Payload 4.0.0-beta.15** — first CMS authoring/publish candidate.
