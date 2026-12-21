@@ -149,3 +149,14 @@ The fixes above are implemented in the current branch source, but a new passing 
 - Run #116 `50912915493` (includes separate Cockroach RPC/SQL ports): Compose validation, Nakama TypeScript compile and Nakama image build passed; isolated databases started and readiness was still running in the latest queried snapshot.
 - The #116 job has not yet reached Nakama startup, Payload startup, Godot import, CMS/gameplay smoke or restart persistence. These gates remain NOT VERIFIED.
 - Cockroach's official networking guide documents the separate SQL/RPC pattern with SQL on 26257 and node traffic on 26258: https://docs.cockroachlabs.com/docs/stable/cockroach-start. The current Compose flags follow that pattern.
+
+
+## Consolidated database architecture decision — 2026-12-22
+
+The stack proof is being changed from two database servers to **one PostgreSQL 17.12 server**. This is not a decision to put every service into one shared schema: Nakama receives its own `nakama` database and dedicated `nakama` login role; Payload receives its own `payload` database and dedicated `payload` login role. They share the PostgreSQL server process, backup/monitoring endpoint and operational lifecycle while retaining separate database ownership and migrations.
+
+Evidence review: Heroic Labs staff explicitly confirmed PostgreSQL is officially supported by Nakama (forum clarification dated 2025-01-22), and the current Heroic Cloud architecture describes PostgreSQL as the game-data database. Some installation/configuration pages still retain CockroachDB-centric wording, so the experiment must validate the exact pinned Nakama 3.43.0 image with PostgreSQL 17 rather than treating a documentation statement as sufficient. Payload's official PostgreSQL adapter uses Drizzle and node-postgres.
+
+Implementation on this branch replaces the CockroachDB and separate Payload PostgreSQL containers with one `postgres:17.12-alpine` service. A first-initialization script creates the two service roles and databases; Nakama migrations run against `nakama`, Payload uses `payload`. No database port is published to the host by default. CI now waits for both databases on that one server before starting Nakama and Payload.
+
+Acceptance gates added/retained: PostgreSQL container health; both role/database readiness checks; Nakama migration and health; Payload startup; CMS publication into Nakama; Godot import and runtime; gameplay scenario; CMS-offline and Nakama-restart persistence. Until these pass, shared PostgreSQL is an implemented candidate configuration, not a verified compatibility result. If PostgreSQL 17 exposes a pinned-version Nakama incompatibility, record the exact failure and test a supported PostgreSQL version before reverting to CockroachDB.
