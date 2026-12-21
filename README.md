@@ -37,6 +37,6 @@ pnpm verify
 - Authenticated actor здесь передаётся application boundary как доверенный контекст; HTTP transport и реальная auth middleware ещё не подключены.
 - Content fixture имитирует уже подготовленные CMS данные. Payload, authoring UI, публикация из CMS и runtime bundle delivery ещё не подключены.
 - Это не spatial editor, не полноценная система сбора и не production game server.
-- До запуска CI/Codespaces результат имеет статус IMPLEMENTING / TESTS WRITTEN, не VERIFIED.
+- Scoped proof verified by GitHub Actions on commit `fbb27bc29baa34d3bbbb5f431914988504160f4c`: typecheck/build passed, 7 tests passed. PostgreSQL, HTTP/auth, Payload and browser UI remain unverified.
 
 См. `docs/ROADMAP.md`, `docs/architecture/TECH_STACK_DECISION.md` и `docs/GAME_DESIGN_BIBLE.md`.
