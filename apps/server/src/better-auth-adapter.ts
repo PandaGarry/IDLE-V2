@@ -22,11 +22,13 @@ export function createBetterAuthAuthenticator(options: {
     if (!accountId) return undefined;
 
     const playerId = await options.resolvePlayerId(accountId);
-    if (typeof playerId !== "string") return undefined;
-    const normalizedPlayerId = playerId.trim();
-    if (!normalizedPlayerId || normalizedPlayerId.length > 128) return undefined;
-
-    return Object.freeze({ playerId: normalizedPlayerId });
+    if (typeof playerId === "string") {
+      const normalizedPlayerId = playerId.trim();
+      if (normalizedPlayerId && normalizedPlayerId.length <= 128) {
+        return Object.freeze({ accountId, playerId: normalizedPlayerId });
+      }
+    }
+    return Object.freeze({ accountId });
   };
 }
 
