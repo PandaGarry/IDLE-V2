@@ -50,7 +50,7 @@ func _run() -> void:
     if quest_state.get("status") != "accepted":
         _fail("Godot SDK quest state did not survive Nakama restart.")
         return
-    if state.get("contentVersion") != "test-ethelia-slice-002":
+    if state.get("contentVersion") != "test-ethelia-slice-003":
         _fail("Godot SDK active content version did not survive Nakama restart.")
         return
 
