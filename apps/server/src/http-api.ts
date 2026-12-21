@@ -67,6 +67,7 @@ export function createGameHttpServer(options: {
   application: GameApplication;
   authenticate: AuthenticateGameRequest;
   authHandler?: GameAuthHttpHandler;
+  isTrustedOrigin?: (origin: string) => Promise<boolean> | boolean;
   healthCheck?: () => Promise<boolean>;
   logger?: boolean;
 }): FastifyInstance {
@@ -159,6 +160,37 @@ export function createGameHttpServer(options: {
   server.post("/v1/interactions/:interactionId/execute", async (request, reply) => {
     const actor = actors.get(request);
     if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
+
+    const originHeader = request.headers.origin;
+    const refererHeader = request.headers.referer;
+    let requestOrigin: string | undefined;
+    if (originHeader !== undefined) {
+      if (typeof originHeader !== "string") {
+        return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+      }
+      try {
+        const parsedOrigin = new URL(originHeader);
+        if (parsedOrigin.origin !== originHeader) {
+          return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+        }
+        requestOrigin = parsedOrigin.origin;
+      } catch {
+        return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+      }
+    } else if (refererHeader !== undefined) {
+      if (typeof refererHeader !== "string") {
+        return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+      }
+      try {
+        requestOrigin = new URL(refererHeader).origin;
+      } catch {
+        return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+      }
+    }
+    if (requestOrigin && options.isTrustedOrigin && !(await options.isTrustedOrigin(requestOrigin))) {
+      return reply.code(403).send({ error: { code: "UNTRUSTED_ORIGIN" } });
+    }
+
     const contentType = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
     if (contentType !== "application/json") {
       return reply.code(415).send({ error: { code: "UNSUPPORTED_MEDIA_TYPE" } });
