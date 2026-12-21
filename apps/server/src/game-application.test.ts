@@ -145,3 +145,30 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
   assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
 });
+
+
+test("reusing an idempotency key for a different command is rejected", () => {
+  const app = createGameApplication();
+  const [wood] = app.discoverInteractions("node.oak-01");
+  const [berries] = app.discoverInteractions("node.berry-01");
+  assert.ok(wood);
+  assert.ok(berries);
+  app.executeInteraction(wood.id, actor, {
+    targetId: wood.targetId,
+    expectedTargetVersion: wood.targetVersion,
+    idempotencyKey: "reused-key",
+  });
+  assert.throws(() => app.executeInteraction(berries.id, actor, {
+    targetId: berries.targetId,
+    expectedTargetVersion: berries.targetVersion,
+    idempotencyKey: "reused-key",
+  }), /IDEMPOTENCY_KEY_REUSED/);
+});
+
+test("repository rejects invalid persisted world state at construction", () => {
+  const invalid = {
+    nodes: { "node.bad": { id: "node.other", kind: "tree", remaining: -1, version: 0 } },
+    inventories: {},
+  } as unknown as WorldState;
+  assert.throws(() => new InMemoryWorldRepository(invalid), /INVALID_WORLD_NODE/);
+});
