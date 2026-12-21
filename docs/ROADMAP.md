@@ -121,7 +121,7 @@ Remaining T3.3 work: define handling for ambiguous commit acknowledgement at the
 
 **Proof boundary:** this is a bounded PostgreSQL 19.0 integration proof, not production readiness. Host/kernel or storage failure, production failover, multi-host deployment, authenticated API integration and representative load/performance remain unverified. The current full-world `read()` snapshot is proof/debug oriented; large-world production paths need bounded aggregate reads/read models before rollout.
 
-**T3.4 — Invariants and measured performance — IMPLEMENTING.** Two sub-slices are VERIFIED:
+**T3.4 — Invariants and measured performance — IMPLEMENTING.** Four bounded sub-slices are VERIFIED:
 
 1. **Property-based invariants.** Pinned dev dependency `fast-check@4.11.0`; property test commit `9f35305c99585c0c005c79cac5ba4e55be52bc8b`; CI run [50864146289](https://github.com/PandaGarry/IDLE-V2/actions/runs/50864146289). A deterministic property suite executes 100 generated command sequences (up to 100 operations each) and checks resource conservation, nonnegative/valid state, per-node version increments, per-player inventory version/item totals, idempotent replay and mismatched-key rejection.
 
@@ -146,6 +146,8 @@ The dataset contained 5,000 resource nodes, 500 player inventories and 10,000 in
 The contention run confirms that a hot resource node is materially more expensive than independent nodes because optimistic conflicts require retries. Shared-inventory contention is also visible but lower in this workload. The current harness records successful-operation latency; retry counts are being added separately. These are diagnostic shared-runner measurements, not production capacity, SLOs or acceptance thresholds. Runner hardware is uncontrolled and ranges are not confidence intervals. Mixed production workloads, network distance, sustained load and production hardware remain unmeasured.
 
 The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database ending in `_bench` or `-bench`; it refuses non-empty game-state tables, never truncates existing data, uses unique fixture IDs and cleans up only its own fixtures. Dataset sizes, sample counts and write concurrency are configurable.
+
+**Counter-overflow invariants — VERIFIED.** Code/test commit `3f1dbc29dd633017d1476fcf8433580fc56ac606`; PostgreSQL 19 CI run [50867525733](https://github.com/PandaGarry/IDLE-V2/actions/runs/50867525733). Strict typecheck, build and **37 tests passed, 0 failed, 0 skipped**. Application/domain boundaries reject unsafe version numbers; resource-node versions, player-inventory aggregate versions and item quantities cannot overflow JavaScript safe integers. Both in-memory and PostgreSQL adapters reject exhausted counters before exposing a partial result; PostgreSQL integration tests prove the resource update, inventory update and idempotency receipt all roll back together when an inventory counter is exhausted.
 
 **T3.5 — Authenticated API boundary — NOT STARTED.** Remains blocked until T3.4 invariants and bounded read/performance gates are complete. Do not expand gameplay scope while these foundation gates are open.
 
