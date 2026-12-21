@@ -35,7 +35,7 @@ test("duplicate commands replay their receipt without granting duplicate resourc
   const first = await app.executeInteraction(interaction.id, actor, command);
   const second = await app.executeInteraction(interaction.id, actor, command);
   assert.equal(first.current.inventory?.items["item.wood"], 1);
-  assert.equal(first.current.inventory?.items["item.wood"], 1);
+  assert.equal(second.current.inventory?.items["item.wood"], 1);
   assert.equal(second.replayed, true);
 });
 
@@ -43,7 +43,7 @@ test("idempotency keys are scoped to the authenticated player", async () => {
   const app = createGameApplication();
   const [firstInteraction] = await app.discoverInteractions("node.oak-01");
   assert.ok(firstInteraction);
-  await app.executeInteraction(firstInteraction.id, actor, {
+  const first = await app.executeInteraction(firstInteraction.id, actor, {
     targetId: firstInteraction.targetId, expectedTargetVersion: firstInteraction.targetVersion, idempotencyKey: "shared-client-key",
   });
   const [secondInteraction] = await app.discoverInteractions("node.oak-01");
