@@ -165,3 +165,8 @@ Acceptance gates added/retained: PostgreSQL container health; both role/database
 ### PostgreSQL single-server integration checkpoint — run #152 (2026-12-22)
 
 Workflow run `50914816904` has passed: Compose validation, Nakama TypeScript compilation, pinned Nakama image build, PostgreSQL container startup, SQL-level readiness checks against both `nakama` and `payload` databases under their dedicated roles, and Nakama service startup/migration command. The Nakama health endpoint check is still in progress in the latest snapshot. This is the first runtime evidence that one PostgreSQL 17.12 server can host both service databases and that the pinned Nakama image can be launched against its dedicated PostgreSQL database. It is not yet evidence of completed Nakama health, Payload startup, Godot import, CMS publishing/gameplay or persistence after restart.
+
+
+### Nakama on PostgreSQL — migration proof and startup correction (2026-12-22)
+
+Run #152 `50914816904` reached the real Nakama startup on PostgreSQL 17.12. Nakama reported the database server version as PostgreSQL 17.12, successfully applied all 20 migrations, and a subsequent startup attempt reported zero pending migrations. The server then exited with the explicit configuration error `Name must be 1-16 characters` because the configured node name `idle-nakama-proof` exceeded Nakama's 16-character limit. This is not a PostgreSQL compatibility failure. The Compose node name is now shortened to `idle-proof` in commit `5b407a24b765691be49411e3fb48e21431d5e387`. Next CI must confirm Nakama health and continue to Payload/Godot/gameplay gates.
