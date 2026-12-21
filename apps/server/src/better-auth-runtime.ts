@@ -1,7 +1,7 @@
 import { getMigrations } from "better-auth/db/migration";
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
-import { createBetterAuthAuthenticator } from "./better-auth-adapter.js";
+import { createBetterAuthAuthenticator, createBetterAuthHttpHandler } from "./better-auth-adapter.js";
 
 export type BetterAuthRuntimeOptions = Readonly<{
   connectionString: string;
@@ -82,6 +82,7 @@ export async function startBetterAuthRuntime(options: BetterAuthRuntimeOptions) 
         auth,
         resolvePlayerId: options.resolvePlayerId,
       }),
+      handler: createBetterAuthHttpHandler(auth, options.baseURL),
       async health(): Promise<boolean> {
         try {
           await pool.query("SELECT 1");
