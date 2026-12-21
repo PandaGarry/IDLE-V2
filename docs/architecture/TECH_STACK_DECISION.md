@@ -71,3 +71,31 @@ IDLE-Test содержит более поздние решения: 4 стол�
 ## Условие окончательного утверждения
 
 Полный аудит, domain/runtime/save прототип, воспроизводимая сборка в Codespaces, тесты offline progression и save round-trip, измерения на мобильном устройстве. До этого стек — выбранное направление, а не объявленная готовой реализация.
+
+
+## 8. UI и инженерные инструменты
+
+Дополнительно к базовому стеку:
+- Tailwind CSS 4 + CSS variables/design tokens — быстрые адаптивные layout и единая тема.
+- Radix UI primitives — доступные dialogs, popovers, tabs, menus и keyboard interactions; игровые компоненты оформляются своим UI kit.
+- Lucide icons — только для системных действий; игровые иконки идут через утверждённый art pipeline.
+- React Query/TanStack Query — только для server/cache state, не для локального игрового state.
+- PWA/service worker — оценить после local persistence и offline runtime; не вводить до согласования cache/update policy.
+
+Не выбирать Next.js на старте: приложение — client-first idle RPG с локальным игровым циклом и offline save. SSR не даёт достаточной ценности для игрового runtime, зато добавляет server/client boundary и hosting complexity. Если появится отдельный SEO-лендинг, его можно разместить отдельно от игрового приложения.
+
+## 9. Стратегия тестов
+
+- Pure domain: тесты без браузера и React. Сохранить возможность запуска без UI; можно оставить Node built-in test runner для полностью чистых модулей.
+- App/integration: Vitest для Vite-native окружения, adapters, React components и storage mocks.
+- E2E: Playwright для flows создания героя, прогрессии, боя, экипировки, импорта/экспорта сейва и responsive.
+- Simulation: seeded RNG + фиксированное время; golden fixtures для offline simulation и balance scenarios.
+- Visual regression: Playwright screenshots для ключевых viewport после стабилизации UI.
+
+## 10. Supply-chain и воспроизводимость
+
+- pnpm lockfile обязателен; CI использует frozen lockfile.
+- Рассмотреть minimumReleaseAge (например 24 часа) как защиту от свежих вредоносных релизов, с узким allowlist только для обоснованных исключений.
+- Не использовать floating dependencies без необходимости.
+- Секреты и service-role credentials не попадают в client bundle.
+- GitHub Actions выполняет install, lint, typecheck, unit, build и выбранные E2E smoke.
