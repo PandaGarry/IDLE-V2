@@ -793,3 +793,29 @@ The durable ownership slice previously recorded above is now being connected to 
 **CI VERIFIED:** final code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`; PostgreSQL 19 GitHub Actions run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path, locked-slot checks and a second account proving ownership isolation. Earlier repository-only verification remains recorded above.
 
 **T3.6 exit:** durable account/character ownership and the bounded authenticated HTTP path are verified. Offline progression and production authentication/deployment are separate future milestones.
+
+
+## Nakama/Godot/CMS proof — evidence reconciliation (2026-12-22)
+
+**Статус: IN PROGRESS / runtime proof NOT VERIFIED.** Повторно сверены файлы рабочей ветки `experiment/nakama-godot-cms`. Nakama image builder действительно запускает `test:content`, `build:content` и TypeScript `build`; в runtime tsconfig присутствует `"types": []`, добавленное после ошибки TS2688. Это подтверждает наличие исправления в файле, но само по себе не подтверждает успешный повторный CI.
+
+### Зафиксированные факты конфигурации
+- Nakama server image: `heroiclabs/nakama:3.43.0`; runtime dependency `nakama-common#v1.50.0`; TypeScript 5.9.3.
+- Nakama DB: CockroachDB `v25.4.24`, отдельный volume. Это осознанный выбор совместимый с официально рекомендуемым/официально поддерживаемым вариантом Nakama; PostgreSQL в документации Heroic Labs обозначен как неофициальный вариант для development. Payload имеет собственный PostgreSQL `17.12-alpine` и отдельную БД. Источники: https://heroiclabs.com/docs/nakama/getting-started/install/linux/ и https://heroiclabs.com/docs/nakama/getting-started/architecture/.
+- CMS image строится на Node `24.22.3-alpine`; Payload config содержит custom publish endpoint, проверку роли admin, shared compiler и вызов Nakama RPC. Это пока статически прочитанный код, не подтверждённый работающий CMS→Nakama путь.
+- Godot project заявляет Godot 4.x и подключает Nakama autoload. Официальный Godot SDK поддерживает Godot 4.0+, но фактический импорт/запуск именно этой копии SDK ещё не доказан: https://github.com/heroiclabs/nakama-godot.
+
+### Проверки и ограничения доказательств
+- Dockerfile содержит запуск unit-тестов content compiler до сборки runtime; package script использует Node test runner.
+- Последний ранее известный CI run `50910279644` завершился FAILURE на TypeScript compile (TS2688: отсутствует типизация `require-from-string`); image build/start были пропущены. Исправление `types: []` присутствует в текущем файле ветки, однако новый успешный run для точного HEAD этой ветки ещё не подтверждён. Не считать TS compile исправленным до CI evidence.
+- Не подтверждены: Nakama image build/start/health, Payload clean build/migrations/admin bootstrap, publish endpoint, Godot SDK import and runtime, real client login/character/gather, persistence after service restart, concurrency/idempotency, negative security tests.
+- Compiler unit tests не равны интеграционным тестам. Наличие recipe/quest/enemy в content schema не означает реализованные craft/quest/combat mechanics.
+
+### Следующий ограниченный пакет работ
+1. Получить CI evidence по точному HEAD ветки после TS config correction; исправлять только конкретные ошибки.
+2. Довести один реальный vertical loop: Payload author/publish → immutable bundle active in Nakama → Godot authenticate/bootstrap → gather → logout/login → persisted state.
+3. Проверить authoritative ownership, duplicate command under concurrency, invalid/stale content version, forged reward, restart persistence и unauthorized publish.
+4. Только после этого расширять proof на crafting/quest/combat; сначала реализовать механику на сервере и тестировать, а не засчитывать одни лишь content definitions.
+5. Сверить Storage Engine concurrency/atomicity с фактическими тестами; не полагаться на optimistic retry как на доказательство multi-object transaction.
+
+No production approval, no merge, no main changes. Existing verified Game Core results remain separate from this experiment.
