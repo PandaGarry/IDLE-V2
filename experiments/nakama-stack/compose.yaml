@@ -29,8 +29,8 @@ services:
 
   nakama:
     build:
-      context: ./nakama
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: nakama/Dockerfile
     depends_on:
       cockroach:
         condition: service_healthy
