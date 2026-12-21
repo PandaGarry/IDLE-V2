@@ -1223,17 +1223,37 @@ The in-memory adapter validates persisted world snapshots on construction, inclu
 
 **CI evidence:** frozen dependency install, strict TypeScript typecheck, TypeScript build and 11 tests passed (11 passed, 0 failed). The suite includes target-local version behavior, current-snapshot replay, simulated concurrent duplicate resolution, mismatched idempotency-key reuse rejection and invalid persisted-state rejection.
 
-**Limit:** this proves the in-memory contract and deterministic test doubles only. It does not prove real database transaction isolation, process-level concurrency, crash recovery or PostgreSQL durability. Those remain T3.2/T3.3 gates.
+**Historical limit:** this statement described the initial in-memory-only milestone and is superseded by the PostgreSQL T3.2/T3.3 verification record below.
 
 
 ### PostgreSQL driver decision record — 2026-12-21
 
-**Status: SELECTED FOR T3.2 POC; not yet installed or runtime-verified.**
+**Status: IMPLEMENTED AND CI-VERIFIED for the bounded T3.2 PostgreSQL proof.**
 
 Use node-postgres (`pg@8.23.1`) with TypeScript declarations (`@types/pg@8.23.1`) for the first isolated adapter. Reasons: official compatibility documentation lists Node 22; the package is MIT-licensed; it provides a small low-level API with connection pooling and explicit transaction control. This keeps transaction boundaries visible and avoids choosing an ORM before the CMS/database integration proof.
 
 Transaction discipline is mandatory: acquire one client from the pool, issue BEGIN/queries/COMMIT or ROLLBACK on that same client, and release it in a finally block. The library documentation explicitly warns not to distribute transaction statements through pool.query. Sources: https://node-postgres.com/ and https://node-postgres.com/features/transactions
 
-The repository port must become asynchronous before this adapter is introduced. The current sync port and in-memory adapter remain the reference fixture; do not disguise database I/O behind synchronous methods.
+The repository port was converted to asynchronous methods before introducing the PostgreSQL adapter. Both the in-memory and PostgreSQL adapters implement this contract; database I/O is not disguised behind synchronous wrappers.
 
 Exact candidate versions and MIT licenses: https://www.npmjs.com/package/pg and https://www.npmjs.com/package/@types/pg
+
+
+### T3 implementation and verification reconciliation — 2026-12-21
+
+This status supersedes the earlier prospective T3 checklists and the initial in-memory-only limitation above. The detailed milestone checklist and acceptance boundaries are maintained in `docs/ROADMAP.md`.
+
+| Slice | Status | Evidence / remaining boundary |
+|---|---|---|
+| T3.1 Domain and repository contract | VERIFIED | Target-local versions, player inventory aggregates, idempotency binding/replay and validated in-memory state. |
+| T3.2 PostgreSQL adapter and migrations | VERIFIED | Async repository port, atomic PostgreSQL transaction, safe constraints, advisory-lock/checksum migration runner and PostgreSQL 19 CI integration. |
+| T3.3 Failure and recovery | VERIFIED for bounded proof | Process restart, lost-response retry, transaction rollback, dropped connection/backend termination and concurrent contention covered. Production failover and real network-level ambiguous acknowledgement remain open. |
+| T3.4 Invariants and bounded reads | VERIFIED within proof scope | fast-check generated command sequences, safe-integer overflow regressions, bounded projections and two diagnostic benchmark runs. Production-like performance envelope is not verified. |
+| T3.5 Authenticated HTTP boundary | IMPLEMENTING | Fastify 5 + Zod transport, server-injected actor port and HTTP integration tests. Production identity/session verifier and runtime lifecycle wiring are not yet integrated. |
+
+**Latest complete CI evidence:** code commit `ee82a358c1e1df30a533e1f3be295994395efa2c`, GitHub Actions run [50868865837](https://github.com/PandaGarry/IDLE-V2/actions/runs/50868865837): strict TypeScript typecheck, build and **43 tests passed, 0 failed, 0 skipped**, including PostgreSQL 19 integration and HTTP boundary tests.
+
+**Dependencies now pinned and lockfile committed:** `pg@8.23.1`, `@types/pg@8.23.1`, `fast-check@4.11.0`, `fastify@5.12.10`, `zod@4.6.7`. Fastify/Zod are limited to the transport boundary; the game domain and repository contracts remain independent of HTTP.
+
+**Benchmark interpretation:** two successful isolated benchmark runs are recorded in the roadmap and above. A subsequent workflow attempt on the pre-refresh lockfile commit failed during frozen dependency installation, before benchmark execution; it was a dependency-lock mismatch, not a benchmark assertion or runtime failure. The lockfile has since been regenerated. Re-run the benchmark workflow on the lockfile-corrected head before treating the current benchmark harness revision as re-verified.
+
