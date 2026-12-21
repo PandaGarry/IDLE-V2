@@ -5,6 +5,7 @@ const handleCraft: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["recipeId"]);
   const recipeId = typeof payload.recipeId === "string" ? payload.recipeId : "";
   const recipe = bundle.recipes.filter(function(candidate) { return candidate.id === recipeId; })[0];
   if (!recipe) throw fail("Unknown crafting recipe.", nkruntime.Codes.NOT_FOUND);
