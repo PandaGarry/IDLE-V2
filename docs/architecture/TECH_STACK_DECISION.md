@@ -793,3 +793,170 @@ Until these gates are actually executed on a recorded commit, status remains DES
 - pnpm 12: https://pnpm.io/blog/releases/12.0
 - Payload releases: https://github.com/payloadcms/payload/releases
 - Better Auth changelog: https://better-auth.com/changelog
+
+
+## Adaptive Game Core and capability-extension architecture — 2026-12-21
+
+**Status: APPROVED DESIGN DIRECTION; implementation NOT STARTED.** This section defines how the game understands, validates, executes and exposes new functionality. It supersedes narrower client-first or single-player assumptions in earlier introductory sections. It is a design contract, not an implementation claim.
+
+### 1. The runtime does not guess what a feature means
+
+The game must never infer executable behavior from a feature name, description, CMS label or arbitrary data. A feature becomes executable only through an explicit, versioned contract understood by the runtime.
+
+Every feature has two complementary parts:
+
+- **Executable capability:** reviewed code implementing behavior and declaring inputs, outputs, state effects, permissions, failure modes and compatibility.
+- **Feature definition/composition:** validated data selecting and configuring registered capabilities, defining when they are available, how they connect to other definitions, and how they are presented to players.
+
+CMS can compose only capabilities registered by the deployed runtime. A description such as “perform a ritual” is explanatory content, not executable logic. The ritual must reference known actions, conditions, costs, effects, targets and state transitions.
+
+### 2. Layered architecture and ownership
+
+Use these logical layers; they do not imply one package, process or microservice per item:
+
+1. **Platform primitives:** identity, stable IDs, schemas, clock, seeded RNG, units, localization, permissions, persistence ports, telemetry and error/result conventions.
+2. **Game Core:** deterministic execution contracts, command/query handling, event envelope, capability registry, state-transition orchestration, transaction boundaries and compatibility checks. Core provides mechanisms; it does not contain every game rule.
+3. **Domain blocks:** World, Characters, Items, Gathering, Crafting, Combat, NPCs, Economy, Quests and other cohesive domains. Each owns its rules, data, invariants and public contracts.
+4. **Registered capabilities:** small executable operations exposed by a domain, such as inventory reservation, resource gathering, status application, trade quotation or production start. Names are illustrative, not final APIs.
+5. **Declarative definitions:** versioned content and rules composing registered capabilities through typed inputs, selectors, conditions, triggers, effects, transitions, schedules and limits.
+6. **Application surfaces:** player UI, admin UI, API and background orchestration. They submit commands or render available interactions; they do not implement authoritative rules.
+7. **Adapters/infrastructure:** PostgreSQL, object storage, transport, queues, Payload and telemetry providers behind explicit ports.
+
+A domain block owns its data and mutations. Other blocks use its public commands, queries and events rather than directly writing its tables. Core coordinates contracts and execution but must not become a universal god-object.
+
+### 3. How the game understands a new feature
+
+Every runtime capability registers a machine-readable descriptor consumed by validation, the content compiler, admin tooling, runtime dispatch, diagnostics and compatibility checks. A descriptor declares, as applicable:
+
+- stable capability ID, semantic version, owning domain and lifecycle status;
+- purpose/help/localization keys;
+- typed input and output/result schemas, defaults and allowed values;
+- target/selector types and required entity capabilities;
+- preconditions, permissions and authorization context;
+- state read/write scope and owning domain;
+- emitted and consumed domain events;
+- deterministic/RNG requirements and time semantics;
+- transaction/atomicity requirements and idempotency policy;
+- resource budgets, limits, timeout and retry classification;
+- typed failure codes and recoverability;
+- content schema/runtime compatibility range;
+- player interaction/presentation contract where applicable;
+- fixtures, invariants and observability metadata.
+
+The implementation is registered against the descriptor at build/startup. Startup validation fails closed if an implementation is missing, duplicated, incompatible or violates declared dependencies. A CMS record containing a capability ID never makes that capability executable by itself.
+
+### 4. Commands, queries, events and state transitions
+
+Keep interaction contracts distinct:
+
+- **Command:** asks an authoritative domain to attempt a state change. It is validated, authorized and may fail with a typed result.
+- **Query:** reads an authorized view without mutating state.
+- **Domain event:** records a fact that has already occurred. Consumers must not reinterpret it as permission to repeat the original mutation.
+- **State machine/workflow:** defines allowed states and transitions using registered commands, conditions and effects, with bounded execution and explicit ownership.
+- **Presentation/interaction definition:** tells clients how to display a supported interaction and collect typed player input. It cannot grant authority or bypass server validation.
+
+Commands carry an actor, target, typed input, correlation/causation IDs, expected version where concurrency matters, idempotency key where retries are possible, and typed result. The application layer routes commands to the owning domain. Domain logic validates invariants; persistence adapters commit state atomically. Events are emitted only after the state change commits; use an outbox or equivalent reliable delivery pattern when cross-process delivery is needed.
+
+Queries must not hide mutations. Events must not become unvalidated remote procedure calls. Cross-domain workflows must be explicit, observable and recoverable rather than hidden chains of direct imports.
+
+### 5. How players interact with a new feature
+
+A feature is not player-interactable merely because it exists in CMS. Its domain exposes an interaction contract discoverable by the client.
+
+1. Runtime determines available interactions for the actor, target, location, state and content version.
+2. Server returns a typed interaction description: stable interaction ID, localized label/help, icon/media reference, input schema, target requirements, availability state and optional disabled reason.
+3. Client renders an appropriate known UI pattern: button, menu, form, choice list, progress view, dialogue, map action or another registered presentation component.
+4. Player submits a command with the interaction ID and typed input.
+5. Authoritative server re-evaluates preconditions, permissions, costs, range, cooldowns, inventory and current state. Client availability is advisory, never trusted.
+6. Owning domain commits or rejects the command and returns a typed result; client updates from authoritative state/events.
+7. Action is logged and observed according to its risk and domain requirements.
+
+Presentation components are a controlled registry too. Content may select/configure supported components, but cannot inject arbitrary client JavaScript, HTML or privileged actions. Unknown interaction/presentation versions produce a safe unsupported state, not guessed behavior.
+
+A feature using existing interaction patterns can become usable without a bespoke client rewrite. A genuinely new interaction pattern requires a reviewed client capability and release; content can configure it afterward.
+
+### 6. Three change levels and extension lifecycle
+
+**Level A — content:** new objects, NPCs, recipes, dialogue, quests, locations, rewards, encounters and other definitions using existing schemas/capabilities. No runtime code change.
+
+**Level B — composition/configuration:** new combinations of registered conditions, actions, effects, formulas, transitions, schedules and presentation patterns within supported limits. No runtime code change; content validation, preview and publication are required.
+
+**Level C — new executable capability or invariant:** behavior the runtime cannot perform, a new domain state model, command semantics, interaction primitive, protocol or persistence invariant. Requires code, review, tests and deployment. After deployment, the capability is registered and its safe parameters become configurable through CMS.
+
+Lifecycle:
+
+Problem/use case → domain ownership → contract and acceptance criteria → capability implementation → tests → registry integration → admin schema/editor → content composition → compiler validation → immutable release → compatible runtime deployment → player interaction → telemetry/review.
+
+For existing functionality, preserve public contracts where possible. Breaking changes require a new contract version, explicit content/save/state migration, a bounded compatibility window where practical, and removal of the old version only after usage and migration are verified.
+
+### 7. Module manifests and dependency graph
+
+Each domain module declares stable module ID, version, owner, lifecycle, provided capability IDs/versions, consumed contracts/events, owned schemas and migrations, persistence ownership, transaction boundaries, permissions/admin contributions, required platform/runtime versions, publication dependencies and compatibility range, tests/fixtures and diagnostics.
+
+The registry validates the dependency graph. Reject missing dependencies, duplicate capability IDs, unsupported versions and circular dependencies. Optional integrations declare degraded behavior. Registration order must be deterministic and must not depend on filesystem discovery order or hidden side effects.
+
+Do not create a package for every entity or capability. A domain block may register many capabilities. Split a block only when ownership, release cadence, scaling, security boundary or team responsibility justifies it.
+
+### 8. Declarative mechanic composition and safety
+
+The typed composition layer may include selectors, predicates, actions, effects, formulas with typed operands, triggers, event subscriptions, state machines, bounded workflows, schedules, cooldowns, limits, eligibility rules and interaction definitions.
+
+Rules need explicit execution order where order matters, cycle detection, maximum steps/depth, execution budgets, recursion protection and clear error semantics. Avoid arbitrary loops and unbounded graph traversal. Formula evaluation must be deterministic under declared inputs and must not expose filesystem, network, process, database or secret access.
+
+The compiler statically validates schemas, references, capability versions, type compatibility, dependency closure, cycles, numeric bounds and permissions. Representative simulations validate behavior static checks cannot prove. High-risk economy, inventory, combat and world mutations retain code-owned invariants and authoritative transactional enforcement.
+
+No arbitrary JavaScript/TypeScript/SQL/shell or unrestricted scripts in CMS. A future sandboxed language requires a separate security, determinism, resource-isolation and compatibility decision; it is not assumed by this design.
+
+### 9. Data ownership, transactions and consistency
+
+- Each domain block owns its authoritative records and mutation rules.
+- Core owns shared execution contracts, not a universal entity table or all domain data.
+- Cross-domain writes occur through explicit application workflows and domain commands.
+- Atomicity is guaranteed within a defined transaction boundary. Cross-domain/process workflows use explicit state machines, outbox/inbox, idempotency and compensating actions where distributed transactions are unavailable.
+- Player inventory, currency, market settlement and shared-world mutations are server-authoritative.
+- CMS owns authored definitions and approved configuration; it does not own live stock, player saves, combat ticks or transactional world state.
+- Client caches/local persistence are projections or offline conveniences, never authority for shared multiplayer state.
+- Persisted contracts have schema/version and documented migration/recovery policy.
+
+### 10. Performance, stability and evolution
+
+Avoid both a giant generic engine and a framework-heavy plugin maze.
+
+- Use direct typed calls inside a process for synchronous domain operations; use events for decoupled reactions/integration, not every function call.
+- Avoid reflection-heavy dispatch in hot loops. Resolve capability IDs to validated handlers during startup/compilation and use prevalidated runtime structures.
+- Compile authored graphs/expressions into bounded execution representations; do not repeatedly parse CMS JSON on every tick.
+- Cache immutable bundles and derived indexes by content version/hash.
+- Keep runtime state separate from immutable definitions; use snapshots/checkpoints and bounded deterministic replay only where justified.
+- Profile representative workloads before adding workers, Redis, queues, microservices or distributed simulation.
+- Observe command latency, capability failures, queue lag, simulation duration, state conflicts, bundle compatibility and module health.
+- Modules declare resource limits and failure behavior. Optional non-critical modules may degrade in isolation; a required capability missing from a bundle blocks activation rather than corrupting the world.
+- Use feature flags and staged rollout for risky behavior, with explicit rollback and data-migration constraints.
+
+### 11. Required tests for new or changed capabilities
+
+Define tests appropriate to the capability for descriptor/schema validation and registry uniqueness; valid, invalid, boundary and unauthorized inputs; deterministic outputs with fixed clock and seeded RNG; state invariants; transaction rollback and concurrent updates; duplicate/retry/idempotency behavior; event delivery/replay and consumer idempotency; compiler compatibility and dependency validation; interaction discovery/submission and stale/forged client input; migrations/rollback; and bounded runtime cost/failure isolation for hot or high-risk capabilities.
+
+A capability is not VERIFIED because it registers or appears in admin. Verification requires tests run against a specific commit in an executable environment.
+
+### 12. First architecture proof
+
+Extend the neutral World → Settlement → Location → Environment Object + NPC + Item/Resource proof with one actual player interaction:
+
+- client inspects a placed object and receives typed available interactions;
+- one interaction is submitted as an authoritative command;
+- owning domain validates and commits a bounded state change;
+- a domain event/result updates the client view;
+- interaction is configured through registered primitives and published content;
+- runtime works with CMS unavailable and safely rejects unsupported capability/content versions.
+
+Keep the first interaction deliberately small (for example, inspect a neutral resource object and perform a bounded gather action if that domain is in the slice). Do not implement combat, a general scripting language or all interaction widgets in this proof.
+
+### 13. Non-goals
+
+- No automatic semantic understanding of arbitrary feature descriptions.
+- No arbitrary code execution from CMS.
+- No universal entity/component database abstraction that erases domain ownership.
+- No event bus for every internal method call.
+- No microservice/plugin process per game block.
+- No promise that every future feature can be added without code; new code capabilities must be isolated, registered, reusable and then configurable.
+- No implementation or verification claim until code and tests exist.
