@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Pool } from "pg";
+import { PostgresWorldRepository } from "../../../packages/world-domain/src/postgres-world-repository.js";
+import { gatherResource, type GatherCommand } from "../../../packages/world-domain/src/world.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+test("PostgreSQL repository preserves atomic world-state invariants", { skip: !databaseUrl }, async (t) => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const repository = new PostgresWorldRepository(pool);
+  const migration = readFileSync(
+    new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
+    "utf8",
+  );
+  await pool.query(migration);
+
+  async function reset(nodes: Array<{ id: string; kind: "tree" | "berry-bush"; remaining: number; version: number }>) {
+    await pool.query("TRUNCATE world_idempotency_receipt, player_inventory_item, player_inventory, world_resource_node");
+    for (const node of nodes) {
+      await pool.query(
+        "INSERT INTO world_resource_node (id, kind, remaining, version) VALUES ($1, $2, $3, $4)",
+        [node.id, node.kind, node.remaining, node.version],
+      );
+    }
+  }
+
+  function command(playerId: string, targetId: string, key: string, version = 1): GatherCommand {
+    return { playerId, resourceKind: "wood", targetId, expectedTargetVersion: version, idempotencyKey: key };
+  }
+
+  try {
+    await t.test("independent resource nodes commit concurrently", async () => {
+      await reset([
+        { id: "node-a", kind: "tree", remaining: 2, version: 1 },
+        { id: "node-b", kind: "tree", remaining: 2, version: 1 },
+      ]);
+      const results = await Promise.all([
+        gatherResource(repository, command("player-a", "node-a", "independent-a")),
+        gatherResource(repository, command("player-b", "node-b", "independent-b")),
+      ]);
+      assert.equal(results.length, 2);
+      const state = await repository.read();
+      assert.equal(state.nodes["node-a"]?.remaining, 1);
+      assert.equal(state.nodes["node-b"]?.remaining, 1);
+      assert.equal(state.inventories["player-a"]?.items["item.wood"], 1);
+      assert.equal(state.inventories["player-b"]?.items["item.wood"], 1);
+    });
+
+    await t.test("last resource contention has exactly one winner", async () => {
+      await reset([{ id: "node-last", kind: "tree", remaining: 1, version: 1 }]);
+      const results = await Promise.allSettled([
+        gatherResource(repository, command("player-a", "node-last", "last-a")),
+        gatherResource(repository, command("player-b", "node-last", "last-b")),
+      ]);
+      assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+      assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+      const state = await repository.read();
+      assert.equal(state.nodes["node-last"]?.remaining, 0);
+      const totalWood = Object.values(state.inventories).reduce((sum, inventory) => sum + (inventory.items["item.wood"] ?? 0), 0);
+      assert.equal(totalWood, 1);
+    });
+
+    await t.test("concurrent identical idempotency key grants exactly once", async () => {
+      await reset([{ id: "node-idem", kind: "tree", remaining: 2, version: 1 }]);
+      const same = command("player-a", "node-idem", "same-request");
+      const results = await Promise.all([gatherResource(repository, same), gatherResource(repository, same)]);
+      assert.equal(results.filter((result) => result.replayed).length, 1);
+      const state = await repository.read();
+      assert.equal(state.nodes["node-idem"]?.remaining, 1);
+      assert.equal(state.inventories["player-a"]?.items["item.wood"], 1);
+    });
+
+    await t.test("inventory failure rolls back the resource update", async () => {
+      await reset([{ id: "node-rollback", kind: "tree", remaining: 2, version: 1 }]);
+      await pool.query(`
+        CREATE OR REPLACE FUNCTION reject_test_inventory_item() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.item_id = 'item.wood' THEN RAISE EXCEPTION 'forced inventory failure'; END IF;
+          RETURN NEW;
+        END $$`);
+      await pool.query("CREATE TRIGGER reject_test_inventory_item BEFORE INSERT OR UPDATE ON player_inventory_item FOR EACH ROW EXECUTE FUNCTION reject_test_inventory_item()");
+      try {
+        await assert.rejects(gatherResource(repository, command("player-a", "node-rollback", "rollback-request")), /forced inventory failure/);
+      } finally {
+        await pool.query("DROP TRIGGER IF EXISTS reject_test_inventory_item ON player_inventory_item");
+        await pool.query("DROP FUNCTION IF EXISTS reject_test_inventory_item()");
+      }
+      const state = await repository.read();
+      assert.equal(state.nodes["node-rollback"]?.remaining, 2);
+      assert.equal(state.nodes["node-rollback"]?.version, 1);
+      assert.equal(state.inventories["player-a"], undefined);
+      assert.equal(await repository.getReceipt(JSON.stringify(["player-a", "rollback-request"])), undefined);
+    });
+
+    await t.test("state and receipt survive repository recreation", async () => {
+      await reset([{ id: "node-restart", kind: "tree", remaining: 2, version: 1 }]);
+      const request = command("player-a", "node-restart", "restart-request");
+      await gatherResource(repository, request);
+      const secondRepository = new PostgresWorldRepository(new Pool({ connectionString: databaseUrl, max: 2 }));
+      const retry = await gatherResource(secondRepository, request);
+      assert.equal(retry.replayed, true);
+      assert.equal(retry.world.nodes["node-restart"]?.remaining, 1);
+      assert.equal(retry.world.inventories["player-a"]?.items["item.wood"], 1);
+      await (secondRepository as unknown as { pool: Pool }).pool.end();
+    });
+
+    await t.test("a retry after a committed but lost response replays the durable receipt", async () => {
+      await reset([{ id: "node-lost-response", kind: "tree", remaining: 2, version: 1 }]);
+      const request = command("player-a", "node-lost-response", "lost-response");
+      const responseLostRepository = {
+        read: () => repository.read(),
+        getReceipt: (key: string) => repository.getReceipt(key),
+        commitGather: async (value: Parameters<typeof repository.commitGather>[0]) => {
+          await repository.commitGather(value);
+          throw new Error("simulated response loss after commit");
+        },
+      };
+      await assert.rejects(gatherResource(responseLostRepository, request), /simulated response loss/);
+      const retry = await gatherResource(repository, request);
+      assert.equal(retry.replayed, true);
+      assert.equal(retry.world.nodes["node-lost-response"]?.remaining, 1);
+      assert.equal(retry.world.inventories["player-a"]?.items["item.wood"], 1);
+    });
+  } finally {
+    await pool.end();
+  }
+});
