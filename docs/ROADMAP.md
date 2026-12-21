@@ -196,3 +196,55 @@ The world map and spatial model are foundational platform capabilities shared by
 ### Implementation order adjustment
 
 The spatial foundation becomes a prerequisite within Platform Foundation and the World Builder proof slice. Do not expand the roadmap into a separate audit phase or attempt to design every future map tool now. Implement coordinate contracts and the smallest end-to-end editor workflow, then let concrete needs drive advanced map tooling.
+
+## Persistent world, regional balance and long-term participation
+
+**Status: DESIGN DIRECTION APPROVED FOR PLANNING; implementation NOT STARTED.**
+
+### One logical world, not disposable player silos
+
+The game should present one persistent logical world with shared history, identity, progression and social continuity. Do not solve population imbalance by creating disconnected player-selected servers whose economies and political histories diverge permanently. Physical runtime partitions, regional simulation workers and temporary location instances may be used for capacity and performance, but they must preserve the intended shared-world contracts for identity, markets, guilds, regional state and world events.
+
+Exact topology, transfer rules, consistency boundaries and failure recovery are implementation decisions for a later capacity proof. Do not promise unlimited single-process scale or assume every location must run in one process.
+
+### New-player arrival and veteran continuity
+
+Design for asynchronous arrival: players will start at different calendar dates and play at different rates. Avoid a single irreversible power race in which early entrants permanently control all meaningful content.
+
+Use a layered progression model:
+- a protected onboarding path and meaningful starter economy;
+- catch-up routes into current group and regional content, without granting instant mastery;
+- horizontal progression, specializations, knowledge, reputation, collections and social roles;
+- veteran prestige and mastery that preserve identity without an unlimited combat-power gap;
+- recurring and scalable activities that remain useful to established players and accessible to newcomers;
+- safeguards against permanent control of essential resources, land and services.
+
+Do not rely on periodic full wipes as the default catch-up mechanism. Any seasonal or campaign reset must be scoped to explicitly resettable activities, not the persistent character and world foundation.
+
+### Progression pacing
+
+Long-term progression should become more demanding through new decisions, preparation, coordination and mastery, not merely exponential time requirements or endless stat inflation. Favor diminishing returns and horizontal breadth after major foundational milestones. Keep multiple valuable roles viable. Numeric curves, caps, catch-up rates and time budgets require a dedicated progression design and playtest; no values are approved here.
+
+### Regional population balance
+
+Use a hybrid design: establish comparable baseline opportunity across all five states, then apply bounded, transparent, needs-based support when persistent population or economic imbalance appears. Candidate levers include migration incentives, profession contracts, settlement grants, open building plots, restoration projects, NPC staffing and safety support. Popular hubs can experience land and infrastructure constraints while retaining the benefits of demand and trade.
+
+Avoid blanket income penalties or hostile climate/event modifiers triggered solely by player popularity. Population telemetry must distinguish active players from long-term residents, economic activity and infrastructure capacity. NPC migration responds to durable living conditions, not momentary concurrent counts.
+
+### Cross-region invasion campaigns
+
+World invasions are a long-term design direction with warning, preparation, multi-region fronts, inter-state aid, bounded infrastructure damage and recovery. Defense must combine player contribution with baseline NPC garrisons and existing infrastructure so low-population states are not automatically doomed. Campaign scaling, warning windows, outcome bands, damage caps, cooldowns and recovery costs must be specified before implementation.
+
+Political leadership is temporary and accountable. An alliance that loses a major defense campaign may lose office and receive a bounded cooldown before it can seek the highest office again; the cooldown must not exclude individual members from ordinary play or future participation through other groups.
+
+### Delivery sequence
+
+1. Define world persistence and ownership boundaries before choosing physical server topology.
+2. Specify progression and newcomer catch-up goals before tuning numeric curves.
+3. Establish regional baseline parity and population/economy signals.
+4. Specify NPC migration and regional support levers.
+5. Define the first regional project and shared contribution model.
+6. Design a non-destructive invasion campaign with bounded outcomes and recovery.
+7. Only then evaluate partitioning, event scheduling, capacity and operational tooling.
+
+No runtime architecture, scale limit, balance curve or campaign behavior is verified by this planning section.
