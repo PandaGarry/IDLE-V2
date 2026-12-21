@@ -71,4 +71,5 @@ docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-st
 - SDK compatibility and Godot scene import/runtime.
 - Nakama image build, database migration/startup, TypeScript runtime compilation and RPC integration tests.
 - Duplicate command, forged reward/ID and concurrent gather negative tests.
-- No local shell/Codespaces runtime is attached to the assistant session. The code has not been built or executed here. Treat the first local run as an integration test, not as a verified release.
+- GitHub Actions has validated the Compose YAML. Early CI attempts found and led to fixes for Compose interpolation and the missing git binary in the Alpine TypeScript builder; the latest retry is pending. The Nakama registry also returned HTTP 429 once, so the image pull is retried a bounded number of times.
+- No successful runtime compilation, Nakama startup, Godot import/runtime or full-stack E2E result has been confirmed yet. No local shell/Codespaces runtime is attached to the assistant session. Treat the first local run as an integration test, not as a verified release.
