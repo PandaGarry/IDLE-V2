@@ -1,113 +1,209 @@
+import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { applyMigrations } from "../../../packages/world-domain/src/migrations.js";
 import { PostgresWorldRepository } from "../../../packages/world-domain/src/postgres-world-repository.js";
+import { gatherResource } from "../../../packages/world-domain/src/world.js";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL_REQUIRED");
+const connectionString = process.env.BENCH_DATABASE_URL;
+if (!connectionString) throw new Error("BENCH_DATABASE_URL_REQUIRED: use a dedicated disposable benchmark database.");
 
-const NODE_COUNT = 5_000;
-const PLAYER_COUNT = 500;
-const ITEMS_PER_PLAYER = 20;
-const TARGETED_SAMPLES = 250;
-const FULL_SNAPSHOT_SAMPLES = 20;
+const NODE_COUNT = Number(process.env.BENCH_NODE_COUNT ?? 5_000);
+const PLAYER_COUNT = Number(process.env.BENCH_PLAYER_COUNT ?? 500);
+const ITEMS_PER_PLAYER = Number(process.env.BENCH_ITEMS_PER_PLAYER ?? 20);
+const TARGETED_SAMPLES = Number(process.env.BENCH_READ_SAMPLES ?? 250);
+const FULL_SNAPSHOT_SAMPLES = Number(process.env.BENCH_SNAPSHOT_SAMPLES ?? 10);
+const WRITE_CONCURRENCY = Number(process.env.BENCH_WRITE_CONCURRENCY ?? 8);
+const WRITES_PER_WORKER = Number(process.env.BENCH_WRITES_PER_WORKER ?? 100);
+
+function validatePositiveInteger(value: number, name: string, maximum: number): void {
+  if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
+    throw new Error(`INVALID_BENCHMARK_SETTING:${name}`);
+  }
+}
+
+for (const [name, value, maximum] of [
+  ["NODE_COUNT", NODE_COUNT, 100_000],
+  ["PLAYER_COUNT", PLAYER_COUNT, 100_000],
+  ["ITEMS_PER_PLAYER", ITEMS_PER_PLAYER, 100],
+  ["TARGETED_SAMPLES", TARGETED_SAMPLES, 100_000],
+  ["FULL_SNAPSHOT_SAMPLES", FULL_SNAPSHOT_SAMPLES, 1_000],
+  ["WRITE_CONCURRENCY", WRITE_CONCURRENCY, 32],
+  ["WRITES_PER_WORKER", WRITES_PER_WORKER, 10_000],
+] as const) validatePositiveInteger(value, name, maximum);
+
+if (NODE_COUNT < WRITE_CONCURRENCY || PLAYER_COUNT < WRITE_CONCURRENCY) {
+  throw new Error("BENCHMARK_FIXTURE_TOO_SMALL_FOR_WRITE_CONCURRENCY");
+}
 
 function percentile(sorted: readonly number[], ratio: number): number {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)] ?? 0;
 }
 
-function summarize(samples: readonly number[]) {
+function summarize(name: string, samples: readonly number[], elapsedMs: number) {
   const sorted = [...samples].sort((a, b) => a - b);
-  const totalMs = samples.reduce((sum, value) => sum + value, 0);
   return {
-    samples: samples.length,
-    medianMs: Number(percentile(sorted, 0.5).toFixed(3)),
-    p95Ms: Number(percentile(sorted, 0.95).toFixed(3)),
-    meanMs: Number((totalMs / samples.length).toFixed(3)),
-    operationsPerSecond: Number((samples.length / (totalMs / 1_000)).toFixed(1)),
+    name,
+    operations: samples.length,
+    elapsedMs: Number(elapsedMs.toFixed(2)),
+    throughputPerSecond: Number((samples.length / (elapsedMs / 1_000)).toFixed(2)),
+    latencyMs: {
+      p50: Number(percentile(sorted, 0.50).toFixed(3)),
+      p95: Number(percentile(sorted, 0.95).toFixed(3)),
+      p99: Number(percentile(sorted, 0.99).toFixed(3)),
+      max: Number((sorted.at(-1) ?? 0).toFixed(3)),
+    },
   };
 }
 
-async function measure(count: number, operation: (index: number) => Promise<unknown>): Promise<number[]> {
+async function measure(
+  name: string,
+  count: number,
+  operation: (index: number) => Promise<unknown>,
+) {
   const samples: number[] = [];
+  const startedAt = performance.now();
   for (let index = 0; index < count; index += 1) {
-    const startedAt = performance.now();
+    const operationStartedAt = performance.now();
     await operation(index);
-    samples.push(performance.now() - startedAt);
+    samples.push(performance.now() - operationStartedAt);
   }
-  return samples;
+  return summarize(name, samples, performance.now() - startedAt);
 }
 
-const pool = new Pool({ connectionString, max: 10, application_name: "idle-v2-world-read-benchmark" });
+const prefix = `bench_${randomUUID().replaceAll("-", "")}`;
+const pool = new Pool({ connectionString, max: 12, application_name: "idle-v2-world-repository-benchmark" });
+
+async function cleanup(): Promise<void> {
+  await pool.query("DELETE FROM world_idempotency_receipt WHERE idempotency_key LIKE $1", [`${prefix}%`]).catch(() => undefined);
+  await pool.query("DELETE FROM player_inventory WHERE player_id LIKE $1", [`${prefix}%`]).catch(() => undefined);
+  await pool.query("DELETE FROM world_resource_node WHERE id LIKE $1", [`${prefix}%`]).catch(() => undefined);
+}
+
 try {
+  const database = await pool.query("SELECT current_database() AS name, version() AS version");
+  const databaseName = String(database.rows[0]?.name ?? "");
+  if (!/(?:_bench|-bench)$/i.test(databaseName)) {
+    throw new Error(`REFUSING_NON_BENCHMARK_DATABASE:${databaseName}`);
+  }
+
   const migration = readFileSync(
     new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
     "utf8",
   );
   await applyMigrations(pool, [{ id: "0001_world_state", sql: migration }]);
-  await pool.query("TRUNCATE world_idempotency_receipt, player_inventory_item, player_inventory, world_resource_node");
+
+  const existing = await pool.query(`
+    SELECT
+      (SELECT count(*)::int FROM world_resource_node) AS nodes,
+      (SELECT count(*)::int FROM player_inventory) AS inventories,
+      (SELECT count(*)::int FROM player_inventory_item) AS items,
+      (SELECT count(*)::int FROM world_idempotency_receipt) AS receipts
+  `);
+  const counts = existing.rows[0] as Record<string, number>;
+  if (Object.values(counts).some((count) => count !== 0)) {
+    throw new Error("BENCHMARK_DATABASE_NOT_EMPTY: use a fresh dedicated database; no existing rows were changed.");
+  }
+
+  const fixtureStartedAt = performance.now();
   await pool.query(
     `INSERT INTO world_resource_node (id, kind, remaining, version)
-     SELECT 'bench-node-' || value,
+     SELECT $1 || '-node-' || value::text,
             CASE WHEN value % 2 = 0 THEN 'tree' ELSE 'berry-bush' END,
-            5, 1
-       FROM generate_series(1, $1) AS series(value)`,
-    [NODE_COUNT],
+            20000, 1
+       FROM generate_series(1, $2) AS series(value)`,
+    [prefix, NODE_COUNT],
   );
   await pool.query(
     `INSERT INTO player_inventory (player_id, version)
-     SELECT 'bench-player-' || value, 0
-       FROM generate_series(1, $1) AS series(value)`,
-    [PLAYER_COUNT],
+     SELECT $1 || '-player-' || value::text, 0
+       FROM generate_series(1, $2) AS series(value)`,
+    [prefix, PLAYER_COUNT],
   );
   await pool.query(
     `INSERT INTO player_inventory_item (player_id, item_id, quantity)
-     SELECT 'bench-player-' || player, 'item-' || item, player + item
-       FROM generate_series(1, $1) AS players(player)
-       CROSS JOIN generate_series(1, $2) AS items(item)`,
-    [PLAYER_COUNT, ITEMS_PER_PLAYER],
+     SELECT $1 || '-player-' || player, 'item-' || item, player + item
+       FROM generate_series(1, $2) AS players(player)
+       CROSS JOIN generate_series(1, $3) AS items(item)`,
+    [prefix, PLAYER_COUNT, ITEMS_PER_PLAYER],
   );
+  const fixtureSetupMs = performance.now() - fixtureStartedAt;
 
   const repository = new PostgresWorldRepository(pool);
-  const versionResult = await pool.query("SELECT version() AS version");
-  const postgresVersion = String(versionResult.rows[0]?.version ?? "unknown");
+  const targetNodeId = `${prefix}-node-1`;
+  const targetPlayerId = `${prefix}-player-1`;
 
-  // Warm up the same query paths before collecting the sample windows.
+  // Warm the pool and query paths before collecting measurements.
   await repository.read();
-  await repository.readResourceNode("bench-node-1");
-  await repository.readGatherState("bench-node-1", "bench-player-1");
+  await repository.readResourceNode(targetNodeId);
+  await repository.readGatherState(targetNodeId, targetPlayerId);
 
-  const fullSnapshot = await measure(FULL_SNAPSHOT_SAMPLES, async () => repository.read());
-  const targetedNode = await measure(TARGETED_SAMPLES, async (index) =>
-    repository.readResourceNode(`bench-node-${(index % NODE_COUNT) + 1}`));
-  const playerProjection = await measure(TARGETED_SAMPLES, async (index) =>
+  const fullSnapshot = await measure("fullWorldSnapshot_diagnostic_only", FULL_SNAPSHOT_SAMPLES, () =>
+    repository.read(),
+  );
+  const targetedNode = await measure("readResourceNode", TARGETED_SAMPLES, (index) =>
+    repository.readResourceNode(`${prefix}-node-${(index % NODE_COUNT) + 1}`),
+  );
+  const playerProjection = await measure("readGatherState", TARGETED_SAMPLES, (index) =>
     repository.readGatherState(
-      `bench-node-${(index % NODE_COUNT) + 1}`,
-      `bench-player-${(index % PLAYER_COUNT) + 1}`,
-    ));
+      `${prefix}-node-${(index % NODE_COUNT) + 1}`,
+      `${prefix}-player-${(index % PLAYER_COUNT) + 1}`,
+    ),
+  );
+
+  const writeSamples: number[] = [];
+  const writeStartedAt = performance.now();
+  await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
+    const playerId = `${prefix}-player-${worker + 1}`;
+    const targetId = `${prefix}-node-${worker + 1}`;
+    for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
+      const operationStartedAt = performance.now();
+      await gatherResource(repository, {
+        playerId,
+        resourceKind: "wood",
+        targetId,
+        expectedTargetVersion: index + 1,
+        idempotencyKey: `${prefix}-write-${worker}-${index}`,
+      });
+      writeSamples.push(performance.now() - operationStartedAt);
+    }
+  }));
+  const writeTransaction = summarize(
+    "gatherResource_bounded_reads_plus_atomic_transaction",
+    writeSamples,
+    performance.now() - writeStartedAt,
+  );
 
   const report = {
-    benchmark: "idle-v2-bounded-world-read-v1",
+    benchmark: "idle-v2-world-repository-v1",
+    generatedAt: new Date().toISOString(),
     environment: {
       node: process.version,
-      platform: process.platform,
-      architecture: process.arch,
-      postgres: postgresVersion,
+      postgres: String(database.rows[0]?.version ?? "unknown"),
+      database: databaseName,
+      poolMax: 12,
+      fixture: {
+        resourceNodes: NODE_COUNT,
+        playerInventories: PLAYER_COUNT,
+        inventoryItems: PLAYER_COUNT * ITEMS_PER_PLAYER,
+        fixtureSetupMs: Number(fixtureSetupMs.toFixed(2)),
+      },
+      readSamples: TARGETED_SAMPLES,
+      fullSnapshotSamples: FULL_SNAPSHOT_SAMPLES,
+      writeConcurrency: WRITE_CONCURRENCY,
+      writesPerWorker: WRITES_PER_WORKER,
     },
-    dataset: {
-      resourceNodes: NODE_COUNT,
-      playerInventories: PLAYER_COUNT,
-      inventoryItems: PLAYER_COUNT * ITEMS_PER_PLAYER,
-    },
-    results: {
-      fullWorldSnapshot: summarize(fullSnapshot),
-      targetedResourceNode: summarize(targetedNode),
-      targetedNodeAndPlayerInventory: summarize(playerProjection),
-    },
-    note: "Diagnostic CI baseline only; not a production capacity guarantee or pass/fail threshold.",
+    measurements: [fullSnapshot, targetedNode, playerProjection, writeTransaction],
+    notes: [
+      "Informational microbenchmark, not a production capacity guarantee or SLO.",
+      "Requires a fresh dedicated database whose name ends in _bench or -bench.",
+      "Refuses to run if any game-state table already contains rows and never truncates existing data.",
+      "Repeat on identical hardware and PostgreSQL configuration; do not treat shared CI runner numbers as production capacity.",
+    ],
   };
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 } finally {
+  await cleanup();
   await pool.end();
 }
