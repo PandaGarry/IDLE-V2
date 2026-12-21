@@ -87,7 +87,7 @@ Then:
 2. Allow the editor to import the project and confirm the Nakama autoload is available.
 3. Run the main scene.
 4. Authenticate with a new test email and password of at least 8 characters.
-5. Create a character. The client builds resource, travel, crafting, quest, encounter and consumable actions dynamically from the active content bundle.
+5. Create a character. The client renders a schematic two-location world map and builds resource, travel, crafting, quest, encounter and consumable actions dynamically from the active content bundle.
 6. Try gathering berries/herbs/branches, accepting and completing the supply quest, crafting a tonic, travelling between the two locations, fighting the forest wolf and using the tonic.
 7. Use **Обновить состояние** and verify the server returns the same inventory, quest, combat and progression state.
 8. Close the client, reopen it, authenticate again and verify persistence.
