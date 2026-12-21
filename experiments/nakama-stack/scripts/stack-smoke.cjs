@@ -56,6 +56,18 @@ async function rpc(id, token, payload) {
   return result.payload;
 }
 
+async function expectRpcFailure(id, token, payload, label) {
+  let failed = false;
+  try {
+    await rpc(id, token, payload);
+  } catch (error) {
+    const message = String(error && error.message ? error.message : error);
+    if (!message.includes("failed HTTP")) throw error;
+    failed = true;
+  }
+  assert(failed, label + " unexpectedly succeeded.");
+}
+
 async function initialSmoke() {
   assert(httpKey, "NAKAMA_HTTP_KEY is missing.");
   const fixturePath = path.resolve(__dirname, "../content/test-content.json");
@@ -129,6 +141,22 @@ async function initialSmoke() {
     payload: commandPayload || {}
   });
 
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "world.travel",
+    payload: { locationId: "location.not-published" }
+  }, "Travel to an unpublished location");
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "quests.claim",
+    payload: { questId: "quest.first-supplies" }
+  }, "Claiming a quest before accepting/completing it");
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "crafting.craft",
+    payload: { recipeId: "recipe.field-tonic" }
+  }, "Crafting without ingredients");
+
   await execute("quests.accept", { questId: "quest.first-supplies" });
 
   const duplicateCommandId = crypto.randomUUID().replace(/-/g, "");
@@ -145,6 +173,10 @@ async function initialSmoke() {
   const retried = await rpc("world.gather", token, forged);
   assert(retried.inventory["item.wild-berries"] === 1, "Duplicate command changed the inventory.");
   assert(retried.nodeRemaining === 11, "Duplicate command consumed the resource node twice.");
+  await expectRpcFailure("world.gather", token, {
+    commandId: duplicateCommandId,
+    nodeId: "node.bitter-herb-patch"
+  }, "Reusing an idempotency key with a different command payload");
 
   for (let i = 0; i < 3; i++) await execute("world.gather", { nodeId: "node.berry-patch" });
   for (let i = 0; i < 3; i++) await execute("world.gather", { nodeId: "node.bitter-herb-patch" });
