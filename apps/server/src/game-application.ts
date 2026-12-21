@@ -3,7 +3,6 @@ import { compileContent, type AuthoredWorldContent } from "../../../packages/gam
 import { gatherResource, InMemoryWorldRepository, type GatherCommand, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
 
 type GatherInput = Readonly<{
-  capabilityId: string;
   targetId: string;
   expectedWorldVersion: number;
   idempotencyKey: string;
@@ -13,7 +12,6 @@ type PlayerCommand = Omit<GatherInput, "capabilityId">;
 
 const isGatherInput = (value: unknown): value is GatherInput =>
   typeof value === "object" && value !== null &&
-  typeof (value as Record<string, unknown>).capabilityId === "string" &&
   typeof (value as Record<string, unknown>).targetId === "string" &&
   Number.isInteger((value as Record<string, unknown>).expectedWorldVersion) &&
   typeof (value as Record<string, unknown>).idempotencyKey === "string";
@@ -40,7 +38,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
   const repository = options.repository ?? new InMemoryWorldRepository(options.initialState ?? defaultWorld);
   const registry = new CapabilityRegistry();
 
-  const registerGather = (id: string, title: string) => registry.register<GatherInput>({
+  const registerGather = (id: string, title: string, resourceKind: "wood" | "berries") => registry.register<GatherInput>({
     descriptor: {
       id, version: 1, domain: "world.resources", title,
       inputGuard: isGatherInput,
@@ -49,14 +47,15 @@ export function createGameApplication(options: { initialState?: WorldState; repo
     execute: (input, context) => {
       const command: GatherCommand = {
         ...input,
+        resourceKind,
         playerId: context.actorId,
         idempotencyKey: `${context.actorId}:${input.idempotencyKey}`,
       };
       return gatherResource(repository, command);
     },
   });
-  registerGather("world.gather-wood", "Gather wood");
-  registerGather("world.gather-berries", "Gather berries");
+  registerGather("world.gather-wood", "Gather wood", "wood");
+  registerGather("world.gather-berries", "Gather berries", "berries");
 
   const bundle = compileContent(fixtureContent, registry);
 
@@ -77,7 +76,7 @@ export function createGameApplication(options: { initialState?: WorldState; repo
       const node = repository.read().nodes[command.targetId];
       if (!node || definition.targetKind !== node.kind) throw new Error("TARGET_NOT_SUPPORTED");
       const capability = registry.get(definition.capabilityId);
-      const input: GatherInput = { ...command, capabilityId: definition.capabilityId };
+      const input: GatherInput = command;
       if (!capability || !capability.descriptor.inputGuard(input)) throw new Error("INVALID_COMMAND");
       return capability.execute(input, { actorId: actor.playerId }) as ReturnType<typeof gatherResource>;
     },
