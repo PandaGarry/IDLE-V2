@@ -157,12 +157,12 @@ The harness requires `BENCH_DATABASE_URL` to target a fresh dedicated database e
 
 **T3.4 foundation gate — COMPLETE FOR API-PROOF ENTRY; production-like load remains a pre-release gate.** Property-based invariants, bounded gameplay read models, safe-counter checks, PostgreSQL transaction/recovery proofs and diagnostic contention benchmarks are in place. The diagnostic benchmark is not a capacity guarantee; production-like sustained load remains required before launch. It does not block defining the authentication/transport boundary.
 
-**T3.5 — Authenticated HTTP command boundary — IMPLEMENTING.**
-- Pinned Fastify `5.12.10` and Zod `4.6.7` for the first HTTP API proof (MIT; exact versions in package manifest and lockfile).
+**T3.5 — Authenticated HTTP command boundary — IMPLEMENTING; transport proof VERIFIED.**
+- Pinned Fastify `5.12.10` and Zod `4.6.7` (MIT; exact versions in package manifest and lockfile).
 - Added a required, provider-neutral authentication callback. It supplies the authenticated player identity; request bodies cannot choose `playerId`, `actorId` or `capabilityId`.
 - Added `GET /v1/world/targets/:targetId/interactions` and `POST /v1/interactions/:interactionId/execute`.
-- Request schemas are strict, bounded and reject unsafe versions. Domain failures map to stable HTTP status/error codes; unexpected errors are sanitized.
-- Added Fastify injection tests for authentication, identity spoofing, malformed/unknown fields, stale versions, idempotency conflicts and sanitized errors.
+- Request schemas are strict and bounded; unsafe versions and unknown fields are rejected. Domain failures map to stable HTTP status/error codes; parser, not-found and unexpected errors use sanitized envelopes.
+- **Verified:** code/test commit `e7712c619c11535b89769894029ad6ce007ef6e7`; PostgreSQL 19 CI run [50869021613](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869021613); strict typecheck/build and **45 tests passed, 0 failed, 0 skipped**. Fastify injection tests cover authentication, actor normalization/bounds, identity spoofing, malformed/unknown fields, stale versions, idempotency conflicts, unknown routes and sanitized errors.
 - **Not yet implemented:** real identity-provider adapter/session lifecycle, production listen/bootstrap wiring, CORS/origin policy, rate limiting, CSRF policy if cookie auth is selected, API versioning policy and deployment/health integration. Better Auth remains unselected until a provider-specific security/lifecycle review.
 
 This API proof does not add gameplay capabilities or declare the server production-ready.
