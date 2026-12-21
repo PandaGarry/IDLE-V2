@@ -3,6 +3,7 @@ extends Control
 const SERVER_KEY := "local-dev-server-key"
 const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
+const WorldMapViewScript = preload("res://scripts/world_map_view.gd")
 
 var client: NakamaClient
 var session: NakamaSession
@@ -21,6 +22,7 @@ var login_button: Button
 var create_button: Button
 var refresh_button: Button
 var action_buttons: Array[Button] = []
+var world_map: Control
 
 var resource_actions: VBoxContainer
 var travel_actions: VBoxContainer
@@ -72,6 +74,11 @@ func _build_ui() -> void:
     subtitle.text = "Nakama authoritative game loop · content-driven Godot client"
     subtitle.add_theme_color_override("font_color", Color("#a9bac2"))
     column.add_child(subtitle)
+
+    world_map = WorldMapViewScript.new()
+    world_map.custom_minimum_size = Vector2(320, 220)
+    world_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_child(world_map)
 
     email_input = LineEdit.new()
     email_input.placeholder_text = "Email тестового аккаунта"
@@ -367,6 +374,7 @@ func _render_state() -> void:
     var progression: Dictionary = player_state.get("progression", {})
     var location_id := str(player_state.get("locationId", "—"))
     var location := _find_location(location_id)
+    world_map.set_world_state(player_state.get("content", {}), player_state.get("world", {}), location_id)
     location_label.text = "Локация: %s" % _localized(str(location.get("nameKey", location_id)))
     progression_label.text = "Герой: %s · Уровень %s · XP %s · Монеты %s · HP %s/%s" % [
         character_name,
