@@ -103,3 +103,25 @@ PR #21 добавляет/меняет набор графики: количес
 - [ ] Проверить purple fringe на фактическом UI фоне.
 - [ ] Сверить все referenced asset paths в game-content каталоге.
 - [ ] Проверить лицензии и происхождение.
+
+
+## Pipeline и документационные расхождения
+
+Проверены файлы на PR #21 head:
+- artifacts/my-app/art_masters/README.md;
+- artifacts/my-app/public/assets/icons/README.md;
+- scripts/assets/README.md;
+- scripts/assets/optimize.mjs;
+- artifacts/my-app/src/lib/assetUrl.ts.
+
+Подтверждено:
+- Runtime использует iconUrl(), которая строит URL на .webp.
+- optimize.mjs сканирует PNG/JPG внутри public/assets и генерирует соседний WebP через ImageMagick convert.
+- Presets: avatar 384 px / quality 82, paper dolls 384 / quality 84, art до 1920 / quality 80, остальные icons 256 / quality 80.
+- Параллелизм оптимизации ограничен 4 задачами.
+- Скрипт пропускает существующий WebP, если он новее исходника; --force пересобирает.
+- art_masters/README говорит, что мастера хранятся отдельно и не раздаются, однако текущий optimizer фактически сканирует public/assets. Значит, нужно различать архив мастеров и runtime source tree, прежде чем менять расположение файлов.
+- public/assets/icons/README.md заявляет «994 файла», тогда как текущий Git tree показывает 2 133 entries в каталоге (1 051 PNG + 1 081 WebP + README). Документация устарела относительно текущего содержимого.
+- Scripts/assets/README говорит «почти все исходники PNG 1024×1024», но это утверждение нужно подтвердить manifest-измерениями; не считать все файлы одинакового размера без проверки.
+
+Вывод: pipeline уже полезен и заслуживает reuse как принцип, но нельзя просто запускать его в новой структуре без проверки источников, дубликатов, WebP freshness, ImageMagick availability и реальных dimensions. В новом проекте лучше иметь отдельный asset manifest + проверку размеров/хэшей и воспроизводимую сборку runtime-изображений.
