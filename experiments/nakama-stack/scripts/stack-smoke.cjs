@@ -213,24 +213,61 @@ async function initialSmoke() {
   assert(after.combat === null, "Combat state was not cleared after victory.");
   assert(after.progression.xp === 45 && after.progression.coins === 16, "Quest/combat rewards were not applied correctly.");
 
+  // Publish a second version while Nakama is running. Existing player state must survive
+  // the active-content pointer change; the new content hash receives its own world state.
+  const nextFixture = JSON.parse(JSON.stringify(fixture));
+  nextFixture.contentVersion = "test-ethelia-slice-003";
+  nextFixture.texts.ru["location.forest-edge.name"] = "Шепчущая поляна · обновлённая версия";
+  const nextCompiled = compileContentBundle(nextFixture, schema);
+  const nextCreateResponse = await fetch(cmsUrl + "/api/game-content", {
+    method: "POST",
+    headers: {
+      "Authorization": "JWT " + registered.token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      contentVersion: nextCompiled.bundle.contentVersion,
+      bundle: nextFixture,
+      publicationState: "draft"
+    })
+  });
+  const nextCreated = await readJson(nextCreateResponse, "Payload second game-content creation");
+  const nextDocument = nextCreated.doc || nextCreated;
+  assert(nextDocument.id !== undefined && nextDocument.id !== null, "Payload did not return the second content document ID.");
+
+  const nextPublishResponse = await fetch(cmsUrl + "/api/game-content/" + encodeURIComponent(nextDocument.id) + "/publish", {
+    method: "POST",
+    headers: { "Authorization": "JWT " + registered.token }
+  });
+  const nextPublished = await readJson(nextPublishResponse, "Payload second content publication");
+  assert(nextPublished.ok === true && nextPublished.contentHash === nextCompiled.contentHash, "Second content version was not published with its compiled hash.");
+
+  const afterContentUpdate = await rpc("game.bootstrap", token);
+  assert(afterContentUpdate.contentVersion === nextCompiled.bundle.contentVersion, "Nakama did not switch to the second CMS content version.");
+  assert(afterContentUpdate.contentHash === nextCompiled.contentHash, "Nakama second content hash differs from the CMS compiler.");
+  assert(afterContentUpdate.character && afterContentUpdate.character.displayName === playerName, "Character was lost during active content update.");
+  assert(afterContentUpdate.inventory["item.wild-berries"] === 2 && afterContentUpdate.inventory["item.bitter-herb"] === 2, "Inventory changed during active content update.");
+  assert(afterContentUpdate.quests["quest.first-supplies"].status === "claimed", "Quest state changed during active content update.");
+  assert(afterContentUpdate.world.nodes["node.berry-patch"].remaining === 12, "New content version did not receive its own resource-world state.");
+
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify({
     nakamaEmail,
     nakamaPassword,
     playerName,
-    contentHash: compiled.contentHash,
-    contentVersion: compiled.bundle.contentVersion,
+    contentHash: nextCompiled.contentHash,
+    contentVersion: nextCompiled.bundle.contentVersion,
     berries: 2,
     herbs: 2,
     hp: 20,
     xp: 45,
     coins: 16,
     questStatus: "claimed",
-    berryNodeRemaining: 8,
-    herbNodeRemaining: 5
+    berryNodeRemaining: 12,
+    herbNodeRemaining: 8
   }, null, 2), "utf8");
 
-  process.stdout.write("PASS: Payload publish → Nakama content → character → gather/idempotency/forged payload → quest → crafting → travel → PvE combat → consumable healing.\n");
+  process.stdout.write("PASS: Payload publish v2 → Nakama → character → gathering/idempotency/forged input → quest → crafting → travel → PvE → consumable → live CMS content v3 update with player state preserved.\n");
 }
 
 async function verifyRestart() {
