@@ -178,6 +178,42 @@ test("reusing an idempotency key for another interaction maps to conflict", asyn
   }
 });
 
+test("authenticated player identifiers are normalized and bounded", async () => {
+  const application = createGameApplication();
+  const server = createGameHttpServer({
+    application,
+    authenticate: async (authorization) => {
+      if (authorization === "Bearer padded") return { playerId: "  player-1  " };
+      if (authorization === "Bearer oversized") return { playerId: "x".repeat(129) };
+      return undefined;
+    },
+  });
+  try {
+    const accepted = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: { authorization: "Bearer padded" },
+      payload: {
+        targetId: "node.oak-01",
+        expectedTargetVersion: 1,
+        idempotencyKey: "normalized-actor",
+      },
+    });
+    assert.equal(accepted.statusCode, 200);
+    assert.equal(accepted.json().current.inventory.items["item.wood"], 1);
+    assert.equal((await application.readWorld()).inventories["player-1"]?.items["item.wood"], 1);
+
+    const rejected = await server.inject({
+      method: "GET",
+      url: "/v1/world/targets/node.oak-01/interactions",
+      headers: { authorization: "Bearer oversized" },
+    });
+    assert.equal(rejected.statusCode, 401);
+  } finally {
+    await server.close();
+  }
+});
+
 test("malformed JSON and unknown routes use stable sanitized error envelopes", async () => {
   const server = createGameHttpServer({
     application: createGameApplication(),
