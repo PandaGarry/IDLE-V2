@@ -48,14 +48,10 @@ export type GatherCommit = Readonly<{
 export type RepositoryCommitResult = "committed" | "duplicate" | "conflict";
 
 export interface WorldRepository {
-  read(): WorldState;
-  /**
-   * Atomically compare-and-update one resource node, increment one player's
-   * inventory item, and persist the idempotency receipt. Unrelated nodes do
-   * not share a global version and must not conflict with this operation.
-   */
-  commitGather(command: GatherCommit): RepositoryCommitResult;
-  getReceipt(idempotencyKey: string): GatherReceipt | undefined;
+  read(): Promise<WorldState>;
+  /** Atomically compare-and-update one node, one inventory and its receipt. */
+  commitGather(command: GatherCommit): Promise<RepositoryCommitResult>;
+  getReceipt(idempotencyKey: string): Promise<GatherReceipt | undefined>;
 }
 
 export function assertValidWorldState(value: unknown): asserts value is WorldState {
@@ -65,7 +61,6 @@ export function assertValidWorldState(value: unknown): asserts value is WorldSta
       typeof candidate.inventories !== "object" || candidate.inventories === null) {
     throw new Error("INVALID_WORLD_STATE");
   }
-
   for (const [id, rawNode] of Object.entries(candidate.nodes)) {
     if (typeof rawNode !== "object" || rawNode === null) throw new Error("INVALID_WORLD_NODE");
     const node = rawNode as Record<string, unknown>;
@@ -75,7 +70,6 @@ export function assertValidWorldState(value: unknown): asserts value is WorldSta
       throw new Error("INVALID_WORLD_NODE");
     }
   }
-
   for (const [playerId, rawInventory] of Object.entries(candidate.inventories)) {
     if (!playerId.trim() || typeof rawInventory !== "object" || rawInventory === null) {
       throw new Error("INVALID_PLAYER_INVENTORY");
@@ -102,13 +96,12 @@ export class InMemoryWorldRepository implements WorldRepository {
     this.#state = structuredClone(initial);
   }
 
-  read(): WorldState {
+  async read(): Promise<WorldState> {
     return structuredClone(this.#state);
   }
 
-  commitGather(command: GatherCommit): RepositoryCommitResult {
+  async commitGather(command: GatherCommit): Promise<RepositoryCommitResult> {
     if (this.#receipts.has(command.idempotencyKey)) return "duplicate";
-
     if (!command.playerId.trim() || !command.itemId.trim() || !Number.isSafeInteger(command.amount) ||
         command.amount < 1 || command.receipt.committedTargetVersion !== command.expectedTargetVersion + 1 ||
         command.receipt.request.playerId !== command.playerId ||
@@ -117,27 +110,16 @@ export class InMemoryWorldRepository implements WorldRepository {
         command.receipt.gathered.amount !== command.amount) {
       throw new Error("INVALID_GATHER_COMMIT");
     }
-
     const node = this.#state.nodes[command.targetId];
-    if (!node || node.version !== command.expectedTargetVersion || node.remaining < command.amount) {
-      return "conflict";
-    }
-
+    if (!node || node.version !== command.expectedTargetVersion || node.remaining < command.amount) return "conflict";
     const inventory = this.#state.inventories[command.playerId] ?? { version: 0, items: {} };
     const nextNode: ResourceNode = Object.freeze({
-      ...node,
-      remaining: node.remaining - command.amount,
-      version: node.version + 1,
+      ...node, remaining: node.remaining - command.amount, version: node.version + 1,
     });
     const nextInventory: PlayerInventory = Object.freeze({
       version: inventory.version + 1,
-      items: Object.freeze({
-        ...inventory.items,
-        [command.itemId]: (inventory.items[command.itemId] ?? 0) + command.amount,
-      }),
+      items: Object.freeze({ ...inventory.items, [command.itemId]: (inventory.items[command.itemId] ?? 0) + command.amount }),
     });
-
-    // Resource depletion, inventory increment and receipt are one atomic operation.
     this.#state = Object.freeze({
       nodes: Object.freeze({ ...this.#state.nodes, [command.targetId]: nextNode }),
       inventories: Object.freeze({ ...this.#state.inventories, [command.playerId]: nextInventory }),
@@ -146,80 +128,53 @@ export class InMemoryWorldRepository implements WorldRepository {
     return "committed";
   }
 
-  getReceipt(idempotencyKey: string): GatherReceipt | undefined {
+  async getReceipt(idempotencyKey: string): Promise<GatherReceipt | undefined> {
     const result = this.#receipts.get(idempotencyKey);
     return result ? structuredClone(result) : undefined;
   }
 }
 
-function replay(repository: WorldRepository, receipt: GatherReceipt): GatherResult {
-  return Object.freeze({
-    world: repository.read(),
-    gathered: receipt.gathered,
-    replayed: true,
-  });
+async function replay(repository: WorldRepository, receipt: GatherReceipt): Promise<GatherResult> {
+  return Object.freeze({ world: await repository.read(), gathered: receipt.gathered, replayed: true });
 }
 
-export function gatherResource(repository: WorldRepository, command: GatherCommand): GatherResult {
-  if (!command.playerId.trim() || !command.idempotencyKey.trim()) {
-    throw new Error("Invalid player or idempotency key");
-  }
+export async function gatherResource(repository: WorldRepository, command: GatherCommand): Promise<GatherResult> {
+  if (!command.playerId.trim() || !command.idempotencyKey.trim()) throw new Error("Invalid player or idempotency key");
   if (!Number.isInteger(command.expectedTargetVersion) || command.expectedTargetVersion < 1) {
     throw new Error("Invalid expected target version");
   }
-
-  const prior = repository.getReceipt(command.idempotencyKey);
+  const prior = await repository.getReceipt(command.idempotencyKey);
   if (prior) {
     if (prior.request.playerId !== command.playerId || prior.request.targetId !== command.targetId ||
-        prior.request.resourceKind !== command.resourceKind) {
-      throw new Error("IDEMPOTENCY_KEY_REUSED");
-    }
+        prior.request.resourceKind !== command.resourceKind) throw new Error("IDEMPOTENCY_KEY_REUSED");
     return replay(repository, prior);
   }
-
-  const current = repository.read();
+  const current = await repository.read();
   const node = current.nodes[command.targetId];
   if (!node || node.remaining < 1) throw new Error("RESOURCE_UNAVAILABLE");
   if (node.version !== command.expectedTargetVersion) throw new Error("STALE_TARGET_VERSION");
-
-  const expectedKind = command.resourceKind === "wood"
-    ? "tree"
-    : command.resourceKind === "berries"
-      ? "berry-bush"
-      : undefined;
+  const expectedKind = command.resourceKind === "wood" ? "tree" :
+    command.resourceKind === "berries" ? "berry-bush" : undefined;
   if (!expectedKind || node.kind !== expectedKind) throw new Error("TARGET_NOT_SUPPORTED");
-
   const itemId = expectedKind === "tree" ? "item.wood" : "item.berries";
   const amount = 1;
   const receipt: GatherReceipt = Object.freeze({
-    request: Object.freeze({
-      playerId: command.playerId,
-      targetId: command.targetId,
-      resourceKind: command.resourceKind,
-    }),
+    request: Object.freeze({ playerId: command.playerId, targetId: command.targetId, resourceKind: command.resourceKind }),
     gathered: Object.freeze({ itemId, amount }),
     committedTargetVersion: node.version + 1,
   });
-  const outcome = repository.commitGather({
-    targetId: node.id,
-    expectedTargetVersion: node.version,
-    playerId: command.playerId,
-    itemId,
-    amount,
-    idempotencyKey: command.idempotencyKey,
-    receipt,
+  const outcome = await repository.commitGather({
+    targetId: node.id, expectedTargetVersion: node.version, playerId: command.playerId,
+    itemId, amount, idempotencyKey: command.idempotencyKey, receipt,
   });
-
   if (outcome === "committed") {
-    return Object.freeze({ world: repository.read(), gathered: receipt.gathered, replayed: false });
+    return Object.freeze({ world: await repository.read(), gathered: receipt.gathered, replayed: false });
   }
-  const concurrentReceipt = repository.getReceipt(command.idempotencyKey);
+  const concurrentReceipt = await repository.getReceipt(command.idempotencyKey);
   if (concurrentReceipt) {
     if (concurrentReceipt.request.playerId !== command.playerId ||
         concurrentReceipt.request.targetId !== command.targetId ||
-        concurrentReceipt.request.resourceKind !== command.resourceKind) {
-      throw new Error("IDEMPOTENCY_KEY_REUSED");
-    }
+        concurrentReceipt.request.resourceKind !== command.resourceKind) throw new Error("IDEMPOTENCY_KEY_REUSED");
     return replay(repository, concurrentReceipt);
   }
   throw new Error(outcome === "duplicate" ? "IDEMPOTENCY_RECEIPT_MISSING" : "WORLD_CONFLICT");
