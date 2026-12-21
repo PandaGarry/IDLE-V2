@@ -21,6 +21,7 @@ test("Better Auth persists cookie sessions across runtime restart and supports r
       trustedOrigins: ["http://localhost:3000"],
       schemaName,
       useSecureCookies: false,
+      onPoolError: () => undefined,
       resolvePlayerId: async (accountId: string) => `character-for-${accountId}`,
     } as const;
 
@@ -67,6 +68,7 @@ test("Better Auth runtime rejects unsafe schema names and weak secrets before co
     secret: "short",
     baseURL: "http://localhost:3000",
     trustedOrigins: ["http://localhost:3000"],
+    onPoolError: () => undefined,
     resolvePlayerId: async () => undefined,
   } as const;
 
@@ -95,6 +97,7 @@ test("Better Auth HTTP routes issue cookie sessions and game commands enforce tr
       trustedOrigins: ["http://localhost:3000"],
       schemaName,
       useSecureCookies: false,
+      onPoolError: () => undefined,
       resolvePlayerId: async (accountId) => `character-for-${accountId}`,
     });
     closeAuth = auth.close;
