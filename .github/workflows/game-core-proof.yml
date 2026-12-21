@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [audit/source-repositories]
+    branches: [audit/source-repositories, experiment/platform-integration]
 
 permissions:
   contents: read
