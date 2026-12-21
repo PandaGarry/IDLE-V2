@@ -11,7 +11,7 @@ export type CapabilityDescriptor<TInput = unknown> = Readonly<{
 
 export type RegisteredCapability<TInput = unknown> = Readonly<{
   descriptor: CapabilityDescriptor<TInput>;
-  execute: (input: TInput, context: ExecutionContext) => unknown;
+  execute: (input: TInput, context: ExecutionContext) => Promise<unknown>;
 }>;
 
 export class CapabilityRegistry {
