@@ -239,6 +239,30 @@ test("malformed JSON and unknown routes use stable sanitized error envelopes", a
     });
     assert.equal(missing.statusCode, 404);
     assert.deepEqual(missing.json(), { error: { code: "NOT_FOUND" } });
+
+    const oversized = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        "content-type": "application/json",
+      },
+      payload: JSON.stringify({ payload: "x".repeat(17_000) }),
+    });
+    assert.equal(oversized.statusCode, 413);
+    assert.deepEqual(oversized.json(), { error: { code: "REQUEST_TOO_LARGE" } });
+
+    const unsupported = await server.inject({
+      method: "POST",
+      url: "/v1/interactions/interaction.gather-wood/execute",
+      headers: {
+        authorization: "Bearer player-1",
+        "content-type": "text/plain",
+      },
+      payload: "not-json",
+    });
+    assert.equal(unsupported.statusCode, 415);
+    assert.deepEqual(unsupported.json(), { error: { code: "UNSUPPORTED_MEDIA_TYPE" } });
   } finally {
     await server.close();
   }
