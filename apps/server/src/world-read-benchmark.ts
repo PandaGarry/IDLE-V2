@@ -33,8 +33,8 @@ for (const [name, value, maximum] of [
   ["WRITES_PER_WORKER", WRITES_PER_WORKER, 10_000],
 ] as const) validatePositiveInteger(value, name, maximum);
 
-if (NODE_COUNT < WRITE_CONCURRENCY || PLAYER_COUNT < WRITE_CONCURRENCY) {
-  throw new Error("BENCHMARK_FIXTURE_TOO_SMALL_FOR_WRITE_CONCURRENCY");
+if (NODE_COUNT < WRITE_CONCURRENCY * 2 + 1 || PLAYER_COUNT < WRITE_CONCURRENCY) {
+  throw new Error("BENCHMARK_FIXTURE_TOO_SMALL_FOR_CONTENTION_WORKLOADS");
 }
 
 function percentile(sorted: readonly number[], ratio: number): number {
@@ -178,6 +178,82 @@ try {
     performance.now() - writeStartedAt,
   );
 
+  const sharedNodeNumber = WRITE_CONCURRENCY + 1;
+  const sharedNodeId = `${prefix}-node-${sharedNodeNumber}`;
+  const sharedNode = await repository.readResourceNode(sharedNodeId);
+  if (!sharedNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${sharedNodeId}`);
+  const sharedNodeResourceKind = sharedNode.kind === "tree" ? "wood" : "berries";
+  const sameNodeSamples: number[] = [];
+  const sameNodeStartedAt = performance.now();
+  await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
+    const playerId = `${prefix}-player-${worker + 1}`;
+    for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
+      const operationStartedAt = performance.now();
+      let committed = false;
+      let attempts = 0;
+      while (!committed) {
+        attempts += 1;
+        if (attempts > 1_000) throw new Error("BENCHMARK_SAME_NODE_RETRY_LIMIT");
+        const currentNode = await repository.readResourceNode(sharedNodeId);
+        if (!currentNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${sharedNodeId}`);
+        try {
+          const result = await gatherResource(repository, {
+            playerId,
+            resourceKind: sharedNodeResourceKind,
+            targetId: sharedNodeId,
+            expectedTargetVersion: currentNode.version,
+            idempotencyKey: `${prefix}-same-node-${worker}-${index}`,
+          });
+          if (result.replayed) throw new Error("UNEXPECTED_BENCHMARK_REPLAY");
+          committed = true;
+        } catch (error) {
+          if (error instanceof Error &&
+              (error.message === "STALE_TARGET_VERSION" || error.message === "WORLD_CONFLICT")) {
+            continue;
+          }
+          throw error;
+        }
+      }
+      sameNodeSamples.push(performance.now() - operationStartedAt);
+    }
+  }));
+  const sameNodeContention = summarize(
+    "gatherResource_same_node_optimistic_concurrency",
+    sameNodeSamples,
+    performance.now() - sameNodeStartedAt,
+  );
+
+  const sharedInventoryPlayer = `${prefix}-shared-inventory-player`;
+  await pool.query(
+    "INSERT INTO player_inventory (player_id, version) VALUES ($1, 0)",
+    [sharedInventoryPlayer],
+  );
+  const sharedInventorySamples: number[] = [];
+  const sharedInventoryStartedAt = performance.now();
+  await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
+    const targetId = `${prefix}-node-${WRITE_CONCURRENCY + 2 + worker}`;
+    const targetNode = await repository.readResourceNode(targetId);
+    if (!targetNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${targetId}`);
+    const resourceKind = targetNode.kind === "tree" ? "wood" : "berries";
+    for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
+      const operationStartedAt = performance.now();
+      const result = await gatherResource(repository, {
+        playerId: sharedInventoryPlayer,
+        resourceKind,
+        targetId,
+        expectedTargetVersion: index + 1,
+        idempotencyKey: `${prefix}-shared-inventory-${worker}-${index}`,
+      });
+      if (result.replayed) throw new Error("UNEXPECTED_BENCHMARK_REPLAY");
+      sharedInventorySamples.push(performance.now() - operationStartedAt);
+    }
+  }));
+  const sharedInventoryContention = summarize(
+    "gatherResource_shared_inventory_aggregate_contention",
+    sharedInventorySamples,
+    performance.now() - sharedInventoryStartedAt,
+  );
+
   const report = {
     benchmark: "idle-v2-world-repository-v1",
     generatedAt: new Date().toISOString(),
@@ -197,7 +273,7 @@ try {
       writeConcurrency: WRITE_CONCURRENCY,
       writesPerWorker: WRITES_PER_WORKER,
     },
-    measurements: [fullSnapshot, targetedNode, playerProjection, writeTransaction],
+    measurements: [fullSnapshot, targetedNode, playerProjection, writeTransaction, sameNodeContention, sharedInventoryContention],
     notes: [
       "Informational microbenchmark, not a production capacity guarantee or SLO.",
       "Requires a fresh dedicated database whose name ends in _bench or -bench.",
