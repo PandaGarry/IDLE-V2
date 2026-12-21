@@ -1,10 +1,10 @@
 # CMS POC — единый план сравнительных испытаний
 
 Дата: 2026-12-21. Статус: TEST PLAN READY / EXECUTION BLOCKED UNTIL RUNTIME ENVIRONMENT.
-Кандидаты:
-- Payload 4 beta — основной экспериментальный трек (на дату проверки 4.0.0-beta.15, 2026-12-16).
-- Payload 3 stable — контрольный вариант в той же экосистеме.
-- Strapi 5 stable — независимый контрольный CMS.
+Кандидаты и порядок испытаний:
+- Payload 3.x stable + PostgreSQL — основной POC и выбранный архитектурный baseline.
+- Strapi 5 Community — условный fallback POC: запускать, если Payload 3 провалит hard gate либо обнаружится существенный эксплуатационный blocker.
+- Payload 4 beta — не включать в production POC; после stable release выполнить отдельный upgrade/migration spike.
 
 Не подключать CMS к игровому production runtime до завершения тестов и отдельного решения владельца. POC изолирован от production DB, игровых сейвов, аккаунтов и секретов.
 
@@ -61,7 +61,7 @@ Use deterministic small fixtures: 2 regions, 3 locations, 4 monsters, 8 items, 3
 ## Test protocol
 For each candidate record exact CMS/package versions, Node/package manager versions, OS/container and DB versions, commands, elapsed time, clean install, startup, schema generation/migration and CMS-01..18 pass/fail/blocked evidence. Include admin UX notes, resource use, known beta issues and migration risk.
 
-Run one clean install per candidate, one targeted test pass, fix reproducibility blockers, then one final pass. No infinite smoke loops.
+Run one clean install of Payload 3, one targeted acceptance pass, fix reproducibility blockers, then one final pass. Run Strapi only if a defined fallback trigger is met. Evaluate Payload 4 only after stable release. No infinite smoke loops.
 
 ## Decision rubric
 Weighted 0–5 score: authoring ergonomics 20%; content modeling/relations 15%; drafts/versions/publishing 15%; security/RBAC 15%; deterministic export/integration 15%; operations 10%; upgrade confidence 5%; owner familiarity 5%.
@@ -69,6 +69,7 @@ Hard blockers override score: access-control bypass, unreliable relations, inabi
 
 ## Execution status
 - Static release/documentation review: DONE.
+- Architecture decision: Payload 3.x stable + PostgreSQL; see docs/architecture/CMS_DECISION.md.
 - POC model and acceptance plan: READY.
 - Runtime installation and test execution: BLOCKED in this assistant environment: GitHub repository API is available, but no shell/terminal or live Codespace session is attached.
-- Next executable step: run the isolated POC from an attached terminal/Codespace; commit lockfiles, logs and CMS-01..18 results. Do not expose secrets in logs.
+- Next executable step: run the isolated Payload 3 POC from an attached terminal/Codespace; commit lockfiles, logs and CMS-01..18 results. Do not expose secrets in logs.
