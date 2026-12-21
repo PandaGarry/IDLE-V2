@@ -4,15 +4,21 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.26.1",
-  "engines": { "node": ">=22.14.0" },
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "pnpm build && node --test dist/apps/server/src/game-application.test.js",
+    "test": "pnpm build && node --test dist/apps/server/src/*.test.js",
     "verify": "pnpm typecheck && pnpm test"
   },
   "devDependencies": {
     "@types/node": "22.19.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@types/pg": "8.23.1"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
   }
 }
