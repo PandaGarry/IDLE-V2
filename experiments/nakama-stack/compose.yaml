@@ -27,9 +27,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    environment:
-      NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:-admin}
-      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - >
@@ -39,15 +36,14 @@ services:
       - "7350:7350"
       - "7351:7351"
     healthcheck:
-      test: ["CMD", "/nakama/nakama", "healthcheck"]
+      test: ["/nakama/nakama", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
     restart: unless-stopped
 
-  postgres:
-      cms:
+  cms:
     build:
       context: .
       dockerfile: cms/Dockerfile
@@ -76,6 +72,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  
   postgres_data:
   smoke_state:
