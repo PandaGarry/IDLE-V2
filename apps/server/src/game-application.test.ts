@@ -7,6 +7,20 @@ import { gatherResource, InMemoryWorldRepository, type WorldRepository, type Wor
 
 const actor = { playerId: "player-1" };
 
+function createCompilerRegistry() {
+  const registry = new CapabilityRegistry();
+  registry.register<{ value: string }>({
+    descriptor: {
+      id: "world.test", version: 1, domain: "test", title: "Test capability",
+      inputGuard: (value): value is { value: string } =>
+        typeof value === "object" && value !== null && typeof (value as { value?: unknown }).value === "string",
+      interaction: { id: "world.test.interaction", label: "Test" },
+    },
+    execute: async (input) => input.value,
+  });
+  return registry;
+}
+
 test("published content exposes only interactions supported by the target object", async () => {
   const app = createGameApplication();
   assert.deepEqual((await app.discoverInteractions("node.oak-01")).map((x) => x.id), ["interaction.gather-wood"]);
@@ -117,7 +131,58 @@ test("content compiler rejects unknown capabilities", () => {
   assert.throws(() => compileContent({
     schemaVersion: 1, contentVersion: "bad",
     interactions: [{ id: "bad", capabilityId: "world.unknown", capabilityVersion: 1, title: "Bad", targetKind: "tree" }],
-  }, registry), /Unregistered capability/);
+  }, registry), /UNREGISTERED_CAPABILITY/);
+});
+
+
+test("content compiler produces a canonical SHA-256 hash independent of source ordering", () => {
+  const registry = createCompilerRegistry();
+  const wood = {
+    id: "interaction.gather-wood", capabilityId: "world.test", capabilityVersion: 1,
+    title: "Gather wood", targetKind: "tree",
+  };
+  const berries = {
+    id: "interaction.gather-berries", capabilityId: "world.test", capabilityVersion: 1,
+    title: "Gather berries", targetKind: "berry-bush",
+  };
+  const first = compileContent({
+    schemaVersion: 1, contentVersion: "proof-002", interactions: [wood, berries],
+  }, registry);
+  const reordered = compileContent({
+    schemaVersion: 1, contentVersion: "proof-002", interactions: [berries, wood],
+  }, registry);
+
+  assert.match(first.contentHash, /^[a-f0-9]{64}$/);
+  assert.equal(first.contentHash, reordered.contentHash);
+  assert.deepEqual(first.interactions.map((item) => item.id), [
+    "interaction.gather-berries", "interaction.gather-wood",
+  ]);
+  assert.ok(Object.isFrozen(first));
+  assert.ok(Object.isFrozen(first.interactions));
+});
+
+test("content compiler rejects malformed, duplicate and incompatible definitions", () => {
+  const registry = createCompilerRegistry();
+  const valid = {
+    id: "interaction.test", capabilityId: "world.test", capabilityVersion: 1,
+    title: "Test", targetKind: "tree",
+  };
+
+  assert.throws(() => compileContent({
+    schemaVersion: 1, contentVersion: "proof", unexpected: true, interactions: [valid],
+  }, registry), /INVALID_CONTENT_SHAPE/);
+  assert.throws(() => compileContent({
+    schemaVersion: 1, contentVersion: "proof", interactions: [{ ...valid, id: "Invalid ID" }],
+  }, registry), /INVALID_INTERACTION_ID/);
+  assert.throws(() => compileContent({
+    schemaVersion: 1, contentVersion: "proof", interactions: [valid, valid],
+  }, registry), /DUPLICATE_INTERACTION_ID/);
+  assert.throws(() => compileContent({
+    schemaVersion: 1, contentVersion: "proof", interactions: [{ ...valid, capabilityVersion: 2 }],
+  }, registry), /INCOMPATIBLE_CAPABILITY_VERSION/);
+  assert.throws(() => compileContent({
+    schemaVersion: 1, contentVersion: "proof", interactions: [{ ...valid, title: " " }],
+  }, registry), /INVALID_INTERACTION_TITLE/);
 });
 
 test("idempotent replay returns the latest affected node and inventory, not stale receipt state", async () => {
