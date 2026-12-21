@@ -599,7 +599,7 @@ The design decision is now recorded in the Game Design Bible and technical archi
 - An earlier run on `72f625d3` failed because the new test referenced the compiled migration path instead of the repository-root SQL file. The path was corrected in `7be18988`, whose complete CI run passed. A separate intermediate compile failure from a duplicate local declaration was corrected before the passing run.
 
 
-### T3.6 account-character HTTP integration — IMPLEMENTING (CI pending at documentation time)
+### T3.6 account-character HTTP integration — VERIFIED (bounded integration proof)
 
 The durable ownership slice previously recorded above is now being connected to the authenticated application boundary.
 
@@ -611,6 +611,6 @@ The durable ownership slice previously recorded above is now being connected to 
 - The composed Better Auth → PostgreSQL → account slots → create character → gameplay path is covered by an expanded PostgreSQL integration test. It checks the three-slot projection, gameplay denial before creation, rejection of an injected accountId and access after server-owned character creation.
 - The runtime resolver is assigned after game composition and before the HTTP listener is exposed, so it resolves against the durable character repository rather than a test/injected fake mapping.
 
-**Code status:** implementation commits `3f1dc332` through `e1bc882b`; final integration code commit currently `e1bc882b2f09ff5d0ce35162f64afbf0023d2a58`. Follow-up wiring and tests are being completed; do not mark VERIFIED until the CI run for the final code commit passes. Earlier verified character-repository-only evidence remains valid: code commit `f448ea463caa83a9311f5c49735c5e2f2686a100`, PostgreSQL 19 CI run [50877595277](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877595277), 57 passed, 0 failed, 0 skipped.
+**CI VERIFIED:** final code commit `ca1d224560b4458e2fa988fee1838c5812976eb6`; PostgreSQL 19 GitHub Actions run [50882393893](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882393893): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path and locked-slot checks. Earlier repository-only verification remains recorded above.
 
-**Remaining T3.6 work:** validate the full composed path in CI; add explicit repeated-create idempotency and account-isolation assertions at the HTTP boundary; decide the stable public error mapping for character limit reached; then close the slice. Offline progression remains a later gameplay-system responsibility and must use only the resolved owned character.
+**Remaining T3.6 work:** add a second-account HTTP isolation assertion and finalize stable public error mapping for future character-limit conflicts. Offline progression remains a later gameplay-system responsibility and must use only the resolved owned character. The current HTTP slice does not claim production auth readiness or offline settlement.
