@@ -1252,7 +1252,7 @@ This status supersedes the earlier prospective T3 checklists and the initial in-
 | T3.4 Invariants and bounded reads | VERIFIED within proof scope | fast-check generated command sequences, safe-integer overflow regressions, bounded projections and two diagnostic benchmark runs. Production-like performance envelope is not verified. |
 | T3.5 Authenticated HTTP boundary | IMPLEMENTING | Fastify 5 + Zod transport, server-injected actor port and HTTP integration tests. Production identity/session verifier and runtime lifecycle wiring are not yet integrated. |
 
-**Latest complete CI evidence:** code commit `ee82a358c1e1df30a533e1f3be295994395efa2c`, GitHub Actions run [50868865837](https://github.com/PandaGarry/IDLE-V2/actions/runs/50868865837): strict TypeScript typecheck, build and **43 tests passed, 0 failed, 0 skipped**, including PostgreSQL 19 integration and HTTP boundary tests.
+**Latest complete CI evidence:** code commit `9a0b7a948464fd2e6731c8d146102067fd9aa6f8`, GitHub Actions run [50869540846](https://github.com/PandaGarry/IDLE-V2/actions/runs/50869540846): strict TypeScript typecheck, build and **46 tests passed, 0 failed, 0 skipped**, including PostgreSQL 19 integration and HTTP boundary tests for actor normalization, malformed JSON, request-size limits and strict JSON media-type enforcement.
 
 **Dependencies now pinned and lockfile committed:** `pg@8.23.1`, `@types/pg@8.23.1`, `fast-check@4.11.0`, `fastify@5.12.10`, `zod@4.6.7`. Fastify/Zod are limited to the transport boundary; the game domain and repository contracts remain independent of HTTP.
 
