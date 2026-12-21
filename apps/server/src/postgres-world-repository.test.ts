@@ -230,7 +230,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         const pidResult = await client.query("SELECT pg_backend_pid() AS pid");
         const backendPid = Number(pidResult.rows[0]?.pid);
         assert.ok(Number.isInteger(backendPid) && backendPid > 0);
-        const terminated = await pool.query("SELECT pg_terminate_backend($1) AS terminated", [backendPid]);
+        const terminated = await pool.query("SELECT pg_terminate_backend($1, 5000) AS terminated", [backendPid]);
         assert.equal(terminated.rows[0]?.terminated, true);
         await assert.rejects(client.query("SELECT 1"));
       } finally {
