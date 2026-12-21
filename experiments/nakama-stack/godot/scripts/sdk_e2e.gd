@@ -26,7 +26,7 @@ func _run() -> void:
         _fail("Godot SDK game.bootstrap failed: %s" % str(bootstrap_result))
         return
     var bootstrap = JSON.parse_string(bootstrap_result.payload)
-    if typeof(bootstrap) != TYPE_DICTIONARY or bootstrap.get("contentVersion") != "test-ethelia-slice-002":
+    if typeof(bootstrap) != TYPE_DICTIONARY or bootstrap.get("contentVersion") != "test-ethelia-slice-003":
         _fail("Godot SDK did not receive the CMS-published active content version.")
         return
 
