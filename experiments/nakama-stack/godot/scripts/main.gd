@@ -3,7 +3,9 @@ extends Control
 const SERVER_KEY := "local-dev-server-key"
 const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
-const BERRY_NODE_ID := "node.berry-patch"
+const NODE_BERRIES := "node.berry-patch"
+const NODE_HERBS := "node.bitter-herb-patch"
+const NODE_BRANCHES := "node.dry-branches"
 
 var client: NakamaClient
 var session: NakamaSession
@@ -14,15 +16,19 @@ var password_input: LineEdit
 var character_input: LineEdit
 var status_label: Label
 var inventory_label: Label
+var progression_label: Label
+var location_label: Label
+var quest_label: Label
+var combat_label: Label
 var login_button: Button
 var create_button: Button
-var gather_button: Button
 var refresh_button: Button
+var action_buttons: Array[Button] = []
 
 func _ready() -> void:
     _build_ui()
     if not ClassDB.class_exists("NakamaClient"):
-        _set_status("Nakama Godot SDK не найден. Установите SDK 3.4.0 по инструкции в README.")
+        _set_status("Nakama Godot SDK не найден. Запустите scripts/install-nakama-godot-sdk.ps1.")
         _set_controls(false)
         return
     client = Nakama.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
@@ -36,29 +42,35 @@ func _build_ui() -> void:
 
     var margin := MarginContainer.new()
     margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    margin.add_theme_constant_override("margin_left", 36)
-    margin.add_theme_constant_override("margin_top", 28)
-    margin.add_theme_constant_override("margin_right", 36)
-    margin.add_theme_constant_override("margin_bottom", 28)
+    margin.add_theme_constant_override("margin_left", 28)
+    margin.add_theme_constant_override("margin_top", 22)
+    margin.add_theme_constant_override("margin_right", 28)
+    margin.add_theme_constant_override("margin_bottom", 22)
     add_child(margin)
 
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    margin.add_child(scroll)
+
     var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 14)
-    margin.add_child(column)
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_theme_constant_override("separation", 10)
+    scroll.add_child(column)
 
     var title := Label.new()
     title.text = "ЭТЕЛИЯ · ПЕРВАЯ ВЫЛАЗКА"
-    title.add_theme_font_size_override("font_size", 30)
+    title.add_theme_font_size_override("font_size", 28)
     title.add_theme_color_override("font_color", Color("#f2e7d2"))
     column.add_child(title)
 
     var subtitle := Label.new()
-    subtitle.text = "Тестовый сценарий: дальняя ложа → лесная поляна → сбор ягод → сохранение"
+    subtitle.text = "Nakama authoritative game loop · Godot client · Payload content"
     subtitle.add_theme_color_override("font_color", Color("#a9bac2"))
     column.add_child(subtitle)
 
     email_input = LineEdit.new()
-    email_input.placeholder_text = "Email (для теста можно использовать новый адрес)"
+    email_input.placeholder_text = "Email тестового аккаунта"
     column.add_child(email_input)
 
     password_input = LineEdit.new()
@@ -80,19 +92,29 @@ func _build_ui() -> void:
     create_button.pressed.connect(_on_create_pressed)
     column.add_child(create_button)
 
-    gather_button = Button.new()
-    gather_button.text = "Собрать ягоды"
-    gather_button.pressed.connect(_on_gather_pressed)
-    column.add_child(gather_button)
+    location_label = _make_info_label(column, "Локация: —")
+    progression_label = _make_info_label(column, "Уровень: —")
+    inventory_label = _make_info_label(column, "Инвентарь: —")
+    quest_label = _make_info_label(column, "Задание: —")
+    combat_label = _make_info_label(column, "Бой: —")
+
+    _add_action_button(column, "Собрать ягоды", _on_gather_berries)
+    _add_action_button(column, "Собрать лекарственные травы", _on_gather_herbs)
+    _add_action_button(column, "Собрать сухие ветки", _on_gather_branches)
+    _add_action_button(column, "Перейти на Старую дорогу", _on_travel_road)
+    _add_action_button(column, "Вернуться на Шепчущую поляну", _on_travel_forest)
+    _add_action_button(column, "Приготовить полевой тоник", _on_craft_tonic)
+    _add_action_button(column, "Принять задание «Первые припасы»", _on_accept_quest)
+    _add_action_button(column, "Забрать награду за задание", _on_claim_quest)
+    _add_action_button(column, "Начать бой с лесным волком", _on_start_combat)
+    _add_action_button(column, "Атаковать противника", _on_attack)
+    _add_action_button(column, "Использовать полевой тоник", _on_use_tonic)
+    _add_action_button(column, "Передохнуть (+5 HP)", _on_rest)
 
     refresh_button = Button.new()
-    refresh_button.text = "Обновить состояние"
+    refresh_button.text = "Обновить состояние с сервера"
     refresh_button.pressed.connect(_on_refresh_pressed)
     column.add_child(refresh_button)
-
-    inventory_label = Label.new()
-    inventory_label.add_theme_color_override("font_color", Color("#d7e5df"))
-    column.add_child(inventory_label)
 
     status_label = Label.new()
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -101,11 +123,28 @@ func _build_ui() -> void:
 
     _set_controls(false)
 
+func _make_info_label(parent: VBoxContainer, initial_text: String) -> Label:
+    var label := Label.new()
+    label.text = initial_text
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.add_theme_color_override("font_color", Color("#d7e5df"))
+    parent.add_child(label)
+    return label
+
+func _add_action_button(parent: VBoxContainer, text_value: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = text_value
+    button.pressed.connect(callback)
+    parent.add_child(button)
+    action_buttons.append(button)
+
 func _set_controls(connected: bool) -> void:
     if is_instance_valid(create_button):
         create_button.disabled = not connected
-        gather_button.disabled = not connected
+    if is_instance_valid(refresh_button):
         refresh_button.disabled = not connected
+    for button in action_buttons:
+        button.disabled = not connected or player_state.get("character") == null
 
 func _set_status(message: String) -> void:
     if is_instance_valid(status_label):
@@ -126,7 +165,7 @@ func _on_login_pressed() -> void:
         _set_status("Ошибка входа: %s" % str(session))
         return
 
-    _set_status("Вход выполнен. Загружаем состояние персонажа…")
+    _set_status("Вход выполнен. Загружаем опубликованный мир…")
     await _refresh_state()
 
 func _rpc(rpc_id: String, data: Dictionary = {}) -> Variant:
@@ -148,9 +187,24 @@ func _refresh_state() -> void:
     _render_state()
     _set_controls(true)
     if player_state.get("character") == null:
-        _set_status("Персонаж ещё не создан. Введите имя героя.")
+        _set_status("Контент загружен. Создайте героя, чтобы начать.")
     else:
-        _set_status("Состояние получено от Nakama. Версия контента: %s" % player_state.get("contentVersion", "—"))
+        _set_status("Серверное состояние загружено · %s" % str(player_state.get("contentVersion", "—")))
+
+func _execute_game_action(action: String, payload: Dictionary) -> void:
+    if player_state.get("character") == null:
+        _set_status("Сначала создайте героя.")
+        return
+    var command_id := Crypto.new().generate_random_bytes(16).hex_encode()
+    var result = await _rpc("game.execute", {
+        "commandId": command_id,
+        "action": action,
+        "payload": payload
+    })
+    if result == null:
+        return
+    await _refresh_state()
+    _set_status("Команда %s подтверждена сервером." % action)
 
 func _on_create_pressed() -> void:
     var display_name := character_input.text.strip_edges()
@@ -160,25 +214,44 @@ func _on_create_pressed() -> void:
     var result = await _rpc("player.create_character", {"displayName": display_name})
     if result == null:
         return
-    player_state["character"] = result.get("character")
-    player_state["inventory"] = result.get("inventory", {})
-    _render_state()
-    _set_status("Герой создан на сервере.")
+    await _refresh_state()
+    _set_status("Герой создан и сохранён на сервере.")
 
-func _on_gather_pressed() -> void:
-    if player_state.get("character") == null:
-        _set_status("Сначала создайте героя.")
-        return
-    var command_id := Crypto.new().generate_random_bytes(16).hex_encode()
-    var result = await _rpc("world.gather", {
-        "commandId": command_id,
-        "nodeId": BERRY_NODE_ID
-    })
-    if result == null:
-        return
-    player_state["inventory"] = result.get("inventory", {"berries": 0})
-    _render_state()
-    _set_status("Сбор подтверждён сервером. Остаток узла: %s" % str(result.get("nodeRemaining", "?")))
+func _on_gather_berries() -> void:
+    await _execute_game_action("world.gather", {"nodeId": NODE_BERRIES})
+
+func _on_gather_herbs() -> void:
+    await _execute_game_action("world.gather", {"nodeId": NODE_HERBS})
+
+func _on_gather_branches() -> void:
+    await _execute_game_action("world.gather", {"nodeId": NODE_BRANCHES})
+
+func _on_travel_road() -> void:
+    await _execute_game_action("world.travel", {"locationId": "location.old-road"})
+
+func _on_travel_forest() -> void:
+    await _execute_game_action("world.travel", {"locationId": "location.forest-edge"})
+
+func _on_craft_tonic() -> void:
+    await _execute_game_action("crafting.craft", {"recipeId": "recipe.field-tonic"})
+
+func _on_accept_quest() -> void:
+    await _execute_game_action("quests.accept", {"questId": "quest.first-supplies"})
+
+func _on_claim_quest() -> void:
+    await _execute_game_action("quests.claim", {"questId": "quest.first-supplies"})
+
+func _on_start_combat() -> void:
+    await _execute_game_action("combat.start", {"enemyId": "enemy.forest-wolf"})
+
+func _on_attack() -> void:
+    await _execute_game_action("combat.attack", {})
+
+func _on_use_tonic() -> void:
+    await _execute_game_action("items.use", {"itemId": "item.field-tonic"})
+
+func _on_rest() -> void:
+    await _execute_game_action("player.rest", {})
 
 func _on_refresh_pressed() -> void:
     await _refresh_state()
@@ -188,11 +261,57 @@ func _render_state() -> void:
     var character_name := "не создан"
     if typeof(character) == TYPE_DICTIONARY:
         character_name = str(character.get("displayName", "без имени"))
+
     var inventory: Dictionary = player_state.get("inventory", {})
-    inventory_label.text = "Герой: %s    |    Ягоды: %s    |    Травы: %s    |    Ветки: %s    |    Тоники: %s" % [
+    var progression: Dictionary = player_state.get("progression", {})
+    var content: Dictionary = player_state.get("content", {})
+    var location_id := str(player_state.get("locationId", "—"))
+    var location_name := location_id
+    var texts: Dictionary = content.get("texts", {})
+    var russian: Dictionary = texts.get("ru", {})
+    for location in content.get("locations", []):
+        if location.get("id") == location_id:
+            location_name = str(russian.get(location.get("nameKey", ""), location_id))
+            break
+
+    location_label.text = "Локация: %s" % location_name
+    progression_label.text = "Герой: %s · Уровень %s · XP %s · Монеты %s · HP %s/%s" % [
         character_name,
+        str(progression.get("level", 1)),
+        str(progression.get("xp", 0)),
+        str(progression.get("coins", 0)),
+        str(progression.get("hp", 0)),
+        str(progression.get("maxHp", 0))
+    ]
+    inventory_label.text = "Инвентарь: ягоды %s · травы %s · ветки %s · тоники %s" % [
         str(inventory.get("item.wild-berries", 0)),
         str(inventory.get("item.bitter-herb", 0)),
         str(inventory.get("item.dry-branch", 0)),
         str(inventory.get("item.field-tonic", 0))
     ]
+
+    var quests: Dictionary = player_state.get("quests", {})
+    var quest_state: Dictionary = quests.get("quest.first-supplies", {})
+    if quest_state.is_empty():
+        quest_label.text = "Задание: не принято"
+    else:
+        var progress: Dictionary = quest_state.get("progress", {})
+        quest_label.text = "Задание: %s · ягоды %s/3 · травы %s/2" % [
+            str(quest_state.get("status", "—")),
+            str(progress.get("item.wild-berries", 0)),
+            str(progress.get("item.bitter-herb", 0))
+        ]
+
+    var combat: Variant = player_state.get("combat")
+    if typeof(combat) == TYPE_DICTIONARY:
+        combat_label.text = "Бой: %s · HP противника %s" % [
+            str(combat.get("enemyId", "—")),
+            str(combat.get("enemyHp", "—"))
+        ]
+    else:
+        combat_label.text = "Бой: нет активного столкновения"
+
+    if is_instance_valid(create_button):
+        create_button.disabled = session == null or character != null
+    for button in action_buttons:
+        button.disabled = session == null or character == null
