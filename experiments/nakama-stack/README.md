@@ -55,7 +55,7 @@ On the first Payload visit, create the initial administrator account. User creat
 2. Open the **Game Content** collection and create a document.
 3. Set **Content Version** to `test-ethelia-slice-001`.
 4. Paste the complete JSON from `experiments/nakama-stack/content/test-content.json` into the **Bundle** field.
-5. Save the document. The JSON editor is backed by the shared content schema.
+5. Save the document. The field is a JSON editor; the shared schema and cross-reference compiler enforce the contract at publish time before any bundle reaches Nakama.
 6. Open the document's URL and copy its document ID.
 7. While signed in to Payload, open the browser developer console and run the following, replacing the ID:
 
@@ -97,7 +97,7 @@ The client calls `game.bootstrap`, `player.create_character` and the generic `ga
 ## Shared content and command contracts
 
 - `contracts/content-bundle.schema.json` defines the authoring/export shape for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
-- `contracts/command-envelope.schema.json` defines the planned feature command envelope.
+- `contracts/command-envelope.schema.json` defines the shared `game.execute` command envelope.
 - `shared/content-compiler.cjs` validates schema and references, canonicalizes data and calculates SHA-256.
 - `scripts/build-content.cjs` compiles the test fixture into the Nakama runtime's initial bundle.
 - `content.publish` is server-to-server only; the public Godot client cannot publish content.
