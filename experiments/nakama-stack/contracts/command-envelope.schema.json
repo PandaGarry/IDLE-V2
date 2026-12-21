@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://idle-rpg.local/contracts/command-envelope.v1.schema.json",
+  "title": "IDLE-RPG authoritative command envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandId", "action", "payload"],
+  "properties": {
+    "commandId": { "type": "string", "minLength": 8, "maxLength": 80, "pattern": "^[A-Za-z0-9_-]+$" },
+    "action": {
+      "enum": [
+        "player.create",
+        "player.rest",
+        "world.travel",
+        "world.gather",
+        "crafting.craft",
+        "quests.accept",
+        "quests.claim",
+        "combat.start",
+        "combat.attack",
+        "items.use"
+      ]
+    },
+    "payload": { "type": "object" }
+  }
+}
