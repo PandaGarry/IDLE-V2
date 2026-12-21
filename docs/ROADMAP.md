@@ -394,16 +394,18 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 - [x] CI verified both new regression tests; 9 tests passed, 0 failed on the recorded code commit.
 - [x] Added regression tests for latest-state replay and simulated duplicate-commit race.
 - [x] Focused CI gate passed on code commit `8f400f8ca8bd6ee06ed70927e48af0265a609f26`: frozen install, typecheck, build, 9/9 tests. Evidence: https://github.com/PandaGarry/IDLE-V2/actions/runs/50858097204
-- [ ] Review whether world state and player inventory have appropriate aggregate ownership before PostgreSQL schema design.
+- [x] Reviewed and refined aggregate ownership before PostgreSQL schema design: per-resource-node versions and per-player inventory versions; unrelated resource nodes no longer share a global optimistic-concurrency version.
 
 ### T3.1 — Domain and repository contract
 
-- [ ] Define aggregate boundaries and transaction ownership.
-- [ ] Define idempotency-key scope, retention and replay semantics.
-- [ ] Define optimistic concurrency and bounded retry behavior.
-- [ ] Validate persisted world-state invariants at repository boundaries.
-- [ ] Test defensive copies, invalid state, duplicate receipts, stale versions and concurrent conflicts.
+- [x] Define the first aggregate boundary: one resource node plus one player inventory mutation and one idempotency receipt are committed atomically. Per-node and per-player versions are explicit.
+- [x] Define player-scoped idempotency keys, request identity binding and replay semantics; mismatched reuse is rejected. Receipt retention policy remains open for PostgreSQL design.
+- [x] Define target-local optimistic concurrency and explicit committed / duplicate / conflict outcomes. Bounded database retry policy remains for T3.2.
+- [x] Validate in-memory persisted snapshots at adapter construction: stable IDs, supported kinds, non-negative quantities and valid versions.
+- [x] Test invalid persisted state, stale target versions, duplicate replay, mismatched idempotency-key reuse and simulated duplicate-commit race. Defensive-copy and real DB conflict tests remain open.
 - **Exit:** the domain contract is precise and testable without knowing the database implementation.
+
+**T3.1 verification:** code commit `9abbd73408d5f7be8a61ba40793cfc0f3f8f27c4`, GitHub Actions run https://github.com/PandaGarry/IDLE-V2/actions/runs/50858641456 — frozen install, typecheck, build and 11/11 tests passed. This verifies the in-memory adapter only.
 
 ### T3.2 — PostgreSQL adapter
 
