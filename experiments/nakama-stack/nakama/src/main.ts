@@ -59,6 +59,7 @@ type ContentBundle = {
     descriptionKey: string;
     kind: string;
     stackLimit: number;
+    effect?: { type: string; amount: number };
   }>;
   recipes: any[];
   quests: any[];
@@ -139,7 +140,7 @@ function ensurePlayer(nk: nkruntime.Nakama, userId: string): PlayerState {
   const existing = readPlayer(nk, userId);
   if (existing) {
     const saved = existing.value as any;
-    if (saved.schemaVersion === 2 && saved.inventory && saved.locationId !== undefined) {
+    if (saved.schemaVersion === 2 && saved.inventory && saved.locationId !== undefined && saved.quests && Object.prototype.hasOwnProperty.call(saved, "combat")) {
       return saved as PlayerState;
     }
 
