@@ -13,7 +13,7 @@ test("published content exposes only interactions supported by the target object
   assert.deepEqual(app.discoverInteractions("missing"), []);
 });
 
-test("authoritative command changes world and inventory through the registered capability", () => {
+test("authoritative command changes world and the authenticated player's inventory", () => {
   const app = createGameApplication();
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
@@ -22,7 +22,7 @@ test("authoritative command changes world and inventory through the registered c
   });
   assert.equal(result.world.version, 2);
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
-  assert.equal(result.world.inventory["item.wood"], 1);
+  assert.equal(result.world.inventories["player-1"]?.["item.wood"], 1);
   assert.equal(result.replayed, false);
 });
 
@@ -30,12 +30,28 @@ test("duplicate commands replay their receipt without granting duplicate resourc
   const app = createGameApplication();
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
-  const command = { targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "request-duplicate" };
+  const command = { targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "same-key" };
   const first = app.executeInteraction(interaction.id, actor, command);
   const second = app.executeInteraction(interaction.id, actor, command);
-  assert.equal(first.world.inventory["item.wood"], 1);
-  assert.equal(second.world.inventory["item.wood"], 1);
+  assert.equal(first.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(second.world.inventories["player-1"]?.["item.wood"], 1);
   assert.equal(second.replayed, true);
+});
+
+test("idempotency keys are scoped to the authenticated player", () => {
+  const app = createGameApplication();
+  const [firstInteraction] = app.discoverInteractions("node.oak-01");
+  assert.ok(firstInteraction);
+  app.executeInteraction(firstInteraction.id, actor, {
+    targetId: firstInteraction.targetId, expectedWorldVersion: firstInteraction.worldVersion, idempotencyKey: "shared-client-key",
+  });
+  const [secondInteraction] = app.discoverInteractions("node.oak-01");
+  assert.ok(secondInteraction);
+  const second = app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
+    targetId: secondInteraction.targetId, expectedWorldVersion: secondInteraction.worldVersion, idempotencyKey: "shared-client-key",
+  });
+  assert.equal(second.world.inventories["player-1"]?.["item.wood"], 1);
+  assert.equal(second.world.inventories["player-2"]?.["item.wood"], 1);
 });
 
 test("stale, forged, unsupported and unauthenticated requests are rejected", () => {
@@ -63,10 +79,10 @@ test("a second capability is added by registration and content, not by changing 
   const result = app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "berries-001",
   });
-  assert.equal(result.world.inventory["item.berries"], 1);
+  assert.equal(result.world.inventories["player-1"]?.["item.berries"], 1);
 });
 
-test("content compiler rejects unknown and incompatible capabilities", () => {
+test("content compiler rejects unknown capabilities", () => {
   const registry = new CapabilityRegistry();
   assert.throws(() => compileContent({
     schemaVersion: 1, contentVersion: "bad",
