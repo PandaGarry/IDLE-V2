@@ -1,6 +1,6 @@
 extends Control
 
-const SERVER_KEY := "defaultkey"
+const SERVER_KEY := "local-dev-server-key"
 const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
 const BERRY_NODE_ID := "node.woodland.berry-patch"
