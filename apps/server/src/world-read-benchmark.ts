@@ -184,6 +184,8 @@ try {
   if (!sharedNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${sharedNodeId}`);
   const sharedNodeResourceKind = sharedNode.kind === "tree" ? "wood" : "berries";
   const sameNodeSamples: number[] = [];
+  let sameNodeAttempts = 0;
+  let maxAttemptsPerOperation = 0;
   const sameNodeStartedAt = performance.now();
   await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
     const playerId = `${prefix}-player-${worker + 1}`;
@@ -214,14 +216,25 @@ try {
           throw error;
         }
       }
+      sameNodeAttempts += attempts;
+      maxAttemptsPerOperation = Math.max(maxAttemptsPerOperation, attempts);
       sameNodeSamples.push(performance.now() - operationStartedAt);
     }
   }));
-  const sameNodeContention = summarize(
-    "gatherResource_same_node_optimistic_concurrency",
-    sameNodeSamples,
-    performance.now() - sameNodeStartedAt,
-  );
+  const sameNodeContention = {
+    ...summarize(
+      "gatherResource_same_node_optimistic_concurrency",
+      sameNodeSamples,
+      performance.now() - sameNodeStartedAt,
+    ),
+    contention: {
+      successfulOperations: sameNodeSamples.length,
+      totalAttempts: sameNodeAttempts,
+      conflictRetries: sameNodeAttempts - sameNodeSamples.length,
+      averageAttemptsPerSuccess: Number((sameNodeAttempts / sameNodeSamples.length).toFixed(2)),
+      maxAttemptsPerOperation,
+    },
+  };
 
   const sharedInventoryPlayer = `${prefix}-shared-inventory-player`;
   await pool.query(
