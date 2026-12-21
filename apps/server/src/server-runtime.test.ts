@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { startGameServerRuntime } from "./server-runtime.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -10,6 +12,8 @@ test("composed game runtime serves health and authenticated commands, then shuts
     new URL("../../../../packages/world-domain/migrations/0001_world_state.sql", import.meta.url),
     "utf8",
   );
+  const fixturePool = new Pool({ connectionString: databaseUrl as string, max: 1 });
+  const targetId = `server-runtime-${randomUUID()}`;
   const runtime = await startGameServerRuntime({
     connectionString: databaseUrl as string,
     migrations: [{ id: "0001_world_state", sql: migration }],
@@ -22,16 +26,20 @@ test("composed game runtime serves health and authenticated commands, then shuts
   });
 
   try {
+    await fixturePool.query(
+      "INSERT INTO world_resource_node (id, kind, remaining, version) VALUES ($1, 'tree', 2, 1)",
+      [targetId],
+    );
     assert.equal(await runtime.health(), true);
 
     const health = await fetch(new URL("/healthz", runtime.address));
     assert.equal(health.status, 200);
     assert.deepEqual(await health.json(), { status: "ok" });
 
-    const denied = await fetch(new URL("/v1/world/targets/node.oak-01/interactions", runtime.address));
+    const denied = await fetch(new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address));
     assert.equal(denied.status, 401);
 
-    const allowed = await fetch(new URL("/v1/world/targets/node.oak-01/interactions", runtime.address), {
+    const allowed = await fetch(new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address), {
       headers: { authorization: "Bearer runtime-player" },
     });
     assert.equal(allowed.status, 200);
@@ -43,6 +51,8 @@ test("composed game runtime serves health and authenticated commands, then shuts
     const secondClose = runtime.close();
     assert.equal(firstClose, secondClose);
     await firstClose;
+    await fixturePool.query("DELETE FROM world_resource_node WHERE id = $1", [targetId]);
+    await fixturePool.end();
   }
 
   assert.equal(await runtime.health(), false);
