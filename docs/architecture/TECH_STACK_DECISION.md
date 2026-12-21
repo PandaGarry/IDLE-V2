@@ -1022,3 +1022,17 @@ Keep the first interaction deliberately small (for example, inspect a neutral re
 8. The compiler rejects an unregistered capability.
 
 The tests are authored but must not be labelled passed until CI or a real Node/pnpm environment executes them on the recorded commit. The GitHub Actions workflow is configured to install dependencies and run typecheck/tests; its result is the next verification gate.
+
+
+### Verification record — CI 2026-12-21
+
+**Status: VERIFIED for the scoped in-memory proof on commit `fbb27bc29baa34d3bbbb5f431914988504160f4c`.** GitHub Actions run: https://github.com/PandaGarry/IDLE-V2/actions/runs/50855077570
+
+- Environment: Ubuntu 26.04 runner, Node.js 22.24.0, pnpm 10.26.1.
+- Dependency install: `pnpm install --frozen-lockfile` — passed with the committed lockfile.
+- TypeScript strict typecheck — passed.
+- TypeScript build — passed.
+- Node test suite — 7 passed, 0 failed.
+- Scope: registry/content compiler/application boundary/world domain/in-memory repository fixture.
+
+This is not a PostgreSQL durability, HTTP/auth integration, Payload CMS, browser UI, spatial, concurrency-across-processes or production-scale verification. The verified commit is the exact commit above; later documentation-only commits do not retroactively change that evidence.
