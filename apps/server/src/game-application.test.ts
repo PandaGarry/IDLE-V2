@@ -19,9 +19,9 @@ test("authoritative command changes world and the authenticated player's invento
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
   const result = app.executeInteraction(interaction.id, actor, {
-    targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "request-001",
+    targetId: interaction.targetId, expectedTargetVersion: interaction.worldVersion, idempotencyKey: "request-001",
   });
-  assert.equal(result.world.version, 2);
+  assert.equal(result.world.nodes["node.oak-01"]?.version, 2);
   assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
   assert.equal(result.world.inventories["player-1"]?.["item.wood"], 1);
   assert.equal(result.replayed, false);
@@ -31,7 +31,7 @@ test("duplicate commands replay their receipt without granting duplicate resourc
   const app = createGameApplication();
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
-  const command = { targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "same-key" };
+  const command = { targetId: interaction.targetId, expectedTargetVersion: interaction.worldVersion, idempotencyKey: "same-key" };
   const first = app.executeInteraction(interaction.id, actor, command);
   const second = app.executeInteraction(interaction.id, actor, command);
   assert.equal(first.world.inventories["player-1"]?.["item.wood"], 1);
@@ -44,12 +44,12 @@ test("idempotency keys are scoped to the authenticated player", () => {
   const [firstInteraction] = app.discoverInteractions("node.oak-01");
   assert.ok(firstInteraction);
   app.executeInteraction(firstInteraction.id, actor, {
-    targetId: firstInteraction.targetId, expectedWorldVersion: firstInteraction.worldVersion, idempotencyKey: "shared-client-key",
+    targetId: firstInteraction.targetId, expectedTargetVersion: firstInteraction.worldVersion, idempotencyKey: "shared-client-key",
   });
   const [secondInteraction] = app.discoverInteractions("node.oak-01");
   assert.ok(secondInteraction);
   const second = app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
-    targetId: secondInteraction.targetId, expectedWorldVersion: secondInteraction.worldVersion, idempotencyKey: "shared-client-key",
+    targetId: secondInteraction.targetId, expectedTargetVersion: secondInteraction.worldVersion, idempotencyKey: "shared-client-key",
   });
   assert.equal(second.world.inventories["player-1"]?.["item.wood"], 1);
   assert.equal(second.world.inventories["player-2"]?.["item.wood"], 1);
@@ -60,16 +60,16 @@ test("stale, forged, unsupported and unauthenticated requests are rejected", () 
   const [interaction] = app.discoverInteractions("node.oak-01");
   assert.ok(interaction);
   assert.throws(() => app.executeInteraction(interaction.id, actor, {
-    targetId: interaction.targetId, expectedWorldVersion: 0, idempotencyKey: "stale",
-  }), /STALE_WORLD_VERSION/);
+    targetId: interaction.targetId, expectedTargetVersion: 0, idempotencyKey: "stale",
+  }), /STALE_TARGET_VERSION/);
   assert.throws(() => app.executeInteraction("interaction.not-published", actor, {
-    targetId: interaction.targetId, expectedWorldVersion: 1, idempotencyKey: "forged",
+    targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "forged",
   }), /INTERACTION_NOT_PUBLISHED/);
   assert.throws(() => app.executeInteraction("interaction.gather-berries", actor, {
-    targetId: interaction.targetId, expectedWorldVersion: 1, idempotencyKey: "wrong-target",
+    targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "wrong-target",
   }), /TARGET_NOT_SUPPORTED/);
   assert.throws(() => app.executeInteraction(interaction.id, { playerId: "" }, {
-    targetId: interaction.targetId, expectedWorldVersion: 1, idempotencyKey: "unauthenticated",
+    targetId: interaction.targetId, expectedTargetVersion: 1, idempotencyKey: "unauthenticated",
   }), /UNAUTHENTICATED/);
 });
 
@@ -78,7 +78,7 @@ test("a second capability is added by registration and content, not by changing 
   const [interaction] = app.discoverInteractions("node.berry-01");
   assert.ok(interaction);
   const result = app.executeInteraction(interaction.id, actor, {
-    targetId: interaction.targetId, expectedWorldVersion: interaction.worldVersion, idempotencyKey: "berries-001",
+    targetId: interaction.targetId, expectedTargetVersion: interaction.worldVersion, idempotencyKey: "berries-001",
   });
   assert.equal(result.world.inventories["player-1"]?.["item.berries"], 1);
 });
@@ -98,7 +98,7 @@ test("idempotent replay returns the latest world snapshot, not the historical re
   assert.ok(wood);
   const originalCommand = {
     targetId: wood.targetId,
-    expectedWorldVersion: wood.worldVersion,
+    expectedTargetVersion: wood.worldVersion,
     idempotencyKey: "wood-once",
   };
   app.executeInteraction(wood.id, actor, originalCommand);
@@ -107,13 +107,14 @@ test("idempotent replay returns the latest world snapshot, not the historical re
   assert.ok(berries);
   app.executeInteraction(berries.id, actor, {
     targetId: berries.targetId,
-    expectedWorldVersion: berries.worldVersion,
+    expectedTargetVersion: berries.worldVersion,
     idempotencyKey: "berries-once",
   });
 
   const replay = app.executeInteraction(wood.id, actor, originalCommand);
   assert.equal(replay.replayed, true);
-  assert.equal(replay.world.version, 3);
+  assert.equal(replay.world.nodes["node.oak-01"]?.version, 2);
+  assert.equal(replay.world.nodes["node.berry-01"]?.version, 2);
   assert.equal(replay.world.inventories["player-1"]?.["item.wood"], 1);
   assert.equal(replay.world.inventories["player-1"]?.["item.berries"], 1);
 });
@@ -121,15 +122,15 @@ test("idempotent replay returns the latest world snapshot, not the historical re
 test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", () => {
   const initial: WorldState = {
     version: 1,
-    nodes: { "node.oak-01": { id: "node.oak-01", kind: "tree", remaining: 2 } },
+    nodes: { "node.oak-01": { id: "node.oak-01", kind: "tree", remaining: 2, version: 1 } },
     inventories: {},
   };
   const backing = new InMemoryWorldRepository(initial);
   const racingRepository: WorldRepository = {
     read: () => backing.read(),
     getReceipt: (key) => backing.getReceipt(key),
-    commit: (version, next, key, receipt) => {
-      const committed = backing.commit(version, next, key, receipt);
+    commitGather: (command) => {
+      const committed = backing.commitGather(command);
       return committed === "committed" ? "duplicate" : committed;
     },
   };
@@ -138,7 +139,7 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   assert.ok(interaction);
   const result = app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId,
-    expectedWorldVersion: interaction.worldVersion,
+    expectedTargetVersion: interaction.worldVersion,
     idempotencyKey: "racing-request",
   });
   assert.equal(result.replayed, true);
