@@ -156,9 +156,10 @@ try {
   const writeStartedAt = performance.now();
   await Promise.all(Array.from({ length: WRITE_CONCURRENCY }, async (_, worker) => {
     const playerId = `${prefix}-player-${worker + 1}`;
-    const targetNumber = worker + 1;
-    const targetId = `${prefix}-node-${targetNumber}`;
-    const resourceKind = targetNumber % 2 === 0 ? "wood" : "berries";
+    const targetId = `${prefix}-node-${worker + 1}`;
+    const targetNode = await repository.readResourceNode(targetId);
+    if (!targetNode) throw new Error(`BENCHMARK_TARGET_NODE_MISSING:${targetId}`);
+    const resourceKind = targetNode.kind === "tree" ? "wood" : "berries";
     for (let index = 0; index < WRITES_PER_WORKER; index += 1) {
       const operationStartedAt = performance.now();
       await gatherResource(repository, {
