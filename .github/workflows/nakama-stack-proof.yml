@@ -48,19 +48,19 @@ jobs:
 
       - name: Start isolated databases
         run: |
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d cockroach cms-postgres
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml up -d postgres
 
       - name: Wait for database readiness
         run: |
           for attempt in $(seq 1 40); do
-            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cockroach cockroach sql --insecure --host=localhost:26257 --execute="SELECT 1" >/dev/null 2>&1 &&
-               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T cms-postgres pg_isready -U cms -d payload >/dev/null 2>&1; then
-              echo "Both isolated databases are ready."
+            if docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres pg_isready -U nakama -d nakama >/dev/null 2>&1 &&
+               docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml exec -T postgres pg_isready -U payload -d payload >/dev/null 2>&1; then
+              echo "Single PostgreSQL server is ready; Nakama and Payload have separate databases and roles."
               exit 0
             fi
             sleep 3
           done
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color cockroach cms-postgres
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color postgres
           exit 1
 
       - name: Start Nakama after database readiness
@@ -133,7 +133,7 @@ jobs:
             fi
             sleep 3
           done
-          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama cockroach
+          docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --no-color nakama postgres
           exit 1
 
       - name: Verify player and world persistence with CMS offline
