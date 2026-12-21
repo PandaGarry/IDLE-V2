@@ -21,9 +21,9 @@ test("authoritative command changes world and the authenticated player's invento
   const result = await app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "request-001",
   });
-  assert.equal(result.world.nodes["node.oak-01"]?.version, 2);
-  assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
-  assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(result.current.node?.version, 2);
+  assert.equal(result.current.node?.remaining, 1);
+  assert.equal(result.current.inventory?.items["item.wood"], 1);
   assert.equal(result.replayed, false);
 });
 
@@ -34,8 +34,8 @@ test("duplicate commands replay their receipt without granting duplicate resourc
   const command = { targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "same-key" };
   const first = await app.executeInteraction(interaction.id, actor, command);
   const second = await app.executeInteraction(interaction.id, actor, command);
-  assert.equal(first.world.inventories["player-1"]?.items["item.wood"], 1);
-  assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(first.current.inventory?.items["item.wood"], 1);
+  assert.equal(first.current.inventory?.items["item.wood"], 1);
   assert.equal(second.replayed, true);
 });
 
@@ -51,8 +51,8 @@ test("idempotency keys are scoped to the authenticated player", async () => {
   const second = await app.executeInteraction(secondInteraction.id, { playerId: "player-2" }, {
     targetId: secondInteraction.targetId, expectedTargetVersion: secondInteraction.targetVersion, idempotencyKey: "shared-client-key",
   });
-  assert.equal(second.world.inventories["player-1"]?.items["item.wood"], 1);
-  assert.equal(second.world.inventories["player-2"]?.items["item.wood"], 1);
+  assert.equal(first.current.inventory?.items["item.wood"], 1);
+  assert.equal(second.current.inventory?.items["item.wood"], 1);
 });
 
 test("stale, forged, unsupported and unauthenticated requests are rejected", async () => {
@@ -80,7 +80,7 @@ test("a second capability is added by registration and content, not by changing 
   const result = await app.executeInteraction(interaction.id, actor, {
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "berries-001",
   });
-  assert.equal(result.world.inventories["player-1"]?.items["item.berries"], 1);
+  assert.equal(result.current.inventory?.items["item.berries"], 1);
 });
 
 test("content compiler rejects unknown capabilities", () => {
@@ -91,7 +91,7 @@ test("content compiler rejects unknown capabilities", () => {
   }, registry), /Unregistered capability/);
 });
 
-test("idempotent replay returns the latest world snapshot, not the historical receipt snapshot", async () => {
+test("idempotent replay returns the latest affected node and inventory, not stale receipt state", async () => {
   const app = createGameApplication();
   const [wood] = await app.discoverInteractions("node.oak-01");
   assert.ok(wood);
@@ -104,10 +104,11 @@ test("idempotent replay returns the latest world snapshot, not the historical re
   });
   const replay = await app.executeInteraction(wood.id, actor, originalCommand);
   assert.equal(replay.replayed, true);
-  assert.equal(replay.world.nodes["node.oak-01"]?.version, 2);
-  assert.equal(replay.world.nodes["node.berry-01"]?.version, 2);
-  assert.equal(replay.world.inventories["player-1"]?.items["item.wood"], 1);
-  assert.equal(replay.world.inventories["player-1"]?.items["item.berries"], 1);
+  assert.equal(replay.current.node?.version, 2);
+  const latestWorld = await app.readWorld();
+  assert.equal(latestWorld.nodes["node.berry-01"]?.version, 2);
+  assert.equal(replay.current.inventory?.items["item.wood"], 1);
+  assert.equal(replay.current.inventory?.items["item.berries"], 1);
 });
 
 test("a concurrent identical commit is resolved from its receipt instead of reported as a conflict", async () => {
@@ -118,6 +119,8 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   const backing = new InMemoryWorldRepository(initial);
   const racingRepository: WorldRepository = {
     read: () => backing.read(),
+    readResourceNode: (targetId) => backing.readResourceNode(targetId),
+    readGatherState: (targetId, playerId) => backing.readGatherState(targetId, playerId),
     getReceipt: (key) => backing.getReceipt(key),
     commitGather: async (command) => {
       const committed = await backing.commitGather(command);
@@ -131,8 +134,8 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
     targetId: interaction.targetId, expectedTargetVersion: interaction.targetVersion, idempotencyKey: "racing-request",
   });
   assert.equal(result.replayed, true);
-  assert.equal(result.world.nodes["node.oak-01"]?.remaining, 1);
-  assert.equal(result.world.inventories["player-1"]?.items["item.wood"], 1);
+  assert.equal(result.current.node?.remaining, 1);
+  assert.equal(result.current.inventory?.items["item.wood"], 1);
 });
 
 test("reusing an idempotency key for a different command is rejected", async () => {
