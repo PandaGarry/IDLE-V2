@@ -5,11 +5,10 @@ This isolated experiment evaluates Nakama as a possible game foundation from a g
 ## Stack and responsibilities
 
 - **Nakama 3.43.0** — account/session, authoritative TypeScript runtime, RPC, game state and content bundle storage.
-- **CockroachDB 25.4.24** — Nakama database. The local Compose cluster is single-node and insecure for development only.
+- **PostgreSQL 17.12** — one database server for the complete stack. Nakama and Payload use separate databases (`nakama`, `payload`) and separate least-privilege login roles.
 - **Godot 4.8** — game client, presentation, input and UI.
 - **Heroic Labs Nakama Godot SDK 3.4.0** — client transport adapter; compatibility with Godot 4.8 is still an explicit test gate.
 - **Payload 4.0.0-beta.15** — first CMS authoring/publish candidate.
-- **PostgreSQL 17.12** — isolated Payload database. It is not shared with Nakama.
 - **Shared content contract** — JSON Schema, relationship validation, canonical ordering and SHA-256 hash. Both CMS candidates must export this same contract.
 
 Payload is not in the gameplay request path. Publishing sends a validated bundle to a server-to-server Nakama RPC. Nakama stores immutable bundles and an active-version pointer; Godot receives the active projection from Nakama.
@@ -30,7 +29,7 @@ Copy-Item experiments/nakama-stack/.env.example experiments/nakama-stack/.env
 notepad experiments/nakama-stack/.env
 ~~~
 
-Replace all values marked `replace-with` / `change-me` with unique local-only secrets. Do not commit `.env`. The local client key in Godot must match `NAKAMA_SERVER_KEY`. The `NAKAMA_HTTP_KEY` is a server-to-server secret and must never be included in Godot or browser code.
+Replace every placeholder with a unique local-only secret. Do not commit `.env`. Use URL-safe alphanumeric passwords for the database roles because Nakama's connection address embeds its password. The local client key in Godot must match `NAKAMA_SERVER_KEY`. The `NAKAMA_HTTP_KEY` is a server-to-server secret and must never be included in Godot or browser code.
 
 Start the complete container stack:
 
@@ -45,7 +44,6 @@ Endpoints:
 - Nakama HTTP API: http://127.0.0.1:7350
 - Nakama Console: http://127.0.0.1:7351
 - Payload Content Studio: http://127.0.0.1:3000/admin
-- CockroachDB local UI: http://127.0.0.1:8082
 
 On the first Payload visit, create the initial administrator account. User creation is restricted to the first account or an authenticated administrator.
 
@@ -126,5 +124,5 @@ docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-st
 - Shared content fixture compiled successfully once in the runtime builder, producing a deterministic 64-character SHA-256 hash.
 - Content compiler tests are being added to the builder gate.
 - Nakama TypeScript compile has been iterated against the official runtime declarations; latest CI result must be checked before treating it as passed.
-- Nakama image startup, CockroachDB migrations/health, Payload build/start, CMS-to-Nakama publication, Godot SDK import/runtime and full end-to-end flow are not yet all verified.
-- The local insecure CockroachDB node is not a production topology. No HA, backup/restore, performance, security or production readiness claim is made.
+- Nakama image startup, PostgreSQL role/database initialization and Nakama migrations/health, Payload build/start, CMS-to-Nakama publication, Godot SDK import/runtime and full end-to-end flow are not yet all verified.
+- The local single-node PostgreSQL container is a development topology only. No HA, backup/restore, performance, security or production readiness claim is made.
