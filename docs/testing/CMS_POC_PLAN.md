@@ -124,3 +124,20 @@ CI run `50912150574` (run #98, commit `09fb7b6`) has passed Compose validation, 
 ### CI run ID clarification (2026-12-22)
 
 Correction to the preceding note: workflow run `50912131106` is run #98 for code commit `09fb7b67513cafde1bdffa0d66e7defdd88ef5e6`; workflow run `50912150574` is run #100 for smoke-test commit `117fda523e379154bc2c8215c07ea17b91b61b03`. Both have passed Compose validation, TypeScript compilation, Nakama image build and isolated database container startup. Both are still at the database-readiness step in the latest status snapshot; Nakama boot, Payload boot, CMS publication/gameplay smoke and restart persistence are not yet confirmed. Use run #100 as the evidence candidate for the tampered-bundle test because it includes the smoke-test change.
+
+
+## CI failure analysis and corrective changes (2026-12-22)
+
+The integration proof has not passed yet. The latest completed evidence was reconciled from job logs:
+
+- Run #98 `50912131106`: TypeScript build failed because `FEATURE_COMMANDS` was referenced but not defined in the then-current build input.
+- Run #100 `50912150574`: TypeScript compile and Nakama image build passed, but CockroachDB readiness failed. Container logs showed the SQL listener and node listener both attempting to bind `0.0.0.0:26257`.
+- Run #109 `50912504595` and run #112 `50912607920`: later TypeScript failures exposed duplicate `FEATURE_COMMANDS` declarations (the modular `src/features/registry.ts` and an accidental inline duplicate) and `Object.assign` use unsupported by the ES5 TypeScript library target.
+
+Corrections now present in the branch:
+1. Keep the modular feature implementation and registry in `nakama/src/features/*`; remove the accidental inline duplicate from `main.ts`.
+2. Keep runtime code ES5-compatible; feature modules use explicit copy helpers rather than `Object.assign`.
+3. Separate CockroachDB node listener on `26258` from SQL listener on `26257`, with matching advertise addresses. Nakama continues to connect to SQL on `cockroach:26257`.
+4. Runtime independently recomputes and verifies canonical SHA-256 before accepting a published bundle; the smoke test submits a tampered payload and expects rejection.
+
+The fixes above are implemented in the current branch source, but a new passing workflow run for the corrected head is still required. Do not mark container boot, CMS boot, Godot import, gameplay smoke or restart persistence as passed based on these source changes.
