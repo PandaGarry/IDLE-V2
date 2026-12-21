@@ -119,7 +119,46 @@ function initialPlayerState(): PlayerState {
 function ensurePlayer(nk: nkruntime.Nakama, userId: string): PlayerState {
   const existing = readPlayer(nk, userId);
   if (existing) {
-    return existing.value as PlayerState;
+    const saved = existing.value as any;
+    if (saved.schemaVersion === 2 && saved.inventory && saved.locationId !== undefined) {
+      return saved as PlayerState;
+    }
+
+    const bundle = readActiveBundle(nk);
+    const migratedInventory: { [itemId: string]: number } = {};
+    if (saved.inventory && typeof saved.inventory === "object") {
+      for (const itemId in saved.inventory) {
+        if (Object.prototype.hasOwnProperty.call(saved.inventory, itemId)) {
+          const stableItemId = itemId === "berries" ? "item.wild-berries" : itemId;
+          const quantity = Number(saved.inventory[itemId]);
+          if (quantity > 0 && isFinite(quantity)) migratedInventory[stableItemId] = quantity;
+        }
+      }
+    }
+    const migrated: PlayerState = {
+      schemaVersion: 2,
+      character: saved.character || null,
+      locationId: saved.locationId || (bundle.locations[0] ? bundle.locations[0].id : null),
+      inventory: migratedInventory,
+      xp: Number(saved.xp) || 0,
+      coins: Number(saved.coins) || 0,
+      level: Math.max(1, Number(saved.level) || 1),
+      hp: Math.max(1, Number(saved.hp) || 20),
+      maxHp: Math.max(1, Number(saved.maxHp) || 20),
+      attack: Math.max(1, Number(saved.attack) || 5),
+      defense: Math.max(0, Number(saved.defense) || 1),
+      receipts: saved.receipts || {}
+    };
+    nk.storageWrite([{
+      collection: PLAYER_COLLECTION,
+      key: PLAYER_KEY,
+      userId: userId,
+      value: migrated,
+      version: existing.version,
+      permissionRead: 1,
+      permissionWrite: 0
+    }]);
+    return migrated;
   }
 
   const initial = initialPlayerState();
