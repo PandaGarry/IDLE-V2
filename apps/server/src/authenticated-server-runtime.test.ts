@@ -59,11 +59,32 @@ test("composed game server authenticates real Better Auth sessions and enforces 
     assert.equal(signup.status, 200);
     const signupBody = await signup.json() as { user?: { id?: string } };
     assert.ok(signupBody.user?.id);
-    playerId = `character-${signupBody.user.id}`;
     const cookieHeader = signup.headers.getSetCookie()
       .map((cookie) => cookie.split(";")[0])
       .join("; ");
     assert.ok(cookieHeader.includes("better-auth.session_token="));
+
+    const initialSlots = await fetch(new URL("/v1/account/characters", runtime.address), { headers: { cookie: cookieHeader } });
+    assert.equal(initialSlots.status, 200);
+    const initialSlotBody = await initialSlots.json() as { slots: Array<{ status: string }> };
+    assert.deepEqual(initialSlotBody.slots.map((slot) => slot.status), ["available", "locked", "locked"]);
+
+    const gameplayBeforeCharacter = await fetch(new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address), { headers: { cookie: cookieHeader } });
+    assert.equal(gameplayBeforeCharacter.status, 409);
+    assert.deepEqual(await gameplayBeforeCharacter.json(), { error: { code: "CHARACTER_REQUIRED" } });
+
+    const createdCharacter = await fetch(new URL("/v1/account/characters", runtime.address), {
+      method: "POST", headers: { cookie: cookieHeader, "content-type": "application/json" },
+      body: JSON.stringify({ displayName: "First Hero", accountId: "attacker-controlled" }),
+    });
+    assert.equal(createdCharacter.status, 400);
+    const created = await fetch(new URL("/v1/account/characters", runtime.address), {
+      method: "POST", headers: { cookie: cookieHeader, "content-type": "application/json" },
+      body: JSON.stringify({ displayName: "First Hero" }),
+    });
+    assert.equal(created.status, 200);
+    const createdBody = await created.json() as { character: { id: string } };
+    playerId = createdBody.character.id;
 
     const discovery = await fetch(
       new URL(`/v1/world/targets/${targetId}/interactions`, runtime.address),
