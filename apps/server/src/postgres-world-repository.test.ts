@@ -190,7 +190,11 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(state.nodes["node-process-crash"]?.remaining, 2);
       assert.equal(state.nodes["node-process-crash"]?.version, 1);
       assert.equal(state.inventories["process-player"], undefined);
-      assert.equal(await repository.getReceipt(JSON.stringify(["process-player", "unused"])), undefined);
+      const receipts = await pool.query(
+        "SELECT count(*)::int AS count FROM world_idempotency_receipt WHERE target_id = $1",
+        ["node-process-crash"],
+      );
+      assert.equal(receipts.rows[0]?.count, 0);
     });
 
     await t.test("a retry after a committed but lost response replays the durable receipt", async () => {
