@@ -25,7 +25,18 @@ services:
           cat /tmp/cockroach-init.log
           exit 1
         fi
-        /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="CREATE DATABASE IF NOT EXISTS nakama"
+        database_ready=0
+        for attempt in $(seq 1 40); do
+          if /cockroach/cockroach sql --insecure --host=cockroach:26257 --execute="CREATE DATABASE IF NOT EXISTS nakama" >/dev/null 2>&1; then
+            database_ready=1
+            break
+          fi
+          sleep 2
+        done
+        if [ "$database_ready" -ne 1 ]; then
+          echo "Cockroach SQL listener did not become ready for database initialization."
+          exit 1
+        fi
         wait "$server_pid"
     volumes:
       - nakama_dbdata:/cockroach/cockroach-data
