@@ -74,11 +74,22 @@ async function measure(
 
 const prefix = `bench_${randomUUID().replaceAll("-", "")}`;
 const pool = new Pool({ connectionString, max: 12, application_name: "idle-v2-world-repository-benchmark" });
+let fixtureSetupStarted = false;
 
 async function cleanup(): Promise<void> {
-  await pool.query("DELETE FROM world_idempotency_receipt WHERE left(idempotency_key, length($1)) = $1", [prefix]).catch(() => undefined);
-  await pool.query("DELETE FROM player_inventory WHERE left(player_id, length($1)) = $1", [prefix]).catch(() => undefined);
-  await pool.query("DELETE FROM world_resource_node WHERE left(id, length($1)) = $1", [prefix]).catch(() => undefined);
+  if (!fixtureSetupStarted) return;
+  await pool.query("DELETE FROM world_idempotency_receipt WHERE left(idempotency_key, length($1)) = $1", [prefix]);
+  await pool.query("DELETE FROM player_inventory WHERE left(player_id, length($1)) = $1", [prefix]);
+  await pool.query("DELETE FROM world_resource_node WHERE left(id, length($1)) = $1", [prefix]);
+  const leftovers = await pool.query(`
+    SELECT
+      (SELECT count(*)::int FROM world_resource_node WHERE left(id, length($1)) = $1) AS nodes,
+      (SELECT count(*)::int FROM player_inventory WHERE left(player_id, length($1)) = $1) AS inventories,
+      (SELECT count(*)::int FROM world_idempotency_receipt WHERE left(idempotency_key, length($1)) = $1) AS receipts
+  `, [prefix]);
+  if (Object.values(leftovers.rows[0] as Record<string, number>).some((count) => count !== 0)) {
+    throw new Error("BENCHMARK_FIXTURE_CLEANUP_FAILED");
+  }
 }
 
 try {
@@ -106,6 +117,7 @@ try {
     throw new Error("BENCHMARK_DATABASE_NOT_EMPTY: use a fresh dedicated database; no existing rows were changed.");
   }
 
+  fixtureSetupStarted = true;
   const fixtureStartedAt = performance.now();
   await pool.query(
     `INSERT INTO world_resource_node (id, kind, remaining, version)
@@ -296,6 +308,9 @@ try {
   };
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 } finally {
-  await cleanup();
-  await pool.end();
+  try {
+    await cleanup();
+  } finally {
+    await pool.end();
+  }
 }
