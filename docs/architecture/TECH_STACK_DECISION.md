@@ -36,6 +36,14 @@ IDLE-V2 проектируется как постоянный общий игр
 
 Не считать версии из старых сообщений утверждёнными. Закреплять версии только после проверки актуальных официальных релизов, peer dependencies, Node/PostgreSQL support, лицензий, security advisories и clean-install/build в целевом окружении. Номера версий должны попасть в lockfile и CI, а не оставаться в устных договорённостях.
 
+## Async persistence boundary — T3.2
+
+The WorldRepository port is explicitly asynchronous: reads, commits and idempotency receipt lookups return Promises. Application interaction discovery and execution await these operations, and registered capability execution is asynchronous. This prevents a future PostgreSQL adapter from disguising network I/O behind a synchronous interface.
+
+The in-memory adapter remains a deterministic test adapter, not evidence of database concurrency or durability. A PostgreSQL implementation must use one checked-out node-postgres Client for every statement in a transaction, release it in `finally`, and atomically persist the resource-node conditional update, inventory aggregate/item update and idempotency receipt. No pool-level query may split a multi-statement transaction across connections.
+
+Status: implementation in progress; CI for the current head must pass before this contract is considered verified. PostgreSQL integration evidence is still required.
+
 ## Что не выбираем заранее
 
 - Не утверждаем Redis, Kafka, BullMQ, Kubernetes, микросервисы или распределённую симуляцию до измеренной необходимости.
