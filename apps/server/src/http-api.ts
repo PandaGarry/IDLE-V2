@@ -83,8 +83,8 @@ export function createGameHttpServer(options: {
   });
 
   server.post("/v1/interactions/:interactionId/execute", async (request, reply) => {
-    const actor = await authenticate(request.headers.authorization, reply);
-    if (!actor) return reply;
+    const actor = await authenticate(request.headers.authorization);
+    if (!actor) return reply.code(401).send({ error: { code: "UNAUTHENTICATED" } });
     const params = interactionParamsSchema.safeParse(request.params);
     const body = executeBodySchema.safeParse(request.body);
     if (!params.success || !body.success) {
