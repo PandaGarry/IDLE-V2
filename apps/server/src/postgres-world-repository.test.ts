@@ -83,8 +83,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       ]);
       assert.equal(results.length, 2);
       const state = await repository.read();
-      assert.equal(state.nodes["node-a"?.remaining, 1);
-      assert.equal(state.nodes["node-b"?.remaining, 1);
+      assert.equal(state.nodes["node-a"]?.remaining, 1);
+      assert.equal(state.nodes["node-b"]?.remaining, 1);
       assert.equal(state.inventories["player-a"]?.items["item.wood"], 1);
       assert.equal(state.inventories["player-b"]?.items["item.wood"], 1);
     });
@@ -99,7 +99,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         gatherResource(repository, command("same-player", "node-shared-b", "shared-inventory-b")),
       ]);
       const state = await repository.read();
-      assert.equal(state.inventories["same-player"?.version, 2);
+      assert.equal(state.inventories["same-player"]?.version, 2);
       assert.equal(state.inventories["same-player"]?.items["item.wood"], 2);
     });
 
@@ -117,7 +117,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.ok(rejected && rejected.status === "rejected");
       assert.match(String(rejected.reason), /IDEMPOTENCY_KEY_REUSED/);
       const state = await repository.read();
-      assert.equal(Number(state.nodes["node-key-a"?.remaining === 1) + Number(state.nodes["node-key-b"?.remaining === 1), 1);
+      assert.equal(Number(state.nodes["node-key-a"]?.remaining === 1) + Number(state.nodes["node-key-b"]?.remaining === 1), 1);
       assert.equal(state.inventories["same-player"]?.items["item.wood"], 1);
     });
 
@@ -130,7 +130,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
       assert.equal(results.filter((result) => result.status === "rejected").length, 1);
       const state = await repository.read();
-      assert.equal(state.nodes["node-last"?.remaining, 0);
+      assert.equal(state.nodes["node-last"]?.remaining, 0);
       const totalWood = Object.values(state.inventories).reduce((sum, inventory) => sum + (inventory.items["item.wood"] ?? 0), 0);
       assert.equal(totalWood, 1);
     });
@@ -141,7 +141,7 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       const results = await Promise.all([gatherResource(repository, same), gatherResource(repository, same)]);
       assert.equal(results.filter((result) => result.replayed).length, 1);
       const state = await repository.read();
-      assert.equal(state.nodes["node-idem"?.remaining, 1);
+      assert.equal(state.nodes["node-idem"]?.remaining, 1);
       assert.equal(state.inventories["player-a"]?.items["item.wood"], 1);
     });
 
@@ -161,8 +161,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         await pool.query("DROP FUNCTION IF EXISTS reject_test_inventory_item()");
       }
       const state = await repository.read();
-      assert.equal(state.nodes["node-rollback"?.remaining, 2);
-      assert.equal(state.nodes["node-rollback"?.version, 1);
+      assert.equal(state.nodes["node-rollback"]?.remaining, 2);
+      assert.equal(state.nodes["node-rollback"]?.version, 1);
       assert.equal(state.inventories["player-a"], undefined);
       assert.equal(await repository.getReceipt(JSON.stringify(["player-a", "rollback-request"])), undefined);
     });
@@ -226,8 +226,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
         client.release(true);
       }
       const stateAfterDisconnect = await repository.read();
-      assert.equal(stateAfterDisconnect.nodes["node-disconnect"?.remaining, 2);
-      assert.equal(stateAfterDisconnect.nodes["node-disconnect"?.version, 1);
+      assert.equal(stateAfterDisconnect.nodes["node-disconnect"]?.remaining, 2);
+      assert.equal(stateAfterDisconnect.nodes["node-disconnect"]?.version, 1);
       const retry = await gatherResource(repository, command("disconnect-player", "node-disconnect", "after-disconnect"));
       assert.equal(retry.current.node?.remaining, 1);
       assert.equal(retry.current.inventory?.items["item.wood"], 1);
@@ -248,8 +248,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       });
       assert.equal(child.status, 23, child.stderr || child.stdout);
       const state = await repository.read();
-      assert.equal(state.nodes["node-process-crash"?.remaining, 2);
-      assert.equal(state.nodes["node-process-crash"?.version, 1);
+      assert.equal(state.nodes["node-process-crash"]?.remaining, 2);
+      assert.equal(state.nodes["node-process-crash"]?.version, 1);
       assert.equal(state.inventories["process-player"], undefined);
       const receipts = await pool.query(
         "SELECT count(*)::int AS count FROM world_idempotency_receipt WHERE target_id = $1",
@@ -281,8 +281,8 @@ test("PostgreSQL repository preserves atomic world-state invariants", { skip: !d
       const recovered = await pool.query("SELECT 1 AS value");
       assert.equal(recovered.rows[0]?.value, 1);
       const state = await repository.read();
-      assert.equal(state.nodes["node-connection-drop"?.remaining, 2);
-      assert.equal(state.nodes["node-connection-drop"?.version, 1);
+      assert.equal(state.nodes["node-connection-drop"]?.remaining, 2);
+      assert.equal(state.nodes["node-connection-drop"]?.version, 1);
       assert.equal(state.inventories["player-a"], undefined);
       const receipts = await pool.query(
         "SELECT count(*)::int AS count FROM world_idempotency_receipt WHERE target_id = $1",
