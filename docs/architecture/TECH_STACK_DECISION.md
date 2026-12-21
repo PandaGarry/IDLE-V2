@@ -40,8 +40,8 @@ Important architectural constraints to test, not assume away:
 | Content authoring/drafts/RBAC | Payload 4 beta first candidate; Strapi 5 Community equal-scope comparator |
 | Content schema, cross-reference validation, canonical hash | Shared TypeScript content compiler and JSON Schema |
 | Immutable bundle storage and active pointer | Nakama system-owned Storage Engine objects |
-| CMS persistence | Separate PostgreSQL 17.12 database |
-| Nakama persistence | CockroachDB; local one-node cluster is development-only |
+| CMS persistence | Shared PostgreSQL 17.12 server, dedicated `payload` database and role |
+| Nakama persistence | Same PostgreSQL 17.12 server, dedicated `nakama` database and role; exact compatibility gate pending |
 | Legacy Fastify/Game Core | Baseline/reference only; not a dependency of the greenfield proof |
 
 ### Expanded bounded game scenario
@@ -88,7 +88,7 @@ IDLE-V2 проектируется как постоянный общий игр
 | Административная платформа | Payload CMS 4 | Целевое направление; beta только изолированный POC, production после stable/security gates |
 | Игровой backend | Nakama 3.x + TypeScript server runtime | APPROVED FOR ISOLATED GREENFIELD PROOF ONLY; проверить как возможную платформенную основу вместо самостоятельной реализации backend primitives |
 | Workspace | pnpm workspaces | Кандидат для модульного монорепозитория |
-| Persistent storage | Nakama Storage Engine backed by CockroachDB | Local proof uses one insecure node only; production topology, TLS, replication and backups remain mandatory gates. CMS uses a separate PostgreSQL 17 database. |
+| Persistent storage | Nakama Storage Engine backed by PostgreSQL | Local proof shares the PostgreSQL server process with Payload but uses a separate database and role. Production TLS, backups, restore and HA remain separate gates. |
 | Пространственные данные | PostGIS | Кандидат после пространственного proof-of-concept |
 | Game DB access | Direct parameterized SQL via `pg` for the T3.2 authoritative transaction proof; Drizzle remains a candidate for bounded data-access needs | `pg` adapter proof verified; ORM adoption and migration runner remain separate decisions |
 | Аутентификация | Nakama account/session for the isolated proof | Не дублировать Better Auth в тестовом пути; внешние identity providers/account linking оценивать отдельно после proof |
@@ -190,7 +190,7 @@ CMS использует отдельную PostgreSQL БД через офиц�
 - Content rollback переключает только content pointer и не повреждает player save.
 - CI выполняет compile, container startup/health, RPC integration и negative tests на конкретном commit.
 - Отдельный local Godot run подтверждает реальную визуальную/управляющую часть; CI headless import не выдаётся за visual QA.
-- Production readiness оценивается отдельно: secure multi-node CockroachDB, auth hardening, observability, backup/restore, rate limits, migrations, load/security tests и deployment operations.
+- Production readiness оценивается отдельно: secure PostgreSQL HA, auth hardening, observability, backup/restore, rate limits, migrations, load/security tests и deployment operations.
 
 **Итоговое правило:** мы проверяем Nakama как возможный готовый фундамент игры с нуля. Если proof проходит, дальнейшую игру строим расширением feature modules и content contracts, а не переписыванием backend core. Если не проходит — фиксируем конкретные ограничения и сохраняем независимость от эксперимента.
 
