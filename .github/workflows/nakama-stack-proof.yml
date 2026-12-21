@@ -71,9 +71,13 @@ jobs:
       - name: Wait for Nakama health endpoint
         run: |
           for attempt in $(seq 1 40); do
-            if curl --fail --silent http://127.0.0.1:7350/healthcheck >/dev/null; then
+            if curl --fail --silent --connect-timeout 2 --max-time 3 http://127.0.0.1:7350/healthcheck >/dev/null; then
               echo "Nakama health endpoint is ready."
               exit 0
+            fi
+            if [ $((attempt % 10)) -eq 0 ]; then
+              echo "Nakama is not healthy yet (attempt $attempt); recent service logs:"
+              docker compose --env-file experiments/nakama-stack/.env.example -f experiments/nakama-stack/compose.yaml logs --tail 60 --no-color nakama postgres
             fi
             sleep 3
           done
