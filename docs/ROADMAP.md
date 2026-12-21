@@ -95,9 +95,13 @@ Game Design Bible 0.1 создана. Старые репозитории ост
 
 **T3.2 async-port sub-slice — VERIFIED.** The repository port and application/capability execution path now use explicit asynchronous contracts; the in-memory adapter conforms to Promise-based read, commit and receipt methods. The 11 proof tests are async and passed with strict TypeScript typecheck and build on code commit `7e36d29cdef241606bcba0d2ed9ba903b538b779`. GitHub Actions run: [50860378359](https://github.com/PandaGarry/IDLE-V2/actions/runs/50860378359). This verifies the async boundary and in-memory adapter only — it does not verify PostgreSQL, process concurrency or durability.
 
-Next within T3.2: add the pinned PostgreSQL driver and generated lockfile, implement the PostgreSQL adapter with one checked-out client per transaction, then add PostgreSQL integration tests for contention, rollback, duplicate requests and restart durability. No production database adapter is claimed yet.
+**T3.2 — PostgreSQL repository proof — VERIFIED (bounded proof scope).** Added pinned `pg@8.23.1` and `@types/pg@8.23.1`, generated the pnpm lockfile through pnpm 10.26.1, added the PostgreSQL schema and implemented `PostgresWorldRepository`. CI runs PostgreSQL 17. The adapter uses one checked-out Client per transaction, conditional per-node updates, atomic inventory aggregate/item updates, durable idempotency receipts, unique-key conflict rollback, and a consistent read-only REPEATABLE READ snapshot. Final verified code commit: `762c44632680895cebe063eb403ecd90b63193c0`. GitHub Actions: [50861813443](https://github.com/PandaGarry/IDLE-V2/actions/runs/50861813443). Strict typecheck, build and 20 tests passed (11 domain/application tests + 8 PostgreSQL integration cases; Node test runner reports 20 including the suite container). The final run has no concurrent-client query deprecation warning.
 
-**T3.3–T3.5 remain blocked** until T3.2 acceptance passes. Do not expand gameplay scope while this gate is open.
+PostgreSQL cases cover independent-node concurrency, concurrent writes to one player's inventory, conflicting reuse of one idempotency key, last-resource contention, identical concurrent retries, forced mid-transaction failure/rollback, repository-and-pool recreation with durable receipt replay, and retry after simulated response loss following commit.
+
+**Proof boundary:** this is a PostgreSQL 17 CI integration proof, not production deployment approval. Repository recreation is tested with a fresh Pool in the same process, not an OS-process crash/restart. There is no production server bootstrap/pool lifecycle, migration runner/version table, authenticated API integration, failover test or representative load benchmark yet. The current `read()` returns a full world snapshot and is proof/debug oriented; before large-world production use it must be replaced or supplemented by bounded aggregate reads/read models.
+
+**T3.3–T3.5 remain blocked** until operational recovery, measured invariants/performance and authenticated API gates are completed. Do not expand gameplay scope while these foundation gates are open.
 
 ## Архитектурные ориентиры
 
