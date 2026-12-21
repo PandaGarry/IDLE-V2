@@ -427,7 +427,7 @@ Harden the repository/idempotency contract first, then implement PostgreSQL only
 
 ### T3.4 — Invariants and measured performance
 
-- [ ] Add property/invariant tests: non-negative resources and inventory, monotonic version, one effect per idempotency key.
+- [ ] Add property/invariant tests: non-negative resources and inventory, monotonic per-resource-node and per-player-inventory versions, one effect per idempotency key.
 - [ ] Establish representative benchmark cases after correctness is green.
 - [ ] Record throughput, latency and contention baseline before optimizing.
 - **Exit:** measured bottlenecks and accepted operating envelope are known; no speculative infrastructure.
