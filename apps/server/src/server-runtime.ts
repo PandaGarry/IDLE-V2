@@ -31,6 +31,7 @@ export async function startGameServerRuntime(options: GameServerRuntimeOptions) 
   };
   const server = createGameHttpServer({
     application: postgres.application,
+    characters: postgres.characters,
     authenticate: options.authenticate,
     healthCheck,
     ...(options.authHandler === undefined ? {} : { authHandler: options.authHandler }),
