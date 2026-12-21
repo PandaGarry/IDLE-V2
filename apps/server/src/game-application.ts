@@ -1,6 +1,6 @@
 import { CapabilityRegistry } from "../../../packages/game-core/src/capability-registry.js";
 import { compileContent, type AuthoredWorldContent } from "../../../packages/game-content/src/compiler.js";
-import { gatherResource, InMemoryWorldRepository, type GatherCommand, type WorldState } from "../../../packages/world-domain/src/world.js";
+import { gatherResource, InMemoryWorldRepository, type GatherCommand, type WorldRepository, type WorldState } from "../../../packages/world-domain/src/world.js";
 
 type GatherInput = Readonly<{
   capabilityId: string;
@@ -27,16 +27,17 @@ export const fixtureContent: AuthoredWorldContent = Object.freeze({
   ]),
 });
 
-export function createGameApplication(initialState?: WorldState) {
-  const initial: WorldState = initialState ?? {
-    version: 1,
-    nodes: {
-      "node.oak-01": { id: "node.oak-01", kind: "tree", remaining: 2 },
-      "node.berry-01": { id: "node.berry-01", kind: "berry-bush", remaining: 2 },
-    },
-    inventory: {},
-  };
-  const repository = new InMemoryWorldRepository(initial);
+const defaultWorld: WorldState = Object.freeze({
+  version: 1,
+  nodes: Object.freeze({
+    "node.oak-01": Object.freeze({ id: "node.oak-01", kind: "tree" as const, remaining: 2 }),
+    "node.berry-01": Object.freeze({ id: "node.berry-01", kind: "berry-bush" as const, remaining: 2 }),
+  }),
+  inventories: Object.freeze({}),
+});
+
+export function createGameApplication(options: { initialState?: WorldState; repository?: WorldRepository } = {}) {
+  const repository = options.repository ?? new InMemoryWorldRepository(options.initialState ?? defaultWorld);
   const registry = new CapabilityRegistry();
 
   const registerGather = (id: string, title: string) => registry.register<GatherInput>({
@@ -46,7 +47,11 @@ export function createGameApplication(initialState?: WorldState) {
       interaction: { id: `${id}.interaction`, label: title },
     },
     execute: (input, context) => {
-      const command: GatherCommand = { ...input, playerId: context.actorId };
+      const command: GatherCommand = {
+        ...input,
+        playerId: context.actorId,
+        idempotencyKey: `${context.actorId}:${input.idempotencyKey}`,
+      };
       return gatherResource(repository, command);
     },
   });
