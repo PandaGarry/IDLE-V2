@@ -19,8 +19,8 @@ test("composed game runtime serves health and authenticated commands, then shuts
     host: "127.0.0.1",
     port: 0,
     maxConnections: 2,
-    authenticate: async (authorization) =>
-      authorization === "Bearer runtime-player" ? { playerId: "runtime-player" } : undefined,
+    authenticate: async (headers) =>
+      headers.authorization === "Bearer runtime-player" ? { playerId: "runtime-player" } : undefined,
     onPoolError: () => undefined,
   });
   const fixturePool = new Pool({ connectionString: databaseUrl as string, max: 1 });
