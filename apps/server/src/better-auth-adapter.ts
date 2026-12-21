@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { fromNodeHeaders } from "better-auth/node";
-import type { AuthenticateGameRequest } from "./http-api.js";
+import type { AuthenticateGameRequest, GameAuthHttpHandler } from "./http-api.js";
 
 type BetterAuthSessionReader = Readonly<{
   api: Readonly<{
@@ -27,5 +27,30 @@ export function createBetterAuthAuthenticator(options: {
     if (!normalizedPlayerId || normalizedPlayerId.length > 128) return undefined;
 
     return Object.freeze({ playerId: normalizedPlayerId });
+  };
+}
+
+type BetterAuthHttpHandlerSource = Readonly<{
+  handler: (request: Request) => Promise<Response>;
+}>;
+
+export function createBetterAuthHttpHandler(
+  auth: BetterAuthHttpHandlerSource,
+  baseURL: string,
+): GameAuthHttpHandler {
+  return async ({ method, url, headers, body }) => {
+    const requestURL = new URL(url, baseURL);
+    const requestHeaders = fromNodeHeaders(headers);
+    const bodyText = body === undefined
+      ? undefined
+      : typeof body === "string"
+        ? body
+        : JSON.stringify(body);
+    const request = new Request(requestURL, {
+      method,
+      headers: requestHeaders,
+      ...(bodyText === undefined ? {} : { body: bodyText }),
+    });
+    return auth.handler(request);
   };
 }
