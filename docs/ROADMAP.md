@@ -564,13 +564,12 @@ These contention loops are benchmark harnesses, not a production retry policy. T
 ### T3 implementation outcome and remaining work
 
 The account/game-player/character identity boundary, durable ownership, atomic/idempotent creation, server-side resolution and authenticated account routes are implemented and covered by the bounded PostgreSQL integration proof recorded below. The remaining T3 work is:
-1. Add a second-account HTTP isolation assertion and finalize public conflict/error mapping.
-2. Implement authoritative time and offline progression for the single owned character only; keep settlement bounded, deterministic and idempotent.
-3. Keep production authentication/deployment hardening separate from this ownership proof.
+1. Begin the Platform Foundation content-pipeline/CMS proof described in Stage 1; do not implement offline settlement before a real Idle activity contract exists.
+2. Keep production authentication/deployment hardening separate from this ownership proof.
 
 The design decision and implementation status are recorded in the Game Design Bible and technical architecture. The 57-test PostgreSQL 19 CI evidence below supersedes the earlier 55-test Better Auth-only proof for the composed account/character flow.
 
-## T3.6 — Account character ownership foundation — IMPLEMENTING
+## T3.6 — Account character ownership foundation — VERIFIED (bounded integration proof)
 
 **Owner policy:** one created/playable character per account now; three stable UI slot positions, with slot 1 available and slots 2–3 empty/locked. Future multi-character support remains possible in the schema but is not enabled.
 
@@ -592,10 +591,33 @@ The design decision and implementation status are recorded in the Game Design Bi
 2. Keep production auth/deployment hardening as a separate release gate.
 
 ### T3.6 verification evidence update — 2026-12-21
-- GitHub Actions Game core proof run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), source commit `7be18988db870c1b523ffbaf680214752e62f9d3`: frozen install, strict typecheck/build and **57 tests passed, 0 failed, 0 skipped**. This run includes the new PostgreSQL character ownership integration test.
-- Follow-up commit `f448ea463caa83a9311f5c49735c5e2f2686a100` only clones the PostgreSQL timestamp value when building the immutable read model. Its own CI run is pending; do not mark the current branch head VERIFIED until that run completes successfully.
-- An earlier run on `72f625d3` failed because the new test referenced the compiled migration path instead of the repository-root SQL file. The path was corrected in `7be18988`, whose complete CI run passed. A separate intermediate compile failure from a duplicate local declaration was corrected before the passing run.
+- Initial PostgreSQL ownership proof: code commit `7be18988db870c1b523ffbaf680214752e62f9d3`, run [50877436472](https://github.com/PandaGarry/IDLE-V2/actions/runs/50877436472), 57 passed, 0 failed, 0 skipped.
+- Final authenticated HTTP integration including a second independent account: code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`, PostgreSQL 19 run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986), strict typecheck/build and **57 passed, 0 failed, 0 skipped**.
+- Covered: signup, account-only state, three-slot projection, rejection of client-supplied identity, create, idempotent retry, second-account isolation, gameplay access after creation and session revocation.
+- Historical intermediate failures were corrected before the final passing commit; they are not open blockers.
 
+
+## Offline progression sequencing gate — DESIGN CLARIFICATION (2026-12-21)
+
+**Do not implement the full Offline Progression engine yet.** The current gameplay domain has only a small gathering proof; it does not yet define player-authorized Idle assignments, activity duration/costs, interruption/completion rules, resource regeneration, risk/reward, or the approved offline-safe subset. A generic catch-up engine now would have no representative mechanics to execute and would likely need redesign.
+
+### What may be prepared before mechanics exist
+- Keep time and RNG as explicit runtime ports when a real consumer is introduced; do not add a background accrual loop or a speculative scheduler.
+- Preserve durable timestamps and server-owned character identity already established by the account/runtime boundary.
+- Define the future simulation boundary as a bounded deterministic evaluation of a character/activity snapshot plus elapsed time and a pinned content version, returning a proposed state delta and an auditable report.
+- Keep simulation pure; persistence applies the result transactionally with request-level idempotency. The runtime must not call CMS during a simulation.
+
+### Required order
+1. Define the first Idle-capable activity and its player-authorized assignment contract.
+2. Implement its online domain transition and deterministic tests first.
+3. Extract/share the same domain rules through an offline evaluator; do not create a second set of reward formulas.
+4. Add bounded elapsed-time handling, deterministic RNG inputs where required, explicit caps and transparent reports.
+5. Persist settlement atomically and idempotently for the single server-resolved character.
+6. Add further activity handlers one at a time as their domain mechanics are implemented and tested.
+
+**Extension model:** the offline orchestrator coordinates registered, versioned activity evaluators; each evaluator owns its domain-specific simulation rules. New gathering/crafting/training handlers are added alongside their online mechanics, not by rewriting the orchestrator. Active combat, quests, unknown exploration and group actions remain excluded unless separately designed and approved.
+
+**Exit condition to start implementation:** at least one concrete Idle activity contract, online transition, state ownership, reward semantics and representative deterministic test fixtures exist. Until then offline settlement remains NOT STARTED.
 
 ### T3.6 account-character HTTP integration — VERIFIED (bounded integration proof)
 
@@ -611,4 +633,4 @@ The durable ownership slice previously recorded above is now being connected to 
 
 **CI VERIFIED:** final code commit `fc7715fa840876f17dfe0a22bb4bfeec5f089150`; PostgreSQL 19 GitHub Actions run [50882909986](https://github.com/PandaGarry/IDLE-V2/actions/runs/50882909986): frozen dependency install, strict TypeScript typecheck, build and **57 tests passed, 0 failed, 0 skipped**. The run includes the composed signup → account slots → create → idempotent retry → gameplay path, locked-slot checks and a second account proving ownership isolation. Earlier repository-only verification remains recorded above.
 
-**Remaining T3.6 work:** offline progression remains a later gameplay-system responsibility and must use only the resolved owned character. Production authentication/deployment readiness is a separate release gate.
+**T3.6 exit:** durable account/character ownership and the bounded authenticated HTTP path are verified. Offline progression and production authentication/deployment are separate future milestones.
