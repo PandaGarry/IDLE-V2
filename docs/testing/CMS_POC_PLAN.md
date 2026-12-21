@@ -1,11 +1,11 @@
 # CMS POC — единый план сравнительных испытаний
 
 Дата: 2026-12-21. Статус: TEST PLAN READY / EXECUTION BLOCKED UNTIL RUNTIME ENVIRONMENT.
-Целевой кандидат и порядок испытаний:
-- Payload 4 beta + PostgreSQL — основной изолированный POC и целевая major-линия.
-- Payload 3 stable — только контрольный fallback, если Payload 4 провалит hard gate или beta/stable timeline окажется неприемлемым.
-- Strapi 5 Community — второй fallback comparator только при выявленном blocker.
-- Не создавать production content или публичный admin на beta; public production — после stable Payload 4 и прохождения hard gates.
+Кандидаты и порядок испытаний:
+- Payload 4 beta + PostgreSQL — целевая major-линия и обязательный изолированный POC.
+- Strapi 5 Community + PostgreSQL — обязательный comparator на том же минимальном наборе сущностей, fixtures, сценариев и export contract. Это не означает заранее равный стратегический приоритет.
+- Payload 3 stable — дополнительный fallback только если Payload 4 beta провалит hard gate или stable 4.x timeline станет неприемлемым.
+- Не создавать production content или публичный admin на beta; public production — после stable выбранного кандидата и прохождения hard gates.
 
 Не подключать CMS к игровому production runtime до завершения тестов и отдельного решения владельца. POC изолирован от production DB, игровых сейвов, аккаунтов и секретов.
 
@@ -62,7 +62,7 @@ Use deterministic small fixtures: 2 regions, 3 locations, 4 monsters, 8 items, 3
 ## Test protocol
 For each candidate record exact CMS/package versions, Node/package manager versions, OS/container and DB versions, commands, elapsed time, clean install, startup, schema generation/migration and CMS-01..18 pass/fail/blocked evidence. Include admin UX notes, resource use, known beta issues and migration risk.
 
-Run one clean install of Payload 4 beta in an isolated environment, one targeted acceptance pass, fix reproducibility blockers, then one final pass. Record beta-specific breakages and migration/upgrade requirements. Run Payload 3 or Strapi only if a defined fallback trigger is met. No infinite smoke loops.
+Run one clean install of Payload 4 beta and one clean install of Strapi 5 Community in isolated environments against the same model, fixtures and CMS-01..18 acceptance matrix. Record exact versions, elapsed setup/maintenance effort, blockers and UX. Run Payload 3 stable only if Payload 4 beta fails a hard gate or stable 4.x timing becomes unacceptable. Fix reproducibility blockers and perform one final targeted pass per candidate; no infinite smoke loops.
 
 ## Decision rubric
 Weighted 0–5 score: authoring ergonomics 20%; content modeling/relations 15%; drafts/versions/publishing 15%; security/RBAC 15%; deterministic export/integration 15%; operations 10%; upgrade confidence 5%; owner familiarity 5%.
@@ -70,7 +70,7 @@ Hard blockers override score: access-control bypass, unreliable relations, inabi
 
 ## Execution status
 - Static release/documentation review: DONE.
-- Architecture decision: Payload 4.x is the target major; isolated beta POC first, stable 4.x required for public production; see docs/architecture/CMS_DECISION.md.
+- Architecture direction: Payload 4.x is the target major; isolated beta POC first. Strapi 5 Community is compared on the same bounded POC per AGENTS.md. Public production authoring requires a stable selected release and all hard gates; see docs/architecture/CMS_DECISION.md.
 - POC model and acceptance plan: READY.
 - Runtime installation and test execution: BLOCKED in this assistant environment: GitHub repository API is available, but no shell/terminal or live Codespace session is attached.
 - Next executable step: run the isolated Payload 4 beta POC from an attached terminal/Codespace; commit lockfiles, logs and CMS-01..18 results. Do not expose secrets in logs.
