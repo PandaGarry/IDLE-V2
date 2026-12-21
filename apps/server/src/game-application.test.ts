@@ -162,6 +162,42 @@ test("a concurrent identical commit is resolved from its receipt instead of repo
   assert.equal(result.current.inventory?.items["item.wood"], 1);
 });
 
+test("a committed receipt replays even after its world target is retired", async () => {
+  const backing = new InMemoryWorldRepository({
+    nodes: { "node.retirable": { id: "node.retirable", kind: "tree", remaining: 2, version: 1 } },
+    inventories: {},
+  });
+  let targetAvailable = true;
+  const repository: WorldRepository = {
+    read: () => backing.read(),
+    readResourceNode: async (targetId) =>
+      targetAvailable ? backing.readResourceNode(targetId) : undefined,
+    readGatherState: async (targetId, playerId) => {
+      const projection = await backing.readGatherState(targetId, playerId);
+      return targetAvailable ? projection : { ...projection, node: undefined };
+    },
+    getReceipt: (key) => backing.getReceipt(key),
+    commitGather: (command) => backing.commitGather(command),
+  };
+  const app = createGameApplication({ repository });
+  const [interaction] = await app.discoverInteractions("node.retirable");
+  assert.ok(interaction);
+  const command = {
+    targetId: interaction.targetId,
+    expectedTargetVersion: interaction.targetVersion,
+    idempotencyKey: "retired-target-replay",
+  };
+
+  const first = await app.executeInteraction(interaction.id, actor, command);
+  assert.equal(first.replayed, false);
+  targetAvailable = false;
+
+  const replay = await app.executeInteraction(interaction.id, actor, command);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.current.node, undefined);
+  assert.equal(replay.current.inventory?.items["item.wood"], 1);
+});
+
 test("reusing an idempotency key for a different command is rejected", async () => {
   const app = createGameApplication();
   const [wood] = await app.discoverInteractions("node.oak-01");
