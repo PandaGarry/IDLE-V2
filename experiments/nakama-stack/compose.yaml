@@ -12,8 +12,6 @@ services:
       - --advertise-addr=cockroach:26257
     environment:
       COCKROACH_DATABASE: nakama
-      COCKROACH_USER: nakama
-      COCKROACH_PASSWORD: \${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
     volumes:
       - nakama_dbdata:/cockroach/cockroach-data
     ports:
@@ -35,14 +33,13 @@ services:
       cockroach:
         condition: service_healthy
     environment:
-      NAKAMA_DB_PASSWORD: \${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}
-      NAKAMA_CONSOLE_USER: \${NAKAMA_CONSOLE_USER:-admin}
-      NAKAMA_CONSOLE_PASSWORD: \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
+      NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:-admin}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - >
-        /nakama/nakama migrate up --database.address nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@cockroach:26257/nakama?sslmode=disable &&
-        exec /nakama/nakama --name idle-nakama-proof --database.address nakama:\${NAKAMA_DB_PASSWORD:?Set NAKAMA_DB_PASSWORD in .env}@cockroach:26257/nakama?sslmode=disable --logger.level DEBUG --console.username \${NAKAMA_CONSOLE_USER:-admin} --console.password \${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env} --session.token_expiry_sec 7200 --socket.server_key ${NAKAMA_SERVER_KEY:-local-dev-server-key} --session.encryption_key ${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env} --runtime.http_key ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
+        /nakama/nakama migrate up --database.address root@cockroach:26257/nakama?sslmode=disable &&
+        exec /nakama/nakama --name idle-nakama-proof --database.address root@cockroach:26257/nakama?sslmode=disable --logger.level DEBUG --console.username ${NAKAMA_CONSOLE_USER:-admin} --console.password ${NAKAMA_CONSOLE_PASSWORD:?Set NAKAMA_CONSOLE_PASSWORD in .env} --session.token_expiry_sec 7200 --socket.server_key ${NAKAMA_SERVER_KEY:-local-dev-server-key} --session.encryption_key ${NAKAMA_SESSION_ENCRYPTION_KEY:?Set NAKAMA_SESSION_ENCRYPTION_KEY in .env} --runtime.http_key ${NAKAMA_HTTP_KEY:?Set NAKAMA_HTTP_KEY in .env}
     ports:
       - "7350:7350"
       - "7351:7351"
@@ -51,6 +48,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s
     restart: unless-stopped
 
 volumes:
