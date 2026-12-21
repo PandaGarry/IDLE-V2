@@ -5,6 +5,7 @@ const handleGather: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["nodeId"]);
   const nodeId = typeof payload.nodeId === "string" ? payload.nodeId : "";
   if (!nodeId || nodeId.length > 96) throw fail("A valid resource node ID is required.", nkruntime.Codes.INVALID_ARGUMENT);
 
