@@ -44,6 +44,8 @@ Important architectural constraints to test, not assume away:
 | Nakama persistence | Same PostgreSQL 17.12 server, dedicated `nakama` database and role; exact compatibility gate pending |
 | Legacy Fastify/Game Core | Baseline/reference only; not a dependency of the greenfield proof |
 
+**World/content version boundary:** immutable content bundles are keyed by SHA-256, but shared world state is keyed by a stable `worldId`. Publishing a text/balance-only bundle must not reset depleted nodes. Reconciliation preserves current quantities for unchanged node IDs and item types, initializes new or materially changed nodes, and removes retired node definitions. The proof explicitly verifies this across a live CMS publication.
+
 ### Expanded bounded game scenario
 
 Non-canon test fixture based on the established opening. The player arrives in a woodland clearing, creates one adventurer and can travel between two connected locations. The CMS-authored content describes three resource nodes, four items, one recipe, one quest and one enemy. This fixture is explicitly TEST CONTENT and must not silently add world canon.
