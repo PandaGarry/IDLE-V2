@@ -7,6 +7,10 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 const nextConfig: NextConfig = {
+  // The browser reaches the container through the host loopback IP, while
+  // Next's dev server identifies itself inside Docker. Permit this exact
+  // local development origin for Next dev assets and HMR.
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   turbopack: {
     root: path.resolve(dirname, '..'),
   },
