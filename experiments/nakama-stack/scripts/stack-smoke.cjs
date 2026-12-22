@@ -47,7 +47,7 @@ async function rpc(id, token, payload) {
       "Authorization": "Bearer " + token,
       "Content-Type": "application/json"
     },
-    body: payload === undefined ? "" : JSON.stringify(payload)
+    body: payload === undefined ? "" : JSON.stringify(JSON.stringify(payload))
   });
   const result = await readJson(response, "Nakama RPC " + id);
   if (typeof result.payload === "string") {
@@ -82,7 +82,7 @@ async function initialSmoke() {
   const tamperResponse = await fetch(nakamaUrl + "/v2/rpc/content.publish?http_key=" + encodeURIComponent(httpKey), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(tamperedBundle)
+    body: JSON.stringify(JSON.stringify(tamperedBundle))
   });
   assert(!tamperResponse.ok, "Nakama accepted a content bundle whose payload no longer matches its SHA-256 hash.");
 
