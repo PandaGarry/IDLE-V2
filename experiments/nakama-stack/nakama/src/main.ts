@@ -85,6 +85,7 @@ type FeatureHandler = (
 const PLAYER_COLLECTION = "players";
 const PLAYER_KEY = "state";
 const WORLD_COLLECTION = "world";
+const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const CONTENT_BUNDLE_COLLECTION = "content_bundles";
 const CONTENT_STATE_COLLECTION = "content_state";
 const ACTIVE_CONTENT_KEY = "active";
@@ -335,8 +336,8 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
   const bundleKey = "bundle-" + bundle.contentHash;
   nk.storageWriteRetry(
     [
-      { collection: CONTENT_BUNDLE_COLLECTION, key: bundleKey },
-      { collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY }
+      { collection: CONTENT_BUNDLE_COLLECTION, key: bundleKey, userId: SYSTEM_USER_ID },
+      { collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       let existingBundle: nkruntime.StorageObject | null = null;
@@ -356,6 +357,7 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
         writes.push({
           collection: CONTENT_BUNDLE_COLLECTION,
           key: bundleKey,
+          userId: SYSTEM_USER_ID,
               value: bundle,
           version: "*",
           permissionRead: 0,
@@ -365,6 +367,7 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
       writes.push({
         collection: CONTENT_STATE_COLLECTION,
         key: ACTIVE_CONTENT_KEY,
+        userId: SYSTEM_USER_ID,
           value: { contentVersion: bundle.contentVersion, contentHash: bundle.contentHash },
         version: activePointer ? activePointer.version : "*",
         permissionRead: 0,
@@ -377,12 +380,12 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
 }
 
 function ensureInitialContent(nk: nkruntime.Nakama): void {
-  const active = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY }]);
+  const active = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }]);
   if (active.length === 0) installContentBundle(nk, CONTENT_BUNDLE as ContentBundle);
 }
 
 function readActiveBundle(nk: nkruntime.Nakama): ContentBundle {
-  const pointers = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY }]);
+  const pointers = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }]);
   if (pointers.length === 0) {
     throw fail("No game content has been published.", nkruntime.Codes.FAILED_PRECONDITION);
   }
@@ -404,7 +407,7 @@ function worldStorageKey(bundle: ContentBundle): string {
 function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
   const key = worldStorageKey(bundle);
   nk.storageWriteRetry(
-    [{ collection: WORLD_COLLECTION, key: key }],
+    [{ collection: WORLD_COLLECTION, key: key, userId: SYSTEM_USER_ID }],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       const existing = objects.length > 0 ? objects[0] : null;
       const previous = existing ? existing.value as WorldState : null;
@@ -437,6 +440,7 @@ function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
       return [{
         collection: WORLD_COLLECTION,
         key: key,
+        userId: SYSTEM_USER_ID,
           value: nextWorld,
         version: existing ? existing.version : "*",
         permissionRead: 0,
@@ -460,7 +464,7 @@ const rpcBootstrap: nkruntime.RpcFunction = function(
   const state = ensurePlayer(nk, userId);
   const bundle = readActiveBundle(nk);
   ensureWorld(nk, bundle);
-  const worldObjects = nk.storageRead([{ collection: WORLD_COLLECTION, key: worldStorageKey(bundle) }]);
+  const worldObjects = nk.storageRead([{ collection: WORLD_COLLECTION, key: worldStorageKey(bundle), userId: SYSTEM_USER_ID }]);
   return JSON.stringify({
     userId: userId,
     contentVersion: bundle.contentVersion,
@@ -584,7 +588,7 @@ function executeFeatureCommand(
   nk.storageWriteRetry(
     [
       { collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId },
-      { collection: WORLD_COLLECTION, key: worldKey },
+      { collection: WORLD_COLLECTION, key: worldKey, userId: SYSTEM_USER_ID },
       { collection: receiptCollection, key: commandId, userId: userId }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
@@ -632,6 +636,7 @@ function executeFeatureCommand(
         writes.push({
           collection: WORLD_COLLECTION,
           key: worldKey,
+          userId: SYSTEM_USER_ID,
               value: transition.world,
           version: worldObject.version,
           permissionRead: 0,
