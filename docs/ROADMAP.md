@@ -6,7 +6,7 @@
 
 ## Текущая стадия
 
-**Переход от исследования исходников к проектированию и реализации вертикального среза.**
+**Подготовка к полной разработке на Nakama + Godot + Payload; окончательное принятие платформы ожидает локального теста владельца.**
 
 Game Design Bible 0.1 создана. Старые репозитории остаются read-only. Работа ведётся в отдельном IDLE-V2. PR #1 остаётся Draft; main не изменён и не объединяется без отдельного решения владельца.
 
@@ -912,3 +912,166 @@ Workflow run `50914816904` has passed: Compose validation, Nakama TypeScript com
 ### Nakama on PostgreSQL — migration proof and startup correction (2026-12-22)
 
 Run #152 `50914816904` reached the real Nakama startup on PostgreSQL 17.12. Nakama reported the database server version as PostgreSQL 17.12, successfully applied all 20 migrations, and a subsequent startup attempt reported zero pending migrations. The server then exited with the explicit configuration error `Name must be 1-16 characters` because the configured node name `idle-nakama-proof` exceeded Nakama's 16-character limit. This is not a PostgreSQL compatibility failure. The Compose node name is now shortened to `idle-proof` in commit `5b407a24b765691be49411e3fb48e21431d5e387`. Next CI must confirm Nakama health and continue to Payload/Godot/gameplay gates.
+
+
+## Целевой T3 и план полной разработки игры — Nakama + Godot + Payload (2026-12-22)
+
+**Статус: PLANNING BASELINE / CONDITIONAL ON OWNER ACCEPTANCE OF THE LOCAL STACK TEST.** Владелец сначала завершает текущий локальный тест Payload Admin и Godot/Nakama на ПК. До явного положительного решения не переносить существующие системы, не менять production baseline и не выполнять необратимую миграцию. Подготовка архитектуры и планирование продолжаются в изолированной ветке.
+
+### Продуктовая цель
+Создать долгосрочную online RPG в Этелии с общим живым миром, одним основным персонажем на аккаунт (три визуальных слота, два закрыты до отдельного решения), взаимосвязанными Idle и Active режимами, исследованием, ремеслом, экономикой, тактическими боями, социальными системами и влиянием игроков на поселения и регионы. Инновационность достигается качеством систем и их связей, а не количеством несвязанных механик.
+
+### Непереговорные архитектурные правила
+1. **Один источник истины для каждой категории данных.** Nakama — авторитетное игровое состояние и исполнение игровых команд; Payload — черновики/авторинг/публикация контента; Godot — отображение и локальное presentation state. Клиент не является авторитетом для наград, инвентаря, экономики, владения, RNG или результатов боя.
+2. **Три системы — единая платформа.** Общие версионированные контракты, stable IDs, schema validation и генерация/проверка типов. Не копировать бизнес-правила в Godot или CMS.
+3. **Content-driven, not content-executable.** Payload описывает мир и конфигурацию поддерживаемых механик. Он не исполняет произвольный код, не рассчитывает награды и не пишет игровые сейвы. Nakama загружает проверенные immutable bundles; runtime не обращается к CMS на каждом действии.
+4. **Механика реализуется один раз.** Новая возможность: domain/runtime capability в Nakama → декларативная конфигурация/контент в Payload → presentation/interaction в Godot → общий acceptance/regression набор.
+5. **Модульность по игровым доменам.** Player/character, world, inventory/items, gathering, crafting, progression, combat, quests, economy, social и world simulation имеют явные границы и контракты. Не создавать микросервис на каждый домен и не вводить абстракции без реального второго применения.
+6. **Безопасность по умолчанию.** Идентичность берётся из проверенной Nakama session; character ownership разрешает сервер; RPC валидирует payload; команды идемпотентны; операции с несколькими объектами имеют явную стратегию конкурентности/компенсации; права CMS ограничены ролями и окружениями.
+7. **Стабильная эволюция данных.** Версии схем, content bundles, runtime capabilities и save objects совместимы явно. Публикация нового контента не должна сбрасывать существующий мир или ломать старые сохранения.
+8. **Сквозные вертикальные срезы.** Каждая игровая возможность проходит от данных CMS через runtime до UI и тестов. Не закрывать фазу по наличию экранов или заглушек.
+9. **Документация живёт в репозитории.** Решения, статус, риски, фактические тесты и следующий gate обновляются в трёх основных документах.
+10. **Никаких неподтверждённых заявлений.** CI, headless, локальный desktop QA, security review и production readiness — разные доказательства.
+
+### Этап 0 — условное принятие платформы (OWNER GATE)
+- Владелец завершает исправления Gordon и проверяет Payload Admin: первая регистрация администратора, вход, создание/редактирование/публикация Game Content, сохранение после перезапуска.
+- Владелец запускает Godot desktop client: вход, создание героя, получение контента, полный тестовый игровой цикл, второй клиент/общий ресурс и повторный вход.
+- Инженер устраняет воспроизводимые дефекты, добавляет regression tests и не затирает незакоммиченные изменения другого разработчика.
+- Зафиксировать точные commit, версии, команды, логи, результаты и ограничения.
+- Проверить: CMS недоступна после публикации, но игра продолжает работать; Nakama restart не теряет состояние; клиенты не могут подделать identity/rewards.
+- Отдельно решить, принимается ли Payload как целевой CMS либо его beta/admin UX требует сравнительного Strapi/stable Payload gate.
+**Exit:** владелец явно подтверждает переход. До этого Nakama/Godot/Payload — кандидатная платформа; main и прежний baseline не меняются.
+
+### Этап 1 — архитектурная фиксация и производственная основа
+- Сверить proof с целевой моделью игры; классифицировать существующие модули KEEP / ADAPT / REWORK / REPLACE / DROP.
+- Утвердить domain map, владение данными, RPC/event contracts, content schema, identity/character model, version policy и failure semantics.
+- Зафиксировать совместимые версии Nakama, PostgreSQL, Godot, SDK, Payload, Node/pnpm и контейнеров; upgrade policy и dependency/license inventory.
+- Подготовить dev/test/staging/prod конфигурации с раздельными секретами и данными; env examples, health/readiness, structured logs, trace/correlation IDs и error taxonomy.
+- PostgreSQL topology: текущий proof подтверждает один сервер с отдельными Nakama/Payload databases и roles. Это dev topology, не автоматическое production решение; production isolation, TLS, backups, restore, HA и capacity проходят отдельный gate.
+**Exit:** чистое окружение воспроизводимо; миграции и восстановление данных имеют проверяемый путь.
+
+### Этап 2 — фундамент игрового runtime
+- Account/session lifecycle, player profile, один активный персонаж и серверно проверяемые character slots; защита от spoofing, brute force, replay и privilege escalation.
+- Серверные command handlers, единый envelope, validation, command IDs, idempotency, concurrency/version handling, rate limits и audit trail.
+- Durable player/world storage, schema migration, save compatibility, backup/restore strategy.
+- Shared world identity, region/location graph, spatial IDs/coordinates, ownership boundaries и world-state lifecycle.
+- Error/retry semantics: сетевой сбой не должен незаметно повторять покупку, награду, расход предмета или действие.
+- Runtime capability registry и versioned contracts без преждевременного универсального движка.
+**Exit:** account → character → authenticated command → persisted state → restart/relogin работает с негативными и конкурентными тестами.
+
+### Этап 3 — полноценная content/admin platform
+- Типизированная модель: World/Region/Settlement/Location/Route/Environment/ResourceNode/NPC/Creature/Item/Equipment/Recipe/Quest/Dialogue/Skill/Activity/Event/Locale/Asset и связи.
+- Payload collections/globals, relationships, drafts, version history, review/approval, RBAC, audit log и environment separation.
+- Authoring UX: формы и редакторы, preview, карта/координаты, визуальные связи, media library, локализация, поиск, bulk operations и проверка зависимостей.
+- Publish pipeline: draft → validate → preview → approve → immutable bundle → manifest/hash/changelog → staged rollout → activate → rollback.
+- Duplicate IDs, broken refs, missing locales/assets, invalid ranges/weights, incompatible capability versions и unsafe URLs блокируют publish.
+- Asset pipeline: provenance/license, dimensions/formats, optimized variants, stable asset IDs и object storage/CDN adapter.
+- CMS не пишет player saves и не исполняет gameplay logic. При недоступности CMS опубликованный runtime продолжает работать.
+- RBAC: viewer/editor/reviewer/publisher/admin и доменные роли; least privilege, separation of duties и аудит.
+**Exit:** редактор создаёт и публикует локацию/ресурс/предмет/квест без правки Godot; Nakama валидирует совместимость и выдаёт bundle; rollback проверен. Новая исполняемая механика требует runtime-кода.
+
+### Этап 4 — Godot game client foundation
+- Устойчивая структура сцен, UI design system, navigation/state flow, theme/tokens, input mapping, camera/world rendering, audio, animation и localization.
+- Auth/session UX, character creation/selection, loading/error/retry states, reconnect, server projection cache и безопасное хранение сессии.
+- Desktop-first UX с масштабированием; input/layout abstraction для будущих mobile builds, но без заявления о пройденном mobile QA.
+- Reusable UI: character sheet, inventory grid, item tooltip, quest tracker, interaction prompt, action panel, map, dialogue, combat log, notifications.
+- Accessibility/readability: scalable text, contrast, focus navigation, remappable input, clear feedback and reduced-motion options.
+- Dev overlay: connection, session, content version/hash, RPC latency, last error, server projection version; без secrets.
+**Exit:** клиент входит, восстанавливает сессию, загружает версионированный контент, отображает серверное состояние и корректно обрабатывает ошибки; визуальная QA на ПК.
+
+### Этап 5 — первый законченный вертикальный срез: Вороний Брод
+- Пролог и onboarding: прибытие, таверна «Топор и Перо», дальняя ложа, создание героя и первые поручения — согласно канону.
+- Связная карта поселения и окрестностей с переходами, точками интереса, NPC и интерактивными объектами.
+- NPC/services/dialogue/quest flow; gather nodes; базовые предметы и инвентарь; простые рецепты/ремесло; торговля или ограниченный обмен; экипировка и восстановление.
+- Безопасные и опасные области, подготовка к вылазке, противники, понятная система боя и последствий.
+- Tutorial cues, журнал задач, награды, прогресс и сохранение. Контент из CMS bundle; значимые действия через Nakama.
+- Первая история должна иметь начало, понятную цель, последствия, завершение и осмысленные решения, а не быть набором тестовых кнопок.
+**Exit:** новый игрок проходит первую маленькую историю от регистрации до завершённой вылазки; сохранение и негативные сценарии корректны; UI объясняет правила.
+
+### Этап 6 — предметы, инвентарь, экипировка и прогрессия
+- Item taxonomy, stack rules, durability/quality/rarity, binding/tradeability, containers, equipment slots, weight/capacity where justified.
+- Четыре столпа, derived stats, skills, mastery, specializations, unlocks и respec policy после дизайн/балансных спецификаций.
+- XP/progression curves, reward sources/sinks, caps и anti-exploit controls.
+- Atomic consume/grant/transfer/equip, concurrency, idempotency, auditability.
+- UI: sorting, filters, comparison, tooltips and keyboard/controller navigation.
+**Exit:** предметные операции безопасны; прогрессия не ломает ранний баланс.
+
+### Этап 7 — ресурсы, gathering, crafting и экономика
+- Resource nodes: capacity/regen/depletion/seasonality/quality/ownership/access/risk.
+- Tools, requirements, skill checks, gathering activities and deterministic reward resolution.
+- Recipes, ingredients/components, crafting stations, queues, quality outcomes and cancellation/refund semantics.
+- Market/vendor/trade, regional supply/demand, sinks/sources, currency controls, price bounds and anti-arbitrage.
+- Shared world resources, multi-player concurrency and persistence across content changes/restarts.
+- Admin-configurable balance parameters with staged rollout and telemetry.
+**Exit:** полноценная производственная цепочка от мира и добычи через инвентарь/ремесло до потребления/торговли; измеримые sinks/sources и exploit tests.
+
+### Этап 8 — combat, creatures, AI и encounters
+- Combat model: action economy, initiative/turn or real-time decision, range, status effects, defense, damage, resistance, healing, defeat/recovery.
+- Enemy definitions and reusable behavior capabilities; AI state transitions and encounter composition.
+- PvE first: solo encounters, elite/boss patterns, telegraphs, loot, quest integration.
+- Server-authoritative simulation, seeded/replayable RNG, combat log and deterministic fixtures.
+- Godot presentation: animation, readable telegraphs, hit feedback, effects, sound and accessibility.
+- PvP только после отдельного anti-cheat, matchmaking, balance и operations design.
+**Exit:** encounter можно пройти и воспроизвести; клиент не выбирает исход; бой читаем и поддаётся балансировке.
+
+### Этап 9 — quests, narrative, NPC и world reactivity
+- Quest graph/objectives/conditions/rewards, repeatability, branching, fail/abandon and state migration.
+- Dialogue conditions, localization, NPC schedules/services, faction reputation and meaningful player-action memory.
+- Regional event hooks and world-state projections; narrative authoring and preview in CMS.
+- Новые факты лора остаются DRAFT до утверждения владельцем; test fixture не становится CANON.
+- Quest/Dialogue tooling and validators in Payload.
+**Exit:** цепочка заданий редактируется/публикуется; прогресс переживает bundle revisions; реакция мира причинно понятна.
+
+### Этап 10 — Idle activities and offline progression
+**Не начинать до утверждения конкретной Idle activity и её полного online counterpart.**
+- Assignment, prerequisites, location/tool/worker constraints, resource budgets, duration/caps, cancellation/interruption.
+- Offline elapsed-time trust, clock bounds, server-side catch-up, deterministic inputs, version pinning and reward semantics.
+- Повторное использование тех же domain evaluators; никаких дублирующих формул.
+- Transactional/idempotent settlement, bounded reports, abuse protection, timezone/clock skew tests.
+- UI: assignment, expected outcomes, queue status, claim, interruption and transparent limits.
+**Exit:** одна реальная деятельность работает online/offline по единым правилам, с ограниченным catch-up и без повторных наград.
+
+### Этап 11 — social, cooperative и realtime
+- Presence, friends, groups/guilds, chat, parties, shared activities and matchmaking только при доказанной ценности.
+- Permission/privacy/block/report/moderation, rate limits, abuse reporting, retention and safety controls.
+- Co-op encounter/session state, reconnect, authority, disconnect handling and rewards.
+- Nakama realtime primitives использовать там, где подходят; durable game state остаётся под явными domain contracts.
+- PvP/global chat не добавлять автоматически; каждой поверхности нужен moderation/operations plan.
+**Exit:** кооперативная активность работает между клиентами с reconnect и корректными durable outcomes; moderation готова.
+
+### Этап 12 — living world, settlements, regions и долгосрочные системы
+- Aggregate/event-driven simulation, не постоянный тик каждого NPC/объекта без необходимости.
+- Settlement services, infrastructure, supplies, safety, routes, resource flows and player projects.
+- Regional trade, faction relationships, political institutions, world events and consequences.
+- Global events с широкими окнами участия, альтернативным восстановлением и без вечной блокировки контента.
+- Scheduled transitions, bounded jobs, versioned simulation and observability.
+- Большие вторжения/оборона/потеря регионов — после доказательства базовой экономики и социальных циклов.
+**Exit:** вклад игроков создаёт наблюдаемые, постоянные и объяснимые изменения; симуляция восстанавливаема и укладывается в бюджеты.
+
+### Этап 13 — production readiness и release
+- Security review/threat model, penetration tests, auth/session hardening, secret rotation, abuse/rate-limit review, privacy and data lifecycle.
+- Load/soak/concurrency/failure tests по целевой аудитории и SLO.
+- PostgreSQL backup/restore drill, Nakama/Payload upgrade/rollback rehearsal, disaster recovery, monitoring/alerting/runbooks.
+- Content release governance, staged rollout, compatibility checks, rollback and incident response.
+- Build/sign/release pipeline desktop/mobile; crash reporting, telemetry consent and analytics minimization.
+- Performance budgets: server RPC, DB/storage, memory, client frame time, load time and network.
+- Closed alpha → playtest → balance iteration → beta → release. Не обещать сроки до измерения scope/throughput.
+**Exit:** production checklist approved, recovery tested, critical security issues closed, release candidate passes gates and owner authorizes release.
+
+### Definition of Done — каждая функция
+Функция завершена, только если зафиксированы player value/design intent; domain invariants and ownership; contracts/schema/versioning; Nakama authoritative handler and persistence; Payload authoring/validation where configurable; Godot UX для success/failure/loading/empty states; localization/assets; unit/invariant/integration/E2E regression tests для success, invalid input, retry, concurrency and restart where relevant; docs/roadmap; performance/security risks. UI mock или RPC stub не является завершённой функцией.
+
+### Cross-cutting T3 gates
+- **G0 Design:** player problem, loop, edge cases, balance levers, acceptance examples, canon status.
+- **G1 Contracts:** stable IDs, schemas, ownership, permissions, versioning, migration/rollback.
+- **G2 Implementation:** Nakama capability, CMS content/config, Godot presentation, telemetry/errors.
+- **G3 Verification:** targeted tests, negative/security cases, concurrency/retry, persistence/restart, client QA.
+- **G4 Release:** docs, changelog, rollout/rollback, compatibility, monitoring and owner-facing test notes.
+
+### Приоритеты
+- Сначала первая законченная область, затем ширина континента.
+- Предпочитать вертикальные срезы, связывающие системы, изолированной полировке подсистем.
+- Один основной feature stream; параллелить только независимые задачи с чёткими контрактами.
+- Не делать production migration, merge, destructive reset, paid-service adoption или canonization без разрешения владельца.
+- Не запускать полный CI из-за каждого изменения документации; code changes получают targeted checks, integrated gate — на границах фаз.
+- Существующий verified Fastify/Game Core сохраняется как reference до явного решения; никакого автоматического удаления/конверсии.
