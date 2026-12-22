@@ -84,7 +84,11 @@ async function initialSmoke() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(JSON.stringify(tamperedBundle))
   });
-  assert(!tamperResponse.ok, "Nakama accepted a content bundle whose payload no longer matches its SHA-256 hash.");
+  const tamperBody = await tamperResponse.json();
+  assert(
+    !tamperResponse.ok && String(tamperBody.message || tamperBody.error || "").includes("SHA-256"),
+    "Nakama did not reject the modified bundle specifically because its canonical SHA-256 hash was invalid."
+  );
 
   const cmsEmail = "stack-admin-" + crypto.randomUUID() + "@example.test";
   const cmsPassword = "CmsProof!" + crypto.randomUUID();
