@@ -5,6 +5,15 @@ const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
 const WorldMapViewScript = preload("res://scripts/world_map_view.gd")
 
+const COLOR_BG := Color("#111a20")
+const COLOR_PANEL := Color("#1b2930")
+const COLOR_PANEL_ALT := Color("#22343b")
+const COLOR_TEXT := Color("#edf2e8")
+const COLOR_MUTED := Color("#9fb1ae")
+const COLOR_ACCENT := Color("#d5aa68")
+const COLOR_GREEN := Color("#8caf91")
+const COLOR_RED := Color("#d47c70")
+
 var client: NakamaClient
 var session: NakamaSession
 var player_state: Dictionary = {}
@@ -13,6 +22,7 @@ var email_input: LineEdit
 var password_input: LineEdit
 var character_input: LineEdit
 var status_label: Label
+var connection_label: Label
 var inventory_label: Label
 var progression_label: Label
 var location_label: Label
@@ -21,6 +31,8 @@ var combat_label: Label
 var login_button: Button
 var create_button: Button
 var refresh_button: Button
+var auth_panel: PanelContainer
+var character_panel: PanelContainer
 var action_buttons: Array[Button] = []
 var world_map: Control
 
@@ -34,125 +46,328 @@ var general_actions: VBoxContainer
 func _ready() -> void:
     _build_ui()
     if not ResourceLoader.exists("res://addons/com.heroiclabs.nakama/Nakama.gd"):
-        _set_status("Nakama Godot SDK не найден. Запустите scripts/install-nakama-godot-sdk.ps1.")
+        _set_status("Nakama SDK не найден. Запустите scripts/install-nakama-godot-sdk.ps1.")
         _set_controls(false)
         return
     client = Nakama.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
-    _set_status("Подключитесь к локальному серверу Nakama.")
+    _set_status("Сервер готов. Войдите или создайте тестовый аккаунт.")
+
+func _panel_style(color: Color = COLOR_PANEL, border: Color = Color("#34474a")) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.border_color = border
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(12)
+    style.content_margin_left = 16
+    style.content_margin_top = 14
+    style.content_margin_right = 16
+    style.content_margin_bottom = 14
+    return style
+
+func _button_style(color: Color, hover: Color, pressed: Color) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = color
+    normal.set_corner_radius_all(8)
+    normal.content_margin_left = 12
+    normal.content_margin_right = 12
+    normal.content_margin_top = 9
+    normal.content_margin_bottom = 9
+    var hover_style := normal.duplicate() as StyleBoxFlat
+    hover_style.bg_color = hover
+    var pressed_style := normal.duplicate() as StyleBoxFlat
+    pressed_style.bg_color = pressed
+    var disabled_style := normal.duplicate() as StyleBoxFlat
+    disabled_style.bg_color = Color("#303b3e")
+    var target := get_viewport().gui_get_focus_owner()
+    # Theme overrides are applied by _style_button to each concrete button.
+
+func _style_button(button: Button, accent: bool = false) -> void:
+    var base := Color("#3a514e")
+    var over := Color("#4b6960")
+    var down := Color("#2c403d")
+    if accent:
+        base = Color("#9b7544")
+        over = Color("#b18a55")
+        down = Color("#795a35")
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = base
+    normal.set_corner_radius_all(8)
+    normal.content_margin_left = 12
+    normal.content_margin_right = 12
+    normal.content_margin_top = 9
+    normal.content_margin_bottom = 9
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = over
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = down
+    var disabled := normal.duplicate() as StyleBoxFlat
+    disabled.bg_color = Color("#303b3e")
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_stylebox_override("disabled", disabled)
+    button.add_theme_color_override("font_color", COLOR_TEXT)
+    button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+    button.add_theme_color_override("font_disabled_color", Color("#82908d"))
+    button.add_theme_font_size_override("font_size", 14)
+    button.custom_minimum_size.y = 42
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _build_ui() -> void:
     var background := ColorRect.new()
-    background.color = Color("#101b24")
+    background.color = COLOR_BG
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
 
-    var margin := MarginContainer.new()
-    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    margin.add_theme_constant_override("margin_left", 28)
-    margin.add_theme_constant_override("margin_top", 22)
-    margin.add_theme_constant_override("margin_right", 28)
-    margin.add_theme_constant_override("margin_bottom", 22)
-    add_child(margin)
+    var outer := MarginContainer.new()
+    outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    outer.add_theme_constant_override("margin_left", 22)
+    outer.add_theme_constant_override("margin_top", 18)
+    outer.add_theme_constant_override("margin_right", 22)
+    outer.add_theme_constant_override("margin_bottom", 16)
+    add_child(outer)
 
-    var scroll := ScrollContainer.new()
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    margin.add_child(scroll)
+    var page := VBoxContainer.new()
+    page.add_theme_constant_override("separation", 14)
+    outer.add_child(page)
 
-    var column := VBoxContainer.new()
-    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_theme_constant_override("separation", 10)
-    scroll.add_child(column)
+    var header := HBoxContainer.new()
+    header.add_theme_constant_override("separation", 12)
+    page.add_child(header)
 
+    var brand := VBoxContainer.new()
+    brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    header.add_child(brand)
     var title := Label.new()
-    title.text = "ЭТЕЛИЯ · ПЕРВАЯ ВЫЛАЗКА"
-    title.add_theme_font_size_override("font_size", 28)
-    title.add_theme_color_override("font_color", Color("#f2e7d2"))
-    column.add_child(title)
-
+    title.text = "ЭТЕЛИЯ"
+    title.add_theme_font_size_override("font_size", 27)
+    title.add_theme_color_override("font_color", COLOR_TEXT)
+    brand.add_child(title)
     var subtitle := Label.new()
-    subtitle.text = "Nakama authoritative game loop · content-driven Godot client"
-    subtitle.add_theme_color_override("font_color", Color("#a9bac2"))
-    column.add_child(subtitle)
+    subtitle.text = "ПЕРВАЯ ВЫЛАЗКА  ·  ИССЛЕДОВАТЕЛЬСКИЙ ПРОТОТИП"
+    subtitle.add_theme_font_size_override("font_size", 11)
+    subtitle.add_theme_color_override("font_color", COLOR_MUTED)
+    brand.add_child(subtitle)
 
-    world_map = WorldMapViewScript.new()
-    world_map.custom_minimum_size = Vector2(320, 220)
-    world_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_child(world_map)
+    connection_label = Label.new()
+    connection_label.text = "●  ОЖИДАНИЕ ВХОДА"
+    connection_label.add_theme_color_override("font_color", COLOR_ACCENT)
+    connection_label.add_theme_font_size_override("font_size", 12)
+    connection_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    header.add_child(connection_label)
+
+    var separator := HSeparator.new()
+    page.add_child(separator)
+
+    var body := HBoxContainer.new()
+    body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    body.add_theme_constant_override("separation", 16)
+    page.add_child(body)
+
+    var sidebar_scroll := ScrollContainer.new()
+    sidebar_scroll.custom_minimum_size.x = 300
+    sidebar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sidebar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    body.add_child(sidebar_scroll)
+    var sidebar := VBoxContainer.new()
+    sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sidebar.add_theme_constant_override("separation", 12)
+    sidebar_scroll.add_child(sidebar)
+
+    auth_panel = PanelContainer.new()
+    auth_panel.add_theme_stylebox_override("panel", _panel_style())
+    sidebar.add_child(auth_panel)
+    var auth_content := VBoxContainer.new()
+    auth_content.add_theme_constant_override("separation", 9)
+    auth_panel.add_child(auth_content)
+    _add_panel_heading(auth_content, "УЧЁТНАЯ ЗАПИСЬ")
+    var auth_hint := Label.new()
+    auth_hint.text = "Используйте отдельный тестовый аккаунт. Прогресс хранится на сервере Nakama."
+    auth_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    auth_hint.add_theme_font_size_override("font_size", 12)
+    auth_hint.add_theme_color_override("font_color", COLOR_MUTED)
+    auth_content.add_child(auth_hint)
 
     email_input = LineEdit.new()
-    email_input.placeholder_text = "Email тестового аккаунта"
-    column.add_child(email_input)
-
+    email_input.placeholder_text = "Электронная почта"
+    email_input.custom_minimum_size.y = 40
+    auth_content.add_child(email_input)
     password_input = LineEdit.new()
-    password_input.placeholder_text = "Пароль (минимум 8 символов)"
+    password_input.placeholder_text = "Пароль (от 8 символов)"
     password_input.secret = true
-    column.add_child(password_input)
-
+    password_input.custom_minimum_size.y = 40
+    auth_content.add_child(password_input)
     login_button = Button.new()
-    login_button.text = "Войти / создать тестовый аккаунт"
+    login_button.text = "Войти / зарегистрироваться"
+    _style_button(login_button, true)
     login_button.pressed.connect(_on_login_pressed)
-    column.add_child(login_button)
+    auth_content.add_child(login_button)
 
+    character_panel = PanelContainer.new()
+    character_panel.add_theme_stylebox_override("panel", _panel_style())
+    sidebar.add_child(character_panel)
+    var character_content := VBoxContainer.new()
+    character_content.add_theme_constant_override("separation", 9)
+    character_panel.add_child(character_content)
+    _add_panel_heading(character_content, "ВАШ ПУТНИК")
+    var character_hint := Label.new()
+    character_hint.text = "После входа создайте героя. Это отдельный игровой персонаж, привязанный к аккаунту."
+    character_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    character_hint.add_theme_font_size_override("font_size", 12)
+    character_hint.add_theme_color_override("font_color", COLOR_MUTED)
+    character_content.add_child(character_hint)
     character_input = LineEdit.new()
-    character_input.placeholder_text = "Имя героя"
-    column.add_child(character_input)
-
+    character_input.placeholder_text = "Имя персонажа"
+    character_input.custom_minimum_size.y = 40
+    character_content.add_child(character_input)
     create_button = Button.new()
-    create_button.text = "Создать героя"
+    create_button.text = "Создать персонажа"
+    _style_button(create_button, true)
     create_button.pressed.connect(_on_create_pressed)
-    column.add_child(create_button)
+    character_content.add_child(create_button)
 
-    location_label = _make_info_label(column, "Локация: —")
-    progression_label = _make_info_label(column, "Прогресс: —")
-    inventory_label = _make_info_label(column, "Инвентарь: —")
-    quest_label = _make_info_label(column, "Задания: —")
-    combat_label = _make_info_label(column, "Бой: —")
+    var help_panel := PanelContainer.new()
+    help_panel.add_theme_stylebox_override("panel", _panel_style(COLOR_PANEL_ALT))
+    sidebar.add_child(help_panel)
+    var help_content := VBoxContainer.new()
+    help_panel.add_child(help_content)
+    _add_panel_heading(help_content, "КАК ИГРАТЬ")
+    var help_text := Label.new()
+    help_text.text = "1. Войдите в аккаунт.\n2. Создайте героя.\n3. Изучайте карту и собирайте ресурсы.\n4. Выполняйте задания, создавайте предметы и сражайтесь.\n\nВсе важные действия проверяет и сохраняет сервер."
+    help_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    help_text.add_theme_font_size_override("font_size", 12)
+    help_text.add_theme_color_override("font_color", COLOR_MUTED)
+    help_content.add_child(help_text)
 
-    resource_actions = _make_section(column, "Ресурсы")
-    travel_actions = _make_section(column, "Переходы")
-    crafting_actions = _make_section(column, "Ремесло")
-    quest_actions = _make_section(column, "Задания")
-    encounter_actions = _make_section(column, "Встречи")
-    general_actions = _make_section(column, "Действия")
+    var main_scroll := ScrollContainer.new()
+    main_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    main_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    main_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    body.add_child(main_scroll)
+    var main_column := VBoxContainer.new()
+    main_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    main_column.add_theme_constant_override("separation", 12)
+    main_scroll.add_child(main_column)
 
+    var map_panel := PanelContainer.new()
+    map_panel.add_theme_stylebox_override("panel", _panel_style())
+    main_column.add_child(map_panel)
+    var map_content := VBoxContainer.new()
+    map_content.add_theme_constant_override("separation", 8)
+    map_panel.add_child(map_content)
+    _add_panel_heading(map_content, "МИР ВОКРУГ ВАС")
+    var map_hint := Label.new()
+    map_hint.text = "Золотая отметка показывает ваше текущее местоположение. Линии обозначают доступные переходы."
+    map_hint.add_theme_font_size_override("font_size", 12)
+    map_hint.add_theme_color_override("font_color", COLOR_MUTED)
+    map_content.add_child(map_hint)
+    world_map = WorldMapViewScript.new()
+    world_map.custom_minimum_size = Vector2(460, 290)
+    world_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    map_content.add_child(world_map)
+
+    var status_panel := PanelContainer.new()
+    status_panel.add_theme_stylebox_override("panel", _panel_style())
+    main_column.add_child(status_panel)
+    var status_content := VBoxContainer.new()
+    status_content.add_theme_constant_override("separation", 7)
+    status_panel.add_child(status_content)
+    _add_panel_heading(status_content, "СОСТОЯНИЕ ПЕРСОНАЖА")
+    location_label = _make_info_label(status_content, "Местоположение: войдите в аккаунт")
+    progression_label = _make_info_label(status_content, "Уровень и характеристики: —")
+    inventory_label = _make_info_label(status_content, "Инвентарь: —")
+    quest_label = _make_info_label(status_content, "Задания: —")
+    combat_label = _make_info_label(status_content, "Сражение: нет")
+
+    var actions_panel := PanelContainer.new()
+    actions_panel.add_theme_stylebox_override("panel", _panel_style())
+    main_column.add_child(actions_panel)
+    var actions_content := VBoxContainer.new()
+    actions_content.add_theme_constant_override("separation", 10)
+    actions_panel.add_child(actions_content)
+    _add_panel_heading(actions_content, "ДЕЙСТВИЯ")
+    var action_hint := Label.new()
+    action_hint.text = "Список формируется из опубликованного игрового контента и текущего состояния мира."
+    action_hint.add_theme_font_size_override("font_size", 12)
+    action_hint.add_theme_color_override("font_color", COLOR_MUTED)
+    actions_content.add_child(action_hint)
+    var action_grid := GridContainer.new()
+    action_grid.columns = 2
+    action_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    action_grid.add_theme_constant_override("h_separation", 14)
+    action_grid.add_theme_constant_override("v_separation", 12)
+    actions_content.add_child(action_grid)
+    resource_actions = _make_section(action_grid, "СБОР РЕСУРСОВ")
+    travel_actions = _make_section(action_grid, "ПЕРЕМЕЩЕНИЕ")
+    crafting_actions = _make_section(action_grid, "РЕМЕСЛО")
+    quest_actions = _make_section(action_grid, "ЗАДАНИЯ")
+    encounter_actions = _make_section(action_grid, "СРАЖЕНИЕ")
+    general_actions = _make_section(action_grid, "ПРЕДМЕТЫ И ОТДЫХ")
+
+    var footer := HBoxContainer.new()
+    footer.add_theme_constant_override("separation", 10)
+    main_column.add_child(footer)
     refresh_button = Button.new()
-    refresh_button.text = "Обновить состояние с сервера"
+    refresh_button.text = "↻  Синхронизировать с сервером"
+    _style_button(refresh_button)
     refresh_button.pressed.connect(_on_refresh_pressed)
-    column.add_child(refresh_button)
+    footer.add_child(refresh_button)
 
     status_label = Label.new()
+    status_label.text = "Ожидаем подключения."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    status_label.add_theme_color_override("font_color", Color("#e5bd79"))
-    column.add_child(status_label)
+    status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+    status_label.add_theme_font_size_override("font_size", 12)
+    footer.add_child(status_label)
 
     _set_controls(false)
+    character_panel.visible = false
 
-func _make_info_label(parent: VBoxContainer, initial_text: String) -> Label:
+func _add_panel_heading(parent: Container, text_value: String) -> void:
+    var heading := Label.new()
+    heading.text = text_value
+    heading.add_theme_font_size_override("font_size", 13)
+    heading.add_theme_color_override("font_color", COLOR_ACCENT)
+    parent.add_child(heading)
+
+func _make_info_label(parent: Container, initial_text: String) -> Label:
     var label := Label.new()
     label.text = initial_text
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    label.add_theme_color_override("font_color", Color("#d7e5df"))
+    label.add_theme_color_override("font_color", COLOR_TEXT)
+    label.add_theme_font_size_override("font_size", 14)
     parent.add_child(label)
     return label
 
-func _make_section(parent: VBoxContainer, heading: String) -> VBoxContainer:
+func _make_section(parent: Container, heading: String) -> VBoxContainer:
+    var section := VBoxContainer.new()
+    section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    section.add_theme_constant_override("separation", 7)
+    parent.add_child(section)
     var title := Label.new()
     title.text = heading
-    title.add_theme_color_override("font_color", Color("#e5bd79"))
-    parent.add_child(title)
-    var container := VBoxContainer.new()
-    container.add_theme_constant_override("separation", 5)
-    parent.add_child(container)
-    return container
+    title.add_theme_font_size_override("font_size", 12)
+    title.add_theme_color_override("font_color", COLOR_GREEN)
+    section.add_child(title)
+    return section
 
 func _set_controls(connected: bool) -> void:
+    if is_instance_valid(login_button):
+        login_button.disabled = connected
     if is_instance_valid(create_button):
-        create_button.disabled = not connected
+        create_button.disabled = not connected or player_state.get("character") != null
     if is_instance_valid(refresh_button):
         refresh_button.disabled = not connected
     for button in action_buttons:
         button.disabled = not connected or player_state.get("character") == null
+    if is_instance_valid(auth_panel):
+        auth_panel.visible = not connected
+    if is_instance_valid(character_panel):
+        character_panel.visible = connected and player_state.get("character") == null
+    if is_instance_valid(connection_label):
+        connection_label.text = "●  ПОДКЛЮЧЕНО" if connected else "●  ОЖИДАНИЕ ВХОДА"
+        connection_label.add_theme_color_override("font_color", COLOR_GREEN if connected else COLOR_ACCENT)
 
 func _set_status(message: String) -> void:
     if is_instance_valid(status_label):
