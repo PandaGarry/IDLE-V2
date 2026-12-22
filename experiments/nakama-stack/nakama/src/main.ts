@@ -90,10 +90,6 @@ const CONTENT_STATE_COLLECTION = "content_state";
 const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const ACTIVE_CONTENT_KEY = "active";
 
-function systemStorageReadKey(collection: string, key: string): nkruntime.StorageReadRequest {
-  return { collection: collection, key: key } as unknown as nkruntime.StorageReadRequest;
-}
-
 function fail(message: string, code: nkruntime.Codes): nkruntime.Error {
   return { message: message, code: code };
 }
@@ -340,8 +336,8 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
   const bundleKey = "bundle-" + bundle.contentHash;
   nk.storageWriteRetry(
     [
-      systemStorageReadKey(CONTENT_BUNDLE_COLLECTION, bundleKey),
-      systemStorageReadKey(CONTENT_STATE_COLLECTION, ACTIVE_CONTENT_KEY)
+      { collection: CONTENT_BUNDLE_COLLECTION, key: bundleKey, userId: SYSTEM_USER_ID },
+      { collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       let existingBundle: nkruntime.StorageObject | null = null;
@@ -412,7 +408,7 @@ function worldStorageKey(bundle: ContentBundle): string {
 function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
   const key = worldStorageKey(bundle);
   nk.storageWriteRetry(
-    [systemStorageReadKey(WORLD_COLLECTION, key)],
+    [{ collection: WORLD_COLLECTION, key: key, userId: SYSTEM_USER_ID }],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       const existing = objects.length > 0 ? objects[0] : null;
       const previous = existing ? existing.value as WorldState : null;
@@ -593,7 +589,7 @@ function executeFeatureCommand(
   nk.storageWriteRetry(
     [
       { collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId },
-      systemStorageReadKey(WORLD_COLLECTION, worldKey),
+      { collection: WORLD_COLLECTION, key: worldKey, userId: SYSTEM_USER_ID },
       { collection: receiptCollection, key: commandId, userId: userId }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
