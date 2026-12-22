@@ -162,11 +162,15 @@ Destructive local reset — removes only the isolated Nakama and Payload databas
 docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml down -v
 ~~~
 
-## Verification status — do not overstate
+## Verification status — automated proof passed, desktop QA pending
 
-- Compose YAML has passed GitHub Actions validation.
-- Shared content fixture compiled successfully once in the runtime builder, producing a deterministic 64-character SHA-256 hash.
-- Content compiler tests are being added to the builder gate.
-- Nakama TypeScript compile has been iterated against the official runtime declarations; latest CI result must be checked before treating it as passed.
-- Nakama image startup, PostgreSQL role/database initialization and Nakama migrations/health, Payload build/start, CMS-to-Nakama publication, Godot SDK import/runtime and full end-to-end flow are not yet all verified.
-- The local single-node PostgreSQL container is a development topology only. No HA, backup/restore, performance, security or production readiness claim is made.
+<badge label="Automated full-stack proof: PASS" color="success"/>
+
+- [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101) passed all 22 steps from a clean environment.
+- Verified pinned versions: PostgreSQL 17.12 (one server; separate nakama and payload databases/roles), Nakama 3.43.0, Payload 4.0.0-beta.15, Godot 4.8 stable and Nakama Godot SDK 3.4.0.
+- Verified actual CMS first-admin registration, content document creation, publish endpoint, canonical SHA-256 validation and server-to-server publication into Nakama. Modified content with a stale hash is rejected.
+- Verified authoritative game actions: character creation, resource gathering, idempotent retries, forged identity/reward rejection, quest acceptance/claim/rewards, crafting, travel, PvE combat, consumable healing and progression.
+- Verified two independent players can gather concurrently from the same shared node without lost updates; inventories remain independent. A localization-only content update preserves depleted resource-node state because world storage uses stable worldId.
+- Verified real Godot SDK authentication and RPC, not a mocked transport. Stopped Payload, restarted Nakama, re-authenticated through Godot SDK and verified player/quest/inventory/shared-world/content persistence while CMS was offline.
+- **Still requires local PC validation:** Windows bootstrap execution, first-time Payload admin setup, visual rendering, mouse/keyboard behavior, two-window UI, reconnect UX and frame pacing.
+- This is a bounded development proof, not production certification. No HA, backup/restore drill, load/performance, security audit or production readiness is claimed. WebSocket presence/chat/matchmaking are not part of this first gameplay slice.
