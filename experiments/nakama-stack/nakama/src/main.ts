@@ -448,6 +448,8 @@ const rpcBootstrap: nkruntime.RpcFunction = function(
   _payload: string
 ): string {
   const userId = requireUser(ctx);
+  const input = parsePayload(_payload);
+  validateFeaturePayload(input, []);
   ensureInitialContent(nk);
   const state = ensurePlayer(nk, userId);
   const bundle = readActiveBundle(nk);
@@ -476,6 +478,7 @@ const rpcCreateCharacter: nkruntime.RpcFunction = function(
 ): string {
   const userId = requireUser(ctx);
   const input = parsePayload(payload);
+  validateFeaturePayload(input, ["displayName"]);
   const displayName = typeof input.displayName === "string" ? input.displayName.trim() : "";
   if (displayName.length < 2 || displayName.length > 24 || /[\u0000-\u001f\u007f]/.test(displayName)) {
     throw fail("Character name must contain 2–24 visible characters.", nkruntime.Codes.INVALID_ARGUMENT);
