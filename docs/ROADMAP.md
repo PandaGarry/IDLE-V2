@@ -123,7 +123,7 @@ Implemented in repository:
 - Runtime RPCs: content publication (server-to-server only), bootstrap/content projection, character creation, generic authoritative command dispatch and legacy gather alias.
 - Feature registry/modules: travel, gathering, crafting, quest accept/progress/claim, deterministic PvE combat, consumable healing, rest and XP/level progression. All use shared state-transition helpers and durable per-command receipts.
 - Godot renders a content-driven schematic world map and dynamically generates resource, travel, recipe, quest, enemy and consumable actions from the active content bundle; no hardcoded per-item/per-node UI buttons.
-- Immutable content bundle storage by SHA-256 and active-version pointer; world state keyed by content hash.
+- Immutable content bundle storage by SHA-256 and active-version pointer; shared world state is keyed by stable `worldId`, not content hash. Content publication reconciles node definitions while preserving depletion for unchanged node IDs/item types.
 - Shared JSON Schema for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
 - Shared content compiler for schema/reference checks, stable canonicalization and SHA-256.
 - Test content fixture: two locations, three resource nodes, four items, one recipe, one quest and one enemy.
