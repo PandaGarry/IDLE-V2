@@ -87,6 +87,7 @@ const PLAYER_KEY = "state";
 const WORLD_COLLECTION = "world";
 const CONTENT_BUNDLE_COLLECTION = "content_bundles";
 const CONTENT_STATE_COLLECTION = "content_state";
+const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const ACTIVE_CONTENT_KEY = "active";
 
 function fail(message: string, code: nkruntime.Codes): nkruntime.Error {
@@ -356,7 +357,7 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
         writes.push({
           collection: CONTENT_BUNDLE_COLLECTION,
           key: bundleKey,
-              userId: null as unknown as string,
+              userId: SYSTEM_USER_ID,
           value: bundle,
           version: "*",
           permissionRead: 0,
@@ -366,7 +367,7 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
       writes.push({
         collection: CONTENT_STATE_COLLECTION,
         key: ACTIVE_CONTENT_KEY,
-          userId: null as unknown as string,
+          userId: SYSTEM_USER_ID,
           value: { contentVersion: bundle.contentVersion, contentHash: bundle.contentHash },
         version: activePointer ? activePointer.version : "*",
         permissionRead: 0,
@@ -379,12 +380,12 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
 }
 
 function ensureInitialContent(nk: nkruntime.Nakama): void {
-  const active = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: "" }]);
+  const active = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }]);
   if (active.length === 0) installContentBundle(nk, CONTENT_BUNDLE as ContentBundle);
 }
 
 function readActiveBundle(nk: nkruntime.Nakama): ContentBundle {
-  const pointers = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: "" }]);
+  const pointers = nk.storageRead([{ collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: SYSTEM_USER_ID }]);
   if (pointers.length === 0) {
     throw fail("No game content has been published.", nkruntime.Codes.FAILED_PRECONDITION);
   }
@@ -392,7 +393,7 @@ function readActiveBundle(nk: nkruntime.Nakama): ContentBundle {
   const bundles = nk.storageRead([{
     collection: CONTENT_BUNDLE_COLLECTION,
     key: "bundle-" + pointer.contentHash,
-    userId: ""
+    userId: SYSTEM_USER_ID
   }]);
   if (bundles.length === 0) {
     throw fail("The active content bundle is missing.", nkruntime.Codes.INTERNAL);
@@ -440,7 +441,7 @@ function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
       return [{
         collection: WORLD_COLLECTION,
         key: key,
-          userId: null as unknown as string,
+          userId: SYSTEM_USER_ID,
           value: nextWorld,
         version: existing ? existing.version : "*",
         permissionRead: 0,
@@ -464,7 +465,7 @@ const rpcBootstrap: nkruntime.RpcFunction = function(
   const state = ensurePlayer(nk, userId);
   const bundle = readActiveBundle(nk);
   ensureWorld(nk, bundle);
-  const worldObjects = nk.storageRead([{ collection: WORLD_COLLECTION, key: worldStorageKey(bundle), userId: "" }]);
+  const worldObjects = nk.storageRead([{ collection: WORLD_COLLECTION, key: worldStorageKey(bundle), userId: SYSTEM_USER_ID }]);
   return JSON.stringify({
     userId: userId,
     contentVersion: bundle.contentVersion,
@@ -636,7 +637,7 @@ function executeFeatureCommand(
         writes.push({
           collection: WORLD_COLLECTION,
           key: worldKey,
-              userId: null as unknown as string,
+              userId: SYSTEM_USER_ID,
           value: transition.world,
           version: worldObject.version,
           permissionRead: 0,
