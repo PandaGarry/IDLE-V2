@@ -1,6 +1,6 @@
 # CMS POC — единый план сравнительных испытаний
 
-Дата актуализации: 2026-12-22. Статус: TEST PLAN READY / EXECUTION IN PROGRESS — Payload vertical proof and shared PostgreSQL stack are under CI verification.
+Дата актуализации: 2026-12-22. Статус: Payload 4 + Nakama vertical integration proof PASSED; comparative CMS POC remains IN PROGRESS. Strapi 5 comparator and full CMS-01..18 acceptance remain pending.
 Кандидаты и порядок испытаний:
 - Payload 4 beta + PostgreSQL — целевая major-линия и обязательный изолированный POC.
 - Strapi 5 Community + PostgreSQL — обязательный comparator на том же минимальном наборе сущностей, fixtures, сценариев и export contract. Это не означает заранее равный стратегический приоритет.
@@ -8,6 +8,17 @@
 - Не создавать production content или публичный admin на beta; public production — после stable выбранного кандидата и прохождения hard gates.
 
 Не подключать CMS к игровому production runtime до завершения тестов и отдельного решения владельца. POC изолирован от production DB, игровых сейвов, аккаунтов и секретов.
+
+## Payload integration evidence — 2026-12-22
+
+[GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101) verified the pinned Payload 4.0.0-beta.15 + PostgreSQL 17.12 integration as part of the complete Nakama/Godot stack:
+- real first-admin registration and Game Content document creation;
+- server-side schema/reference validation and canonical SHA-256 compilation;
+- authenticated Payload publish endpoint calling Nakama with the private server key;
+- Nakama activation and Godot retrieval of the published immutable bundle;
+- CMS shutdown without interrupting gameplay, and persistence across Nakama restart.
+
+**Scope limitation:** this is a bounded runtime integration fixture, not completion of the full CMS-01..18 matrix above. The larger Region/Location/Monster/Item/LootTable/Asset authoring model, full viewer/editor/publisher/admin RBAC, asset workflow, version-history/rollback UX, backup/restore and operational comparison remain unverified. Strapi 5 Community has not yet received the equivalent POC. Payload beta is not approved for production authoring or production deployment.
 
 ## Цель
 Проверить удобство и безопасность управления игровым контентом Этелии. Все кандидаты должны реализовать одинаковую модель, сценарии, fixtures и экспортный контракт.
