@@ -36,7 +36,7 @@ export const publishGameContentEndpoint: Endpoint = {
       const response = await fetch(publishUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(compiled.bundle),
+        body: JSON.stringify(JSON.stringify(compiled.bundle)),
         cache: 'no-store',
       })
       const responseBody = await response.text()
