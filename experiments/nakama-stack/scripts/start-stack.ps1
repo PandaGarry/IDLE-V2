@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
-$stackRoot = $PSScriptRoot
+$stackRoot = Split-Path -Parent $PSScriptRoot
 $composeFile = Join-Path $stackRoot "compose.yaml"
 $envFile = Join-Path $stackRoot ".env"
-$sdkInstaller = Join-Path $stackRoot "scripts/install-nakama-godot-sdk.ps1"
+$sdkInstaller = Join-Path $PSScriptRoot "install-nakama-godot-sdk.ps1"
 
 function New-LocalSecret {
     $bytes = New-Object byte[] 32
