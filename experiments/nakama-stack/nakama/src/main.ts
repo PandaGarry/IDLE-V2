@@ -365,7 +365,6 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
       writes.push({
         collection: CONTENT_STATE_COLLECTION,
         key: ACTIVE_CONTENT_KEY,
-        userId: undefined,
           value: { contentVersion: bundle.contentVersion, contentHash: bundle.contentHash },
         version: activePointer ? activePointer.version : "*",
         permissionRead: 0,
@@ -439,7 +438,6 @@ function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
       return [{
         collection: WORLD_COLLECTION,
         key: key,
-        userId: undefined,
           value: nextWorld,
         version: existing ? existing.version : "*",
         permissionRead: 0,
