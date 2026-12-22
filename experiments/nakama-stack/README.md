@@ -24,19 +24,27 @@ Payload is not in the gameplay request path. Publishing sends a validated bundle
 
 ## Configure and start (Windows PowerShell)
 
-Run from the repository root:
+Prerequisites: Docker Desktop with Compose v2, PowerShell 7 recommended, and Godot 4.8 stable.
+
+From the repository root, run the one-command local bootstrap:
 
 ~~~powershell
-Copy-Item experiments/nakama-stack/.env.example experiments/nakama-stack/.env
-notepad experiments/nakama-stack/.env
+pwsh -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/start-stack.ps1
 ~~~
 
-Replace every placeholder with a unique local-only secret. Do not commit `.env`. Use URL-safe alphanumeric passwords for the database roles because Nakama's connection address embeds its password. The local client key in Godot must match `NAKAMA_SERVER_KEY`. The `NAKAMA_HTTP_KEY` is a server-to-server secret and must never be included in Godot or browser code.
+The script creates a local `.env` with cryptographically random secrets if one does not already exist, validates Compose, builds and starts PostgreSQL/Nakama/Payload, waits for both HTTP health endpoints, and installs the pinned Nakama Godot SDK 3.4.0 into the local Godot project. It never overwrites an existing `.env` and never removes the database volume.
 
-Start the complete container stack:
+Do not commit `experiments/nakama-stack/.env`. The local client key in Godot must match `NAKAMA_SERVER_KEY`. The `NAKAMA_HTTP_KEY` is server-to-server only and must never be included in Godot or browser code.
+
+To stop the services without deleting saved data:
 
 ~~~powershell
-docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d
+pwsh -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/stop-stack.ps1
+~~~
+
+To inspect service state and logs:
+
+~~~powershell
 docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
 docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml logs -f nakama cms
 ~~~
