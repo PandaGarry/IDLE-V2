@@ -11,11 +11,15 @@
 Game Design Bible 0.1 создана. Старые репозитории остаются read-only. Работа ведётся в отдельном IDLE-V2. PR #1 остаётся Draft; main не изменён и не объединяется без отдельного решения владельца.
 
 
-## Эксперимент Nakama + Godot + CMS — IN PROGRESS (2026-12-22)
+## Nakama + Godot + Payload — статус proof и перехода к полной разработке (2026-12-22)
 
-Владелец попросил переоценить backend/client stack с чистого листа, не исходя из уже начатого Fastify/Game Core. Создана отдельная ветка `experiment/nakama-godot-cms` от `audit/source-repositories`. Цель — полноценный локальный vertical proof Nakama как возможной основы game backend, Godot 4.x как клиента и CMS как источника авторского контента. Существующие ядро, ветки, PR и main не изменять; никакого автоматического переноса/удаления/merge.
+Владелец переоценил платформу с чистого листа и запросил полноценную интеграцию Nakama, Godot и CMS, не привязываясь к ранее начатому Fastify/Game Core. Изолированная ветка: `experiment/nakama-godot-cms`.
 
-**Текущий статус (2026-12-22):** Nakama 3.43.0 + Godot 4.8 + Payload 4 beta proof находится в активной интеграционной проверке на одном PostgreSQL 17.12 сервере с раздельными базами и ролями. Run #152 успешно собрал Nakama image, поднял PostgreSQL, проверил обе базы, применил все 20 Nakama migrations и подтвердил PostgreSQL 17.12 в логах. Старт Nakama завершился из-за слишком длинного node name; значение исправлено на `idle-proof`. Run #156 проверяет исправление. Payload, Godot, публикация контента, gameplay и restart persistence ещё не закрыты.
+**Автоматический bounded full-stack proof PASSED:** [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101), 22/22 steps. Проверены Nakama 3.43.0, PostgreSQL 17.12 (один сервер, отдельные databases/roles), Payload 4.0.0-beta.15, Godot 4.8 и Nakama Godot SDK 3.4.0; реальная CMS publication, Godot SDK auth/RPC, игровые команды, два игрока/общий ресурс, CMS-offline и persistence после Nakama restart. Это ограниченный development proof, не production certification.
+
+**Текущий gate — OWNER LOCAL ACCEPTANCE.** Gordon выполняет текущую настройку/исправления; владелец проверяет Payload Admin и Godot desktop flow на ПК. До явного положительного решения владельца платформа остаётся кандидатом для целевой разработки. Не выполнять production migration, не менять main и не удалять прежний verified baseline. Desktop rendering/input/reconnect, Payload stable/security readiness, production operations/load/HA и полный CMS authoring/RBAC остаются отдельными gates.
+
+Ниже в документе сохранены исторические журналы эксперимента. Их старые статусы NOT VERIFIED/IN PROGRESS относятся к моментам соответствующих записей и **не отменяют** более поздний успешный run 51045086101. Актуальный план полной разработки — раздел «Целевой T3 и план полной разработки игры».
 
 ### Сценарий proof (TEST CONTENT, не CANON)
 Путник приходит к дальней ложе у Вороньего Брода, создаёт одного героя, посещает небольшую лесную поляну, собирает простой ресурс из опубликованного CMS content node, возвращается, выходит и входит снова. Godot получает контентную проекцию из immutable bundle; Nakama авторизует игрока, валидирует команду на сервере, рассчитывает награду и сохраняет состояние. Повтор команды не удваивает награду. Подмена account/character/node/reward отклоняется. После публикации новой версии CMS Godot/runtime видит обновлённый label/config; игровой путь не требует доступности CMS.
