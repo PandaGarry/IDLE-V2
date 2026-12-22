@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { publishGameContentEndpoint } from '../endpoints/publishGameContent'
 
 const isAdmin = ({ req }: { req: { user?: unknown } }) => {
   const user = req.user as { role?: string } | undefined
@@ -7,6 +8,7 @@ const isAdmin = ({ req }: { req: { user?: unknown } }) => {
 
 export const GameContent: CollectionConfig = {
   slug: 'game-content',
+  endpoints: [publishGameContentEndpoint],
   admin: {
     useAsTitle: 'contentVersion',
     defaultColumns: ['contentVersion', 'publicationState', 'contentHash', 'updatedAt'],
