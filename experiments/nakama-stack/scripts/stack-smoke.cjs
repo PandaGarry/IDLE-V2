@@ -136,7 +136,16 @@ async function initialSmoke() {
   assert(bootstrap.contentHash === compiled.contentHash, "Nakama active content hash differs from CMS.");
   assert(bootstrap.content && bootstrap.content.locations.length === 2, "Nakama did not return the published content projection.");
 
+  await expectRpcFailure("game.bootstrap", token, {
+    accountId: "forged-account",
+    characterId: "forged-character"
+  }, "Bootstrap request with client-supplied identity fields");
+
   const playerName = "Stack Tester";
+  await expectRpcFailure("player.create_character", token, {
+    displayName: playerName,
+    characterId: "forged-character"
+  }, "Character creation with a client-supplied character ID");
   await rpc("player.create_character", token, { displayName: playerName });
 
   const execute = async (action, commandPayload, commandId) => rpc("game.execute", token, {
