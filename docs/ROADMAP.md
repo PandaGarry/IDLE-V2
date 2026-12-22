@@ -146,8 +146,12 @@ Not yet verified:
 - Content compiler tests: 5/5 PASS in run 50910542320.
 - Nakama runtime image build: PASS in run 50910542320.
 - Stack startup was blocked by Payload's JSON Schema dereferencing of nested `$defs`; the CMS field now uses the shared publish-time compiler instead. A new CI run is in progress.
-- Latest PostgreSQL stack run [50914836913](https://github.com/PandaGarry/IDLE-V2/actions/runs/50914836913): Compose validation, Nakama TypeScript runtime compilation/content compiler tests, image build, PostgreSQL role/database readiness and Nakama migrations passed. Nakama exited because its configured server name `idle-nakama-proof` exceeded the 16-character limit; corrected to `idle-rpg-proof`. Runtime storage seeding was also moved out of `InitModule` into authenticated RPC bootstrap. The next full CI run must confirm Nakama health before Payload/Godot/gameplay gates can proceed.
-- No complete service startup or E2E pass is claimed yet.
+- **Runtime integration status (2026-12-22):**
+- [Run 51040301627](https://github.com/PandaGarry/IDLE-V2/actions/runs/51040301627): PostgreSQL, Nakama migrations/health, Payload image/admin health, Godot 4.8 SDK installation and headless project import all passed. The gameplay smoke exposed a Payload custom-route placement error (404); moved the publish endpoint onto the Game Content collection.
+- [Run 51041040212](https://github.com/PandaGarry/IDLE-V2/actions/runs/51041040212): the same infrastructure/CMS/Godot gates passed. The publish endpoint reached Nakama, which correctly rejected an HTTP RPC body encoded as a JSON object instead of Nakama's required JSON-string payload. Both CMS publishing and test RPC calls now use the documented string payload contract. The negative content-integrity test now checks for the specific SHA-256 rejection rather than accepting any HTTP error.
+- [Run 51041755987](https://github.com/PandaGarry/IDLE-V2/actions/runs/51041755987): queued for the corrected RPC contract and expanded two-player shared-world concurrency/persistence smoke.
+- Local Windows bootstrap scripts now generate secrets, start the stack, wait for Nakama/Payload health, install the pinned Godot SDK and stop services without deleting the database volume.
+- **No complete gameplay E2E or local desktop visual/input pass is claimed yet.**
 
 Next bounded gates:
 1. Green Compose startup and health for PostgreSQL, Nakama and Payload CMS.
