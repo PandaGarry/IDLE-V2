@@ -335,8 +335,8 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
   const bundleKey = "bundle-" + bundle.contentHash;
   nk.storageWriteRetry(
     [
-      { collection: CONTENT_BUNDLE_COLLECTION, key: bundleKey, userId: "" },
-      { collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY, userId: "" }
+      { collection: CONTENT_BUNDLE_COLLECTION, key: bundleKey },
+      { collection: CONTENT_STATE_COLLECTION, key: ACTIVE_CONTENT_KEY }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       let existingBundle: nkruntime.StorageObject | null = null;
@@ -407,7 +407,7 @@ function worldStorageKey(bundle: ContentBundle): string {
 function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
   const key = worldStorageKey(bundle);
   nk.storageWriteRetry(
-    [{ collection: WORLD_COLLECTION, key: key, userId: "" }],
+    [{ collection: WORLD_COLLECTION, key: key }],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
       const existing = objects.length > 0 ? objects[0] : null;
       const previous = existing ? existing.value as WorldState : null;
@@ -588,7 +588,7 @@ function executeFeatureCommand(
   nk.storageWriteRetry(
     [
       { collection: PLAYER_COLLECTION, key: PLAYER_KEY, userId: userId },
-      { collection: WORLD_COLLECTION, key: worldKey, userId: "" },
+      { collection: WORLD_COLLECTION, key: worldKey },
       { collection: receiptCollection, key: commandId, userId: userId }
     ],
     function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
