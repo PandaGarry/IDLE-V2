@@ -1,50 +1,3 @@
-## Целевая архитектура полной разработки — Nakama + Godot + Payload (2026-12-22)
-
-**Статус: TARGET ARCHITECTURE FOR PLANNING; FINAL ADOPTION PENDING OWNER'S LOCAL ACCEPTANCE.** Владелец сначала проверяет Payload Admin и Godot/Nakama на ПК после завершения текущих исправлений. CI proof не заменяет этот gate. До явного принятия не мигрировать baseline, не менять main и не объявлять Payload beta production-ready.
-
-### Разделение ответственности
-- **Nakama — authoritative game platform:** identity/session, server runtime, RPC/commands, player/world state, transactions/idempotency, progression, game rules, realtime/social primitives when required. Nakama предоставляет инфраструктурные примитивы, но не готовые RPG-домены: мы проектируем и реализуем игровые правила.
-- **Godot — game client:** world presentation, scenes, rendering, camera, animation, audio, controls, UX, local view state and client SDK adapter. Клиент отправляет намерения и показывает серверные результаты; не решает ownership, rewards, inventory, combat outcomes or economy.
-- **Payload — content/admin control plane:** authoring, structured data, drafts, review, RBAC, localization/assets, validation, publishing and content operations. CMS не участвует в игровом request path, не выполняет gameplay code и не изменяет player saves.
-- **PostgreSQL — persistence substrate:** proof подтверждает один PostgreSQL 17.12 server с отдельными Nakama/Payload databases and roles. Это dev topology, не production решение; production isolation, TLS, backup/restore, HA and capacity проходят отдельный gate.
-
-### Стандартный путь новой возможности
-1. Описать player-facing mechanic, domain invariants, permissions, failure and reward semantics.
-2. Определить stable IDs и versioned content/command schema; обновить shared validation/contract.
-3. Реализовать authoritative capability один раз в Nakama runtime с тестами и server-side persistence.
-4. Открыть конфигурационные поля и связи в Payload; CMS публикует immutable validated bundle, не исполняя механику.
-5. Godot получает bundle/projection и предоставляет UX/controls; клиент не дублирует доменные формулы.
-6. Добавить сквозной тест CMS → Nakama → Godot, включая invalid content, unauthorized action, retry, concurrency and restart where applicable.
-7. Выполнить целевые QA, обновить документацию и release/rollback notes.
-
-### T3 execution order
-Основной исполняемый T3 находится в docs/ROADMAP.md, раздел «Целевой T3 и план полной разработки игры». Последовательность: (0) owner acceptance; (1) architecture/operations foundation; (2) Nakama runtime foundation; (3) Payload content/admin platform; (4) Godot client foundation; (5) first complete vertical slice in Voroniy Brod; (6) items/inventory/equipment/progression; (7) gathering/crafting/economy; (8) combat/creatures; (9) quests/narrative/NPC; (10) Idle/offline after approved activity contract; (11) social/co-op; (12) living world/settlements/regions; (13) production readiness/release.
-
-После foundation этапов игровые возможности реализуются сквозными vertical slices через все три системы. CMS и Godot не должны месяцами развиваться отдельно от реальной игровой петли.
-
-### Совместимость и масштабирование
-- Shared contracts are versioned and validated at authoring, publish and runtime boundaries. Unknown capability/schema versions fail closed with actionable diagnostics.
-- Content bundles are immutable and content-hashed; active pointer/rollout/rollback are server controlled. Player saves are not rewritten by routine content publication.
-- Stable world IDs are separate from content version IDs. Reconciliation is explicit and tested; text-only updates cannot reset world depletion or player progress.
-- Nakama runtime respects sandbox/runtime API and ES5 compilation constraints; no Node filesystem/OS assumptions inside server modules.
-- Storage strategy is selected per aggregate/invariant. Do not assume every future query fits JSON storage; prove access patterns, concurrency and indexes before scale. External DB integration must preserve Nakama identity and transaction boundaries and must not create dual sources of truth.
-- Godot is presentation-first and server-projection-driven; no CMS SDK or direct DB access in the client.
-- Payload roles/publishing use least privilege, review/approval where risk warrants, immutable audit history and environment separation.
-- Realtime/social primitives are adopted only for a real player-facing requirement and paired with moderation/privacy/abuse controls.
-- One PostgreSQL server is acceptable for local simplicity if operationally sound; production topology follows backup, restore, isolation, HA and measured load requirements.
-
-### Adoption blockers / production gates
-1. Owner's first local PC validation of Payload admin and Godot gameplay UX.
-2. Payload beta maturity: stable release/security review or documented fallback/comparator decision.
-3. Nakama storage/query limits against full RPG domain model, especially large shared-world/market/region aggregates.
-4. Production PostgreSQL support matrix and exact Nakama upgrade/migration policy.
-5. Backup/restore, observability, security, rate limits, load/soak, deployment and disaster recovery.
-6. Full CMS authoring/RBAC/content graph and asset pipeline; current fixture is not the finished content studio.
-7. Godot desktop visual/input/reconnect QA; mobile platform support is not yet verified.
-
-No production readiness, HA, scale or security certification is claimed by the bounded proof.
-
-
 # Технологическая архитектура IDLE-V2
 
 Статус: архитектурное направление APPROVED FOR PLANNING; конкретные библиотеки и версии остаются кандидатами до совместимого proof-of-concept. Дата актуализации: 2026-12-22.
@@ -1665,3 +1618,49 @@ Workflow run `50914816904` has passed: Compose validation, Nakama TypeScript com
 ### Nakama on PostgreSQL — migration proof and startup correction (2026-12-22)
 
 Run #152 `50914816904` reached the real Nakama startup on PostgreSQL 17.12. Nakama reported the database server version as PostgreSQL 17.12, successfully applied all 20 migrations, and a subsequent startup attempt reported zero pending migrations. The server then exited with the explicit configuration error `Name must be 1-16 characters` because the configured node name `idle-nakama-proof` exceeded Nakama's 16-character limit. This is not a PostgreSQL compatibility failure. The Compose node name is now shortened to `idle-proof` in commit `5b407a24b765691be49411e3fb48e21431d5e387`. Next CI must confirm Nakama health and continue to Payload/Godot/gameplay gates.
+
+## Целевая архитектура полной разработки — Nakama + Godot + Payload (2026-12-22)
+
+**Статус: TARGET ARCHITECTURE FOR PLANNING; FINAL ADOPTION PENDING OWNER'S LOCAL ACCEPTANCE.** Владелец сначала проверяет Payload Admin и Godot/Nakama на ПК после завершения текущих исправлений. CI proof не заменяет этот gate. До явного принятия не мигрировать baseline, не менять main и не объявлять Payload beta production-ready.
+
+### Разделение ответственности
+- **Nakama — authoritative game platform:** identity/session, server runtime, RPC/commands, player/world state, transactions/idempotency, progression, game rules, realtime/social primitives when required. Nakama предоставляет инфраструктурные примитивы, но не готовые RPG-домены: мы проектируем и реализуем игровые правила.
+- **Godot — game client:** world presentation, scenes, rendering, camera, animation, audio, controls, UX, local view state and client SDK adapter. Клиент отправляет намерения и показывает серверные результаты; не решает ownership, rewards, inventory, combat outcomes or economy.
+- **Payload — content/admin control plane:** authoring, structured data, drafts, review, RBAC, localization/assets, validation, publishing and content operations. CMS не участвует в игровом request path, не выполняет gameplay code и не изменяет player saves.
+- **PostgreSQL — persistence substrate:** proof подтверждает один PostgreSQL 17.12 server с отдельными Nakama/Payload databases and roles. Это dev topology, не production решение; production isolation, TLS, backup/restore, HA and capacity проходят отдельный gate.
+
+### Стандартный путь новой возможности
+1. Описать player-facing mechanic, domain invariants, permissions, failure and reward semantics.
+2. Определить stable IDs и versioned content/command schema; обновить shared validation/contract.
+3. Реализовать authoritative capability один раз в Nakama runtime с тестами и server-side persistence.
+4. Открыть конфигурационные поля и связи в Payload; CMS публикует immutable validated bundle, не исполняя механику.
+5. Godot получает bundle/projection и предоставляет UX/controls; клиент не дублирует доменные формулы.
+6. Добавить сквозной тест CMS → Nakama → Godot, включая invalid content, unauthorized action, retry, concurrency and restart where applicable.
+7. Выполнить целевые QA, обновить документацию и release/rollback notes.
+
+### T3 execution order
+Основной исполняемый T3 находится в docs/ROADMAP.md, раздел «Целевой T3 и план полной разработки игры». Последовательность: (0) owner acceptance; (1) architecture/operations foundation; (2) Nakama runtime foundation; (3) Payload content/admin platform; (4) Godot client foundation; (5) first complete vertical slice in Voroniy Brod; (6) items/inventory/equipment/progression; (7) gathering/crafting/economy; (8) combat/creatures; (9) quests/narrative/NPC; (10) Idle/offline after approved activity contract; (11) social/co-op; (12) living world/settlements/regions; (13) production readiness/release.
+
+После foundation этапов игровые возможности реализуются сквозными vertical slices через все три системы. CMS и Godot не должны месяцами развиваться отдельно от реальной игровой петли.
+
+### Совместимость и масштабирование
+- Shared contracts are versioned and validated at authoring, publish and runtime boundaries. Unknown capability/schema versions fail closed with actionable diagnostics.
+- Content bundles are immutable and content-hashed; active pointer/rollout/rollback are server controlled. Player saves are not rewritten by routine content publication.
+- Stable world IDs are separate from content version IDs. Reconciliation is explicit and tested; text-only updates cannot reset world depletion or player progress.
+- Nakama runtime respects sandbox/runtime API and ES5 compilation constraints; no Node filesystem/OS assumptions inside server modules.
+- Storage strategy is selected per aggregate/invariant. Do not assume every future query fits JSON storage; prove access patterns, concurrency and indexes before scale. External DB integration must preserve Nakama identity and transaction boundaries and must not create dual sources of truth.
+- Godot is presentation-first and server-projection-driven; no CMS SDK or direct DB access in the client.
+- Payload roles/publishing use least privilege, review/approval where risk warrants, immutable audit history and environment separation.
+- Realtime/social primitives are adopted only for a real player-facing requirement and paired with moderation/privacy/abuse controls.
+- One PostgreSQL server is acceptable for local simplicity if operationally sound; production topology follows backup, restore, isolation, HA and measured load requirements.
+
+### Adoption blockers / production gates
+1. Owner's first local PC validation of Payload admin and Godot gameplay UX.
+2. Payload beta maturity: stable release/security review or documented fallback/comparator decision.
+3. Nakama storage/query limits against full RPG domain model, especially large shared-world/market/region aggregates.
+4. Production PostgreSQL support matrix and exact Nakama upgrade/migration policy.
+5. Backup/restore, observability, security, rate limits, load/soak, deployment and disaster recovery.
+6. Full CMS authoring/RBAC/content graph and asset pipeline; current fixture is not the finished content studio.
+7. Godot desktop visual/input/reconnect QA; mobile platform support is not yet verified.
+
+No production readiness, HA, scale or security certification is claimed by the bounded proof.
