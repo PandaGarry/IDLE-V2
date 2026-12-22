@@ -19,6 +19,7 @@ export const Users: CollectionConfig = {
     defaultColumns: ['email', 'role'],
   },
   access: {
+    admin: isAdmin,
     create: canCreateUser,
     read: isAdmin,
     update: isAdmin,
