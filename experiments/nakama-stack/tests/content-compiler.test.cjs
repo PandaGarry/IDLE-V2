@@ -11,6 +11,7 @@ const schema = JSON.parse(fs.readFileSync(path.join(root, "contracts", "content-
 test("compiles the complete fixture into a versioned immutable bundle", () => {
   const result = compileContentBundle(fixture, schema);
   assert.equal(result.bundle.contentVersion, "test-ethelia-slice-001");
+  assert.equal(result.bundle.worldId, "world.ethelia.test");
   assert.match(result.contentHash, /^[a-f0-9]{64}$/);
   assert.equal(result.bundle.contentHash, result.contentHash);
   assert.equal(result.bundle.locations.length, 2);
@@ -40,5 +41,11 @@ test("rejects dangling content relationships", () => {
 test("rejects out-of-range authoring values", () => {
   const invalid = JSON.parse(JSON.stringify(fixture));
   invalid.locations[0].resourceNodes[0].quantityPerGather = 0;
+  assert.throws(() => compileContentBundle(invalid, schema), /Content schema validation failed/);
+});
+
+test("requires a stable world ID independent of content version", () => {
+  const invalid = JSON.parse(JSON.stringify(fixture));
+  delete invalid.worldId;
   assert.throws(() => compileContentBundle(invalid, schema), /Content schema validation failed/);
 });
