@@ -2,6 +2,8 @@
 
 This isolated experiment evaluates Nakama as a possible game foundation from a greenfield perspective. It does not import the existing Fastify/Game Core and is not approved for production or merge into `main`.
 
+**Automated integration status:** the complete isolated stack proof passed in [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101). This includes CMS publication, authoritative gameplay, real Godot SDK calls, CMS shutdown, Nakama restart and durable-state verification. It does not replace desktop visual/input QA.
+
 ## Stack and responsibilities
 
 - **Nakama 3.43.0** — account/session, authoritative TypeScript runtime, RPC, game state and content bundle storage.
@@ -9,7 +11,7 @@ This isolated experiment evaluates Nakama as a possible game foundation from a g
 
 Heroic Labs' install pages still contain older CockroachDB-centric wording, but a Heroic Labs staff reply confirms PostgreSQL is officially supported and Heroic Cloud's current production architecture uses PostgreSQL. This proof pins Nakama 3.43.0 + PostgreSQL 17.12 and treats their actual migration/storage/restart tests as the compatibility gate. References: [Heroic Labs staff confirmation](https://forum.heroiclabs.com/t/support-for-microsoft-sql-server/5941/4), [Heroic Cloud architecture](https://heroiclabs.com/docs/heroic-cloud/introduction/architectural-overview/), [Nakama architecture](https://heroiclabs.com/docs/nakama/getting-started/architecture/).
 - **Godot 4.8** — game client, presentation, input and UI.
-- **Heroic Labs Nakama Godot SDK 3.4.0** — client transport adapter; compatibility with Godot 4.8 is still an explicit test gate.
+- **Heroic Labs Nakama Godot SDK 3.4.0** — client transport adapter; verified with Godot 4.8 in the full CI proof for import, authentication, gameplay RPC and re-authentication after Nakama restart. Desktop rendering, input and reconnect UX still require local PC validation.
 - **Payload 4.0.0-beta.15** — first CMS authoring/publish candidate.
 - **Shared content contract** — JSON Schema, relationship validation, canonical ordering and SHA-256 hash. Both CMS candidates must export this same contract.
 
@@ -19,7 +21,7 @@ Payload is not in the gameplay request path. Publishing sends a validated bundle
 
 - Docker Desktop with Docker Compose v2.
 - Godot 4.8 stable.
-- Windows Windows PowerShell 5.1+ (PowerShell 7 recommended).
+- Windows PowerShell 5.1+ (PowerShell 7 recommended).
 - No host Node/npm installation is required for the Docker builds.
 
 ## Configure and start (Windows PowerShell)
