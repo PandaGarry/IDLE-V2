@@ -4,10 +4,11 @@
   "title": "IDLE-RPG immutable content bundle",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "contentVersion", "texts", "locations", "items", "recipes", "quests", "enemies"],
+  "required": ["schemaVersion", "contentVersion", "worldId", "texts", "locations", "items", "recipes", "quests", "enemies"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "contentVersion": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-zA-Z0-9._-]+$" },
+    "worldId": { "$ref": "#/$defs/id" },
     "texts": {
       "type": "object",
       "minProperties": 1,
