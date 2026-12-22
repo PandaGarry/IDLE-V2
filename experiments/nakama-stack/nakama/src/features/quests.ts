@@ -27,10 +27,12 @@ const handleQuestClaim: FeatureHandler = function(
   payload: { [key: string]: any },
   _commandId: string
 ): FeatureResult {
+  validateFeaturePayload(payload, ["questId"]);
   const questId = typeof payload.questId === "string" ? payload.questId : "";
   const definition = bundle.quests.filter(function(quest) { return quest.id === questId; })[0];
   const state = player.quests[questId];
   if (!definition || !state) throw fail("Quest is not active.", nkruntime.Codes.FAILED_PRECONDITION);
+  if (player.combat) throw fail("Cannot claim a quest during combat.", nkruntime.Codes.FAILED_PRECONDITION);
   if (state.status !== "accepted") throw fail("Quest has already been claimed.", nkruntime.Codes.ALREADY_EXISTS);
 
   for (let i = 0; i < definition.objectives.length; i++) {
