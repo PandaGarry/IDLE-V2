@@ -39,6 +39,7 @@ type WorldState = {
 type ContentBundle = {
   schemaVersion: number;
   contentVersion: string;
+  worldId: string;
   contentHash: string;
   texts: { [locale: string]: { [key: string]: string } };
   locations: Array<{
@@ -238,7 +239,8 @@ function validateRuntimeBundle(bundle: any): void {
     throw fail("Content bundle must be a JSON object.", nkruntime.Codes.INVALID_ARGUMENT);
   }
   if (bundle.schemaVersion !== 1 || typeof bundle.contentVersion !== "string" ||
-      bundle.contentVersion.length < 3 || bundle.contentVersion.length > 80) {
+      bundle.contentVersion.length < 3 || bundle.contentVersion.length > 80 ||
+      typeof bundle.worldId !== "string" || !/^[A-Za-z0-9._-]{3,96}$/.test(bundle.worldId)) {
     throw fail("Unsupported content schema or version.", nkruntime.Codes.INVALID_ARGUMENT);
   }
   if (typeof bundle.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(bundle.contentHash)) {
@@ -399,46 +401,54 @@ function readActiveBundle(nk: nkruntime.Nakama): ContentBundle {
 }
 
 function worldStorageKey(bundle: ContentBundle): string {
-  return "world-" + bundle.contentHash;
+  return "world-" + bundle.worldId;
 }
 
 function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
   const key = worldStorageKey(bundle);
-  const existing = nk.storageRead([{ collection: WORLD_COLLECTION, key: key, userId: "" }]);
-  if (existing.length > 0) return;
+  nk.storageWriteRetry(
+    [{ collection: WORLD_COLLECTION, key: key, userId: "" }],
+    function(objects: nkruntime.StorageObject[]): nkruntime.StorageWriteRequest[] {
+      const existing = objects.length > 0 ? objects[0] : null;
+      const previous = existing ? existing.value as WorldState : null;
+      const nextNodes: WorldState["nodes"] = {};
 
-  const initial: WorldState = {
-    contentVersion: bundle.contentVersion,
-    contentHash: bundle.contentHash,
-    nodes: {}
-  };
-  for (let i = 0; i < bundle.locations.length; i++) {
-    const location = bundle.locations[i];
-    for (let j = 0; j < location.resourceNodes.length; j++) {
-      const node = location.resourceNodes[j];
-      initial.nodes[node.id] = {
-        locationId: location.id,
-        remaining: node.initialRemaining,
-        itemId: node.itemId,
-        quantityPerGather: node.quantityPerGather
+      for (let i = 0; i < bundle.locations.length; i++) {
+        const location = bundle.locations[i];
+        for (let j = 0; j < location.resourceNodes.length; j++) {
+          const definition = location.resourceNodes[j];
+          const prior = previous && previous.nodes ? previous.nodes[definition.id] : null;
+          const canPreserve = !!prior && prior.itemId === definition.itemId;
+          nextNodes[definition.id] = {
+            locationId: location.id,
+            remaining: canPreserve
+              ? Math.min(Math.max(0, prior!.remaining), definition.initialRemaining)
+              : definition.initialRemaining,
+            itemId: definition.itemId,
+            quantityPerGather: definition.quantityPerGather
+          };
+        }
+      }
+
+      const nextWorld: WorldState = {
+        contentVersion: bundle.contentVersion,
+        contentHash: bundle.contentHash,
+        nodes: nextNodes
       };
-    }
-  }
+      if (previous && JSON.stringify(previous) === JSON.stringify(nextWorld)) return [];
 
-  try {
-    nk.storageWrite([{
-      collection: WORLD_COLLECTION,
-      key: key,
-      userId: undefined,
-      value: initial,
-      version: "*",
-      permissionRead: 0,
-      permissionWrite: 0
-    }]);
-  } catch (error) {
-    const raced = nk.storageRead([{ collection: WORLD_COLLECTION, key: key, userId: "" }]);
-    if (raced.length === 0) throw error;
-  }
+      return [{
+        collection: WORLD_COLLECTION,
+        key: key,
+        userId: undefined,
+        value: nextWorld,
+        version: existing ? existing.version : "*",
+        permissionRead: 0,
+        permissionWrite: 0
+      }];
+    },
+    5
+  );
 }
 
 const rpcBootstrap: nkruntime.RpcFunction = function(
@@ -683,6 +693,7 @@ const rpcPublishContent: nkruntime.RpcFunction = function(
   }
   const bundle = parsePayload(payload) as ContentBundle;
   installContentBundle(nk, bundle);
+  ensureWorld(nk, bundle);
   return JSON.stringify({
     ok: true,
     contentVersion: bundle.contentVersion,
