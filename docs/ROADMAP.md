@@ -131,41 +131,43 @@ Implemented in repository:
 - Payload authoring collection and authenticated publish endpoint; local CMS service runs in development mode so Postgres schema push is isolated to the disposable test database.
 - Godot client scaffold and PowerShell installer for Heroic Labs SDK 3.4.0.
 
-Not yet verified:
-- Successful Nakama + PostgreSQL startup/migrations and runtime RPC calls.
-- Successful Payload runtime startup, first-admin flow and CMS publish endpoint against a live Nakama server.
-- Godot SDK import, headless scene launch, a real SDK authentication/character/quest-command smoke after CMS publication, SDK re-authentication and durable-state verification after Nakama restart; actual scene rendering/input and reconnect still require local desktop QA.
-- End-to-end persistence, idempotency, concurrency and forged-payload tests.
-- Gameplay feature modules and a broad automated smoke scenario are now implemented in the repository; they still require a successful live-stack CI/E2E run and Godot headless import to be considered verified.
-- Strapi 5 comparator is not yet wired into Compose.
+### Live-stack verification — PASSED
 
-### Current CI evidence and next gates
+**Full automated integration proof:** [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101), code commit `bc22af8`. The complete job finished successfully from a clean isolated environment.
 
-- Compose configuration validation: PASS.
-- Nakama runtime TypeScript compilation: PASS in run 50910542320.
-- Content compiler tests: 5/5 PASS in run 50910542320.
-- Nakama runtime image build: PASS in run 50910542320.
-- Stack startup was blocked by Payload's JSON Schema dereferencing of nested `$defs`; the CMS field now uses the shared publish-time compiler instead. A new CI run is in progress.
-- **Runtime integration status (2026-12-22):**
-- **FULL AUTOMATED INTEGRATION PROOF PASSED** [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101), code commit `bc22af8`. The run completed successfully from a clean isolated environment.
-- Pinned stack verified together: PostgreSQL 17.12 (one server, separate `nakama`/`payload` databases and least-privilege roles), Nakama 3.43.0, Payload 4.0.0-beta.15, Godot 4.8 stable and Heroic Labs Nakama Godot SDK 3.4.0.
-- Verified startup gates: Compose validation, Nakama TypeScript runtime compilation, Docker image build, PostgreSQL readiness, Nakama migrations/health, Payload admin readiness, SDK installation, Godot headless import and main-scene launch.
-- Verified CMS/gameplay path: Payload first-admin registration, authoring and publishing a schema-validated canonical SHA-256 content bundle to Nakama; Nakama activates and serves the published version. Tampered content is rejected specifically on hash mismatch.
-- Verified authoritative gameplay: character creation; gathering; command idempotency; rejection of forged identities/rewards; quest acceptance/completion/reward; crafting; travel; server-authoritative PvE; consumable use and progression.
-- Verified shared-world behavior: two independent accounts gather concurrently from one resource node; inventories remain separate and shared node quantity updates without lost writes. A localization-only CMS publication changes the active immutable bundle but does not refill depleted resource nodes.
-- Verified actual Godot SDK transport, not just HTTP: Godot authenticates, loads CMS-published content, creates a character, executes a quest command and reads the resulting server projection.
-- Verified operational independence and persistence: stop Payload, restart Nakama, re-authenticate via Godot SDK, and confirm character, quest, active content, player inventories and shared world state survive while CMS remains offline.
-- Nakama system-owned storage uses the reserved nil UUID `00000000-0000-0000-0000-000000000000`. A synthetic non-zero UUID caused a real PostgreSQL foreign-key failure; the final implementation consistently uses Nakama's reserved system owner and the official TypeScript request contract.
-- The standalone Godot `SceneTree` SDK tests explicitly instantiate the SDK service rather than relying on editor autoload globals.
-- Windows local bootstrap is prepared: generates local secrets, starts the stack, waits for Nakama/Payload health, installs the pinned Godot SDK and stops services without deleting the database volume. `.env` is ignored by Git.
-- **Not yet verified:** actual Windows desktop rendering, mouse/keyboard behavior, two-window visual multiplayer, reconnect UX, frame pacing and local user setup. CI headless success is not a substitute for this PC validation. No production-readiness, HA, load or security certification is claimed.
+Pinned stack verified together:
+- PostgreSQL 17.12 — one server, separate `nakama`/`payload` databases and least-privilege roles.
+- Nakama 3.43.0 — migrations, health, TypeScript authoritative runtime, RPC and durable state.
+- Payload 4.0.0-beta.15 — admin readiness, authoring and authenticated publish endpoint.
+- Godot 4.8 stable + Heroic Labs Nakama Godot SDK 3.4.0 — import, headless main-scene launch and real SDK calls.
 
-Next bounded gates:
-1. Run the prepared stack on the owner's Windows PC and complete first-time Payload administrator setup and content publication.
-2. Launch the actual Godot main scene and validate account create/login, character creation, all gameplay controls, refresh, second-client shared-world behavior, restart and CMS-offline behavior.
-3. Fix any Windows/Godot editor or visual/input issues found in that run; record results here.
-4. Only after desktop acceptance, compare the Nakama stack with the verified baseline and make an explicit migration decision. Keep the Strapi 5 equal-scope CMS comparator as a separate decision gate.
-5. No merge to `main`, production cutover or removal of the existing baseline without explicit owner approval.
+Verified scenarios:
+- Payload publishes a schema-validated canonical SHA-256 bundle; Nakama activates and serves it. Tampered content is rejected specifically on hash mismatch.
+- Character creation, gathering, idempotent retry, forged identity/reward rejection, quest acceptance/completion/reward, crafting, travel, server-authoritative PvE, consumable use and progression.
+- Two independent accounts gather concurrently from one shared node: inventories remain separate and the shared resource quantity has no lost updates.
+- A localization-only content publication changes the immutable active bundle without refilling depleted resource nodes.
+- The real Godot SDK authenticates, loads published content, creates a character, executes a quest command and reads the authoritative projection.
+- Payload is stopped, Nakama is restarted, and the Godot SDK re-authenticates. Character, quest, active content, both player inventories and shared world state survive while CMS remains offline.
+
+Implementation findings resolved by the final passing run:
+- Nakama system-owned storage uses the reserved nil UUID `00000000-0000-0000-0000-000000000000`. A synthetic non-zero UUID caused a real PostgreSQL foreign-key failure; final reads/writes use the reserved system owner consistently.
+- The TypeScript runtime requires an explicit valid `userId` on storage requests; the standalone Godot `SceneTree` test harness explicitly instantiates the SDK service instead of assuming editor autoload globals.
+- Local Windows bootstrap creates random local secrets, starts the stack, waits for Nakama/Payload health, installs the pinned SDK and stops services without deleting the PostgreSQL volume. `.env` is ignored by Git.
+
+### Not yet verified
+
+- Actual Windows desktop rendering, mouse/keyboard behavior, visual two-window multiplayer, reconnect UX and frame pacing.
+- Manual first-time Payload administrator setup and actual Godot editor interaction on the owner's PC.
+- Strapi 5 has not yet been wired into Compose; its equal-scope CMS comparison remains a separate gate.
+- No production-readiness, HA, load, performance or security certification is claimed by this single-node proof.
+
+### Next bounded gates
+
+1. Run the prepared stack on the owner's Windows PC, complete first-time Payload administrator setup and publish the test content bundle.
+2. Launch the Godot main scene and validate account creation/login, character creation, every gameplay control, refresh, a second client, restart and operation with CMS offline.
+3. Fix and document any Windows/editor/visual/input issues found during that desktop run.
+4. Compare the proven Nakama stack with the verified baseline and make an explicit migration decision. Keep the Strapi 5 equal-scope CMS comparator as a separate decision gate.
+5. Do not merge to `main`, cut over production or remove the existing baseline without explicit owner approval.
 
 ### Acceptance / safety rules
 
