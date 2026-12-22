@@ -26,7 +26,7 @@ Payload is not in the gameplay request path. Publishing sends a validated bundle
 
 ## Configure and start (Windows PowerShell)
 
-Prerequisites: Docker Desktop with Compose v2, PowerShell 7 recommended, and Godot 4.8 stable.
+Prerequisites: Docker Desktop with Compose v2, Windows PowerShell 5.1+ (PowerShell 7 recommended), and Godot 4.8 stable.
 
 From the repository root, run the one-command local bootstrap:
 
@@ -88,7 +88,7 @@ If CMS is stopped after a successful publish, Nakama continues serving the activ
 From the repository root:
 
 ~~~powershell
-pwsh -File experiments/nakama-stack/scripts/install-nakama-godot-sdk.ps1
+powershell.exe -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/install-nakama-godot-sdk.ps1
 ~~~
 
 Then:
