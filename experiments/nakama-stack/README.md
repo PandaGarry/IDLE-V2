@@ -19,7 +19,7 @@ Payload is not in the gameplay request path. Publishing sends a validated bundle
 
 - Docker Desktop with Docker Compose v2.
 - Godot 4.8 stable.
-- Windows PowerShell 7 recommended.
+- Windows Windows PowerShell 5.1+ (PowerShell 7 recommended).
 - No host Node/npm installation is required for the Docker builds.
 
 ## Configure and start (Windows PowerShell)
@@ -29,7 +29,7 @@ Prerequisites: Docker Desktop with Compose v2, PowerShell 7 recommended, and God
 From the repository root, run the one-command local bootstrap:
 
 ~~~powershell
-pwsh -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/start-stack.ps1
+powershell.exe -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/start-stack.ps1
 ~~~
 
 The script creates a local `.env` with cryptographically random secrets if one does not already exist, validates Compose, builds and starts PostgreSQL/Nakama/Payload, waits for both HTTP health endpoints, and installs the pinned Nakama Godot SDK 3.4.0 into the local Godot project. It never overwrites an existing `.env` and never removes the database volume.
@@ -39,7 +39,7 @@ Do not commit `experiments/nakama-stack/.env`. The local client key in Godot mus
 To stop the services without deleting saved data:
 
 ~~~powershell
-pwsh -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/stop-stack.ps1
+powershell.exe -ExecutionPolicy Bypass -File experiments/nakama-stack/scripts/stop-stack.ps1
 ~~~
 
 To inspect service state and logs:
