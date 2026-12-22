@@ -51,7 +51,7 @@ for ($attempt = 1; $attempt -le 90; $attempt++) {
         if ($response.StatusCode -eq 200) { $nakamaReady = $true }
     } catch {}
     try {
-        $response = Invoke-WebRequest -Uri "http://127.0.0.1:3000/admin" -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 3 -ErrorAction SilentlyContinue
+        $response = Invoke-WebRequest -Uri "http://127.0.0.1:3000/admin" -UseBasicParsing -TimeoutSec 3 -ErrorAction SilentlyContinue
         if ($response.StatusCode -lt 500) { $cmsReady = $true }
     } catch {
         if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -lt 500) { $cmsReady = $true }
