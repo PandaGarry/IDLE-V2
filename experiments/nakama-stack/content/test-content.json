@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "contentVersion": "test-ethelia-slice-001",
+  "worldId": "world.ethelia.test",
   "texts": {
     "en": {
       "location.forest-edge.name": "Whispering Clearing",
