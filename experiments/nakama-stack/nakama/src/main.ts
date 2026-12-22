@@ -356,7 +356,6 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
         writes.push({
           collection: CONTENT_BUNDLE_COLLECTION,
           key: bundleKey,
-          userId: undefined,
               value: bundle,
           version: "*",
           permissionRead: 0,
@@ -636,7 +635,6 @@ function executeFeatureCommand(
         writes.push({
           collection: WORLD_COLLECTION,
           key: worldKey,
-          userId: undefined,
               value: transition.world,
           version: worldObject.version,
           permissionRead: 0,
