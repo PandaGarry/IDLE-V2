@@ -99,6 +99,9 @@ Then:
 6. Try gathering berries/herbs/branches, accepting and completing the supply quest, crafting a tonic, travelling between the two locations, fighting the forest wolf and using the tonic.
 7. Use **Обновить состояние** and verify the server returns the same inventory, quest, combat and progression state.
 8. Close the client, reopen it, authenticate again and verify persistence.
+9. For a shared-world check, launch a second client instance with a different email, create a second hero and gather from the same resource node. Both accounts must see the same remaining node quantity while their inventories remain independent.
+
+The automated integration smoke additionally runs two player gather commands concurrently against the same shared node and checks both independent inventories, the single shared world state and persistence after Nakama restart.
 
 The client calls `game.bootstrap`, `player.create_character` and the generic `game.execute` command dispatcher. `world.gather` remains a narrow compatibility RPC used by the automated negative/idempotency smoke test. It does not send account IDs, character IDs, item quantities, reward totals or inventory totals as trusted values.
 
