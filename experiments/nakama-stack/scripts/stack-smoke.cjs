@@ -251,24 +251,52 @@ async function initialSmoke() {
   assert(afterContentUpdate.quests["quest.first-supplies"].status === "claimed", "Quest state changed during active content update.");
   assert(afterContentUpdate.world.nodes["node.berry-patch"].remaining === 12, "New content version did not receive its own resource-world state.");
 
+  // A second independent account gathers from the same shared world node at the same time.
+  // Both player inventories and the shared world aggregate must commit without lost updates.
+  const secondEmail = "nakama-player-" + crypto.randomUUID() + "@example.test";
+  const secondPassword = "NakamaProof!" + crypto.randomUUID();
+  const secondToken = await nakamaAuth(secondEmail, secondPassword, true);
+  await rpc("player.create_character", secondToken, { displayName: "Second Tester" });
+
+  const firstGather = execute("world.gather", { nodeId: "node.berry-patch" });
+  const secondGather = rpc("game.execute", secondToken, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "world.gather",
+    payload: { nodeId: "node.berry-patch" }
+  });
+  await Promise.all([firstGather, secondGather]);
+
+  const [firstPlayerAfterSharedGather, secondPlayerAfterSharedGather] = await Promise.all([
+    rpc("game.bootstrap", token),
+    rpc("game.bootstrap", secondToken)
+  ]);
+  assert(firstPlayerAfterSharedGather.inventory["item.wild-berries"] === 3, "First player did not receive exactly one shared-world gather reward.");
+  assert(secondPlayerAfterSharedGather.inventory["item.wild-berries"] === 1, "Second player did not receive exactly one shared-world gather reward.");
+  assert(firstPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 10, "Concurrent gathers lost a shared resource-node update.");
+  assert(secondPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 10, "Both players did not observe the same authoritative shared world state.");
+
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify({
     nakamaEmail,
     nakamaPassword,
     playerName,
+    secondEmail,
+    secondPassword,
+    secondPlayerName: "Second Tester",
     contentHash: nextCompiled.contentHash,
     contentVersion: nextCompiled.bundle.contentVersion,
-    berries: 2,
+    berries: 3,
     herbs: 2,
+    secondPlayerBerries: 1,
     hp: 20,
     xp: 45,
     coins: 16,
     questStatus: "claimed",
-    berryNodeRemaining: 12,
+    berryNodeRemaining: 10,
     herbNodeRemaining: 8
   }, null, 2), "utf8");
 
-  process.stdout.write("PASS: Payload publish v2 → Nakama → character → gathering/idempotency/forged input → quest → crafting → travel → PvE → consumable → live CMS content v3 update with player state preserved.\n");
+  process.stdout.write("PASS: Payload publish → Nakama → Godot-compatible content → gameplay/security → live content update → concurrent two-player shared-world gathering.\n");
 }
 
 async function verifyRestart() {
@@ -285,7 +313,13 @@ async function verifyRestart() {
   assert(state.quests["quest.first-supplies"].status === saved.questStatus, "Quest state was not preserved after Nakama restart.");
   assert(state.world.nodes["node.berry-patch"].remaining === saved.berryNodeRemaining, "Berry node state was not preserved after Nakama restart.");
   assert(state.world.nodes["node.bitter-herb-patch"].remaining === saved.herbNodeRemaining, "Herb node state was not preserved after Nakama restart.");
-  process.stdout.write("PASS: Nakama restart preserved active content, character, inventory, quest, progression and shared world state while CMS was offline.\n");
+
+  const secondToken = await nakamaAuth(saved.secondEmail, saved.secondPassword, false);
+  const secondState = await rpc("game.bootstrap", secondToken);
+  assert(secondState.character && secondState.character.displayName === saved.secondPlayerName, "Second player character was not preserved after Nakama restart.");
+  assert(secondState.inventory["item.wild-berries"] === saved.secondPlayerBerries, "Second player inventory was not preserved after Nakama restart.");
+  assert(secondState.world.nodes["node.berry-patch"].remaining === saved.berryNodeRemaining, "Second player did not observe the persisted shared world node.");
+  process.stdout.write("PASS: Nakama restart preserved two player accounts, independent inventories, shared world state, active content, quest and progression while CMS was offline.\n");
 }
 
 (async () => {
