@@ -1,5 +1,6 @@
 extends SceneTree
 
+const NakamaService = preload("res://addons/com.heroiclabs.nakama/Nakama.gd")
 const SERVER_KEY := "local-dev-server-key"
 const SERVER_HOST := "127.0.0.1"
 const SERVER_PORT := 7350
@@ -13,10 +14,12 @@ func _fail(message: String) -> void:
     quit(1)
 
 func _run() -> void:
-    var client: NakamaClient = Nakama.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
+    var nakama_service = NakamaService.new()
+    root.add_child(nakama_service)
+    var client = nakama_service.create_client(SERVER_KEY, SERVER_HOST, SERVER_PORT, "http")
     var email := "godot-smoke-%s@example.com" % str(int(Time.get_unix_time_from_system()))
     var password := "GodotSmoke-Pass-2026!"
-    var session: NakamaSession = await client.authenticate_email_async(email, password, null, true)
+    var session = await client.authenticate_email_async(email, password, null, true)
     if session == null or session.is_exception():
         _fail("Godot SDK email authentication failed: %s" % str(session))
         return
