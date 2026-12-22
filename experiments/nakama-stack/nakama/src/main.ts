@@ -356,7 +356,8 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
         writes.push({
           collection: CONTENT_BUNDLE_COLLECTION,
           key: bundleKey,
-              value: bundle,
+              userId: null as unknown as string,
+          value: bundle,
           version: "*",
           permissionRead: 0,
           permissionWrite: 0
@@ -365,6 +366,7 @@ function installContentBundle(nk: nkruntime.Nakama, bundle: ContentBundle): void
       writes.push({
         collection: CONTENT_STATE_COLLECTION,
         key: ACTIVE_CONTENT_KEY,
+          userId: null as unknown as string,
           value: { contentVersion: bundle.contentVersion, contentHash: bundle.contentHash },
         version: activePointer ? activePointer.version : "*",
         permissionRead: 0,
@@ -438,6 +440,7 @@ function ensureWorld(nk: nkruntime.Nakama, bundle: ContentBundle): void {
       return [{
         collection: WORLD_COLLECTION,
         key: key,
+          userId: null as unknown as string,
           value: nextWorld,
         version: existing ? existing.version : "*",
         permissionRead: 0,
@@ -633,7 +636,8 @@ function executeFeatureCommand(
         writes.push({
           collection: WORLD_COLLECTION,
           key: worldKey,
-              value: transition.world,
+              userId: null as unknown as string,
+          value: transition.world,
           version: worldObject.version,
           permissionRead: 0,
           permissionWrite: 0
