@@ -13,7 +13,7 @@ Heroic Labs' install pages still contain older CockroachDB-centric wording, but 
 - **Payload 4.0.0-beta.15** — first CMS authoring/publish candidate.
 - **Shared content contract** — JSON Schema, relationship validation, canonical ordering and SHA-256 hash. Both CMS candidates must export this same contract.
 
-Payload is not in the gameplay request path. Publishing sends a validated bundle to a server-to-server Nakama RPC. Nakama stores immutable bundles and an active-version pointer; Godot receives the active projection from Nakama.
+Payload is not in the gameplay request path. Publishing sends a validated bundle to a server-to-server Nakama RPC. Nakama stores immutable bundles and an active-version pointer; Godot receives the active projection from Nakama. Shared world state uses a stable `worldId`, so a text/balance publication does not reset depleted resource nodes. Reconciliation preserves remaining quantities for unchanged node IDs and item types, initializes new/changed nodes, and removes definitions no longer present.
 
 ## Prerequisites
 
@@ -107,7 +107,7 @@ The client calls `game.bootstrap`, `player.create_character` and the generic `ga
 
 ## Shared content and command contracts
 
-- `contracts/content-bundle.schema.json` defines the authoring/export shape for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
+- `contracts/content-bundle.schema.json` defines the authoring/export shape, including stable `worldId`, for locations, connections, resource nodes, items, recipes, quests, enemies and localized text.
 - `contracts/command-envelope.schema.json` defines the shared `game.execute` command envelope.
 - `shared/content-compiler.cjs` validates schema and references, canonicalizes data and calculates SHA-256.
 - `scripts/build-content.cjs` compiles the test fixture into the Nakama runtime's initial bundle.
