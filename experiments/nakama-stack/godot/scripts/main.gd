@@ -64,23 +64,6 @@ func _panel_style(color: Color = COLOR_PANEL, border: Color = Color("#34474a")) 
     style.content_margin_bottom = 14
     return style
 
-func _button_style(color: Color, hover: Color, pressed: Color) -> void:
-    var normal := StyleBoxFlat.new()
-    normal.bg_color = color
-    normal.set_corner_radius_all(8)
-    normal.content_margin_left = 12
-    normal.content_margin_right = 12
-    normal.content_margin_top = 9
-    normal.content_margin_bottom = 9
-    var hover_style := normal.duplicate() as StyleBoxFlat
-    hover_style.bg_color = hover
-    var pressed_style := normal.duplicate() as StyleBoxFlat
-    pressed_style.bg_color = pressed
-    var disabled_style := normal.duplicate() as StyleBoxFlat
-    disabled_style.bg_color = Color("#303b3e")
-    var target := get_viewport().gui_get_focus_owner()
-    # Theme overrides are applied by _style_button to each concrete button.
-
 func _style_button(button: Button, accent: bool = false) -> void:
     var base := Color("#3a514e")
     var over := Color("#4b6960")
@@ -471,6 +454,7 @@ func _add_dynamic_button(container: VBoxContainer, label: String, callback: Call
     var button := Button.new()
     button.text = label
     button.disabled = disabled
+    _style_button(button)
     button.pressed.connect(callback)
     container.add_child(button)
     action_buttons.append(button)
@@ -481,6 +465,13 @@ func _rebuild_content_actions() -> void:
     action_buttons.clear()
 
     if player_state.get("character") == null:
+        for container in [resource_actions, travel_actions, crafting_actions, quest_actions, encounter_actions, general_actions]:
+            var hint := Label.new()
+            hint.text = "Создайте персонажа, чтобы открыть действия."
+            hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            hint.add_theme_color_override("font_color", COLOR_MUTED)
+            hint.add_theme_font_size_override("font_size", 12)
+            container.add_child(hint)
         return
 
     var content: Dictionary = player_state.get("content", {})
@@ -590,8 +581,8 @@ func _render_state() -> void:
     var location_id := str(player_state.get("locationId", "—"))
     var location := _find_location(location_id)
     world_map.set_world_state(player_state.get("content", {}), player_state.get("world", {}), location_id)
-    location_label.text = "Локация: %s" % _localized(str(location.get("nameKey", location_id)))
-    progression_label.text = "Герой: %s · Уровень %s · XP %s · Монеты %s · HP %s/%s" % [
+    location_label.text = "МЕСТОПОЛОЖЕНИЕ  ·  %s" % _localized(str(location.get("nameKey", location_id)))
+    progression_label.text = "ПЕРСОНАЖ  ·  %s     УРОВЕНЬ  %s     ОПЫТ  %s     МОНЕТЫ  %s     ЗДОРОВЬЕ  %s/%s" % [
         character_name,
         str(progression.get("level", 1)),
         str(progression.get("xp", 0)),
@@ -606,23 +597,29 @@ func _render_state() -> void:
         var item := _find_item(str(item_id))
         var item_name := _localized(str(item.get("nameKey", item_id)))
         inventory_parts.append("%s × %s" % [item_name, str(inventory[item_id])])
-    inventory_label.text = "Инвентарь: %s" % (", ".join(inventory_parts) if inventory_parts.size() > 0 else "пусто")
+    inventory_label.text = "ИНВЕНТАРЬ  ·  %s" % ("   |   ".join(inventory_parts) if inventory_parts.size() > 0 else "пока пуст")
 
     var quests: Dictionary = player_state.get("quests", {})
     var quest_parts := PackedStringArray()
     for quest_id in quests:
         var quest_state: Dictionary = quests[quest_id]
-        quest_parts.append("%s: %s" % [str(quest_id), str(quest_state.get("status", "—"))])
-    quest_label.text = "Задания: %s" % (", ".join(quest_parts) if quest_parts.size() > 0 else "нет активных")
+        var quest_title := str(quest_id)
+        for quest_definition in player_state.get("content", {}).get("quests", []):
+            if str(quest_definition.get("id", "")) == str(quest_id):
+                quest_title = _localized(str(quest_definition.get("titleKey", quest_id)))
+                break
+        var quest_status := "выполнено" if quest_state.get("status") == "claimed" else "в процессе"
+        quest_parts.append("%s — %s" % [quest_title, quest_status])
+    quest_label.text = "ЗАДАНИЯ  ·  %s" % ("; ".join(quest_parts) if quest_parts.size() > 0 else "пока нет принятых заданий")
 
     var combat: Variant = player_state.get("combat")
     if typeof(combat) == TYPE_DICTIONARY:
-        combat_label.text = "Бой: %s · HP противника %s" % [
+        combat_label.text = "СРАЖЕНИЕ  ·  %s     ЗДОРОВЬЕ ПРОТИВНИКА  %s" % [
             str(combat.get("enemyId", "—")),
             str(combat.get("enemyHp", "—"))
         ]
     else:
-        combat_label.text = "Бой: нет активного столкновения"
+        combat_label.text = "СРАЖЕНИЕ  ·  сейчас вы не в бою"
 
     if is_instance_valid(create_button):
         create_button.disabled = session == null or character != null
