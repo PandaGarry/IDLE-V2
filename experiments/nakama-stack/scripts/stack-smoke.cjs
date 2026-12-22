@@ -267,7 +267,8 @@ async function initialSmoke() {
   assert(afterContentUpdate.character && afterContentUpdate.character.displayName === playerName, "Character was lost during active content update.");
   assert(afterContentUpdate.inventory["item.wild-berries"] === 2 && afterContentUpdate.inventory["item.bitter-herb"] === 2, "Inventory changed during active content update.");
   assert(afterContentUpdate.quests["quest.first-supplies"].status === "claimed", "Quest state changed during active content update.");
-  assert(afterContentUpdate.world.nodes["node.berry-patch"].remaining === 12, "New content version did not receive its own resource-world state.");
+  assert(afterContentUpdate.world.nodes["node.berry-patch"].remaining === 8, "Content-only update reset the existing shared berry-node state.");
+  assert(afterContentUpdate.world.nodes["node.bitter-herb-patch"].remaining === 5, "Content-only update reset the existing shared herb-node state.");
 
   // A second independent account gathers from the same shared world node at the same time.
   // Both player inventories and the shared world aggregate must commit without lost updates.
@@ -290,8 +291,8 @@ async function initialSmoke() {
   ]);
   assert(firstPlayerAfterSharedGather.inventory["item.wild-berries"] === 3, "First player did not receive exactly one shared-world gather reward.");
   assert(secondPlayerAfterSharedGather.inventory["item.wild-berries"] === 1, "Second player did not receive exactly one shared-world gather reward.");
-  assert(firstPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 10, "Concurrent gathers lost a shared resource-node update.");
-  assert(secondPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 10, "Both players did not observe the same authoritative shared world state.");
+  assert(firstPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 6, "Concurrent gathers lost a shared resource-node update.");
+  assert(secondPlayerAfterSharedGather.world.nodes["node.berry-patch"].remaining === 6, "Both players did not observe the same authoritative shared world state.");
 
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify({
@@ -310,8 +311,8 @@ async function initialSmoke() {
     xp: 45,
     coins: 16,
     questStatus: "claimed",
-    berryNodeRemaining: 10,
-    herbNodeRemaining: 8
+    berryNodeRemaining: 6,
+    herbNodeRemaining: 5
   }, null, 2), "utf8");
 
   process.stdout.write("PASS: Payload publish → Nakama → Godot-compatible content → gameplay/security → live content update → concurrent two-player shared-world gathering.\n");
