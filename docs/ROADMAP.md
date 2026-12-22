@@ -147,7 +147,7 @@ Not yet verified:
 - Nakama runtime image build: PASS in run 50910542320.
 - Stack startup was blocked by Payload's JSON Schema dereferencing of nested `$defs`; the CMS field now uses the shared publish-time compiler instead. A new CI run is in progress.
 - **Runtime integration status (2026-12-22):**
-- <badge>FULL AUTOMATED INTEGRATION PROOF PASSED</badge> [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101), code commit `bc22af8`. The run completed successfully from a clean isolated environment.
+- **FULL AUTOMATED INTEGRATION PROOF PASSED** [GitHub Actions run 51045086101](https://github.com/PandaGarry/IDLE-V2/actions/runs/51045086101), code commit `bc22af8`. The run completed successfully from a clean isolated environment.
 - Pinned stack verified together: PostgreSQL 17.12 (one server, separate `nakama`/`payload` databases and least-privilege roles), Nakama 3.43.0, Payload 4.0.0-beta.15, Godot 4.8 stable and Heroic Labs Nakama Godot SDK 3.4.0.
 - Verified startup gates: Compose validation, Nakama TypeScript runtime compilation, Docker image build, PostgreSQL readiness, Nakama migrations/health, Payload admin readiness, SDK installation, Godot headless import and main-scene launch.
 - Verified CMS/gameplay path: Payload first-admin registration, authoring and publishing a schema-validated canonical SHA-256 content bundle to Nakama; Nakama activates and serves the published version. Tampered content is rejected specifically on hash mismatch.
