@@ -59,6 +59,29 @@ Endpoints:
 
 On the first Payload visit, create the initial administrator account. User creation is restricted to the first account or an authenticated administrator.
 
+## Payload admin troubleshooting (Windows local development)
+
+The admin UI is served by Next.js in development mode. The browser may show a failed WebSocket request to `/_next/hmr`; this is Next.js Hot Module Replacement (HMR), not the Nakama gameplay connection. The development config explicitly allows the two local hostnames used by this setup (`127.0.0.1` and `localhost`). Do not replace this with a wildcard origin.
+
+After pulling the latest branch, rebuild only the CMS service (this preserves both PostgreSQL and Nakama data):
+
+~~~powershell
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml up --build -d cms
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml logs --tail 120 cms
+~~~
+
+Then open **http://127.0.0.1:3000/admin** directly. On a truly empty CMS database, Payload should present its first-administrator setup flow (normally under `/admin/create-first-user`). Complete it once. If the login page appears instead, an administrator already exists in the persistent Payload database; use that account rather than trying to register another first user.
+
+Useful checks:
+
+~~~powershell
+curl.exe -I http://127.0.0.1:3000/admin
+curl.exe -I http://127.0.0.1:3000/admin/create-first-user
+docker compose --env-file experiments/nakama-stack/.env -f experiments/nakama-stack/compose.yaml ps
+~~~
+
+A successful HTTP response alone does not prove the admin form hydrated. In browser DevTools, check that the `/_next/hmr` WebSocket upgrade succeeds and inspect the first red Console/Network error if it does not. If the admin form still does not become interactive, capture the CMS logs and the response status/body for the two admin URLs; do not delete the database volume as a troubleshooting shortcut.
+
 ## Author and publish content
 
 1. Open Payload at http://127.0.0.1:3000/admin.
