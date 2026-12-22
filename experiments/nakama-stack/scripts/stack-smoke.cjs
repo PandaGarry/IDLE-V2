@@ -168,6 +168,11 @@ async function initialSmoke() {
   }, "Claiming a quest before accepting/completing it");
   await expectRpcFailure("game.execute", token, {
     commandId: crypto.randomUUID().replace(/-/g, ""),
+    action: "quests.claim",
+    payload: { questId: "quest.first-supplies", coins: 999 }
+  }, "Quest claim payload with a forged reward field");
+  await expectRpcFailure("game.execute", token, {
+    commandId: crypto.randomUUID().replace(/-/g, ""),
     action: "crafting.craft",
     payload: { recipeId: "recipe.field-tonic" }
   }, "Crafting without ingredients");
