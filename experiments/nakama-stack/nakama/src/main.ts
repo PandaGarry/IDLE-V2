@@ -393,6 +393,7 @@ function readActiveBundle(nk: nkruntime.Nakama): ContentBundle {
   const bundles = nk.storageRead([{
     collection: CONTENT_BUNDLE_COLLECTION,
     key: "bundle-" + pointer.contentHash,
+    userId: SYSTEM_USER_ID
   }]);
   if (bundles.length === 0) {
     throw fail("The active content bundle is missing.", nkruntime.Codes.INTERNAL);
